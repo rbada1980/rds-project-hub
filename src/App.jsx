@@ -3885,6 +3885,9 @@ function ClientProjectSearch({projects,tasks,assignees,today,isAdmin,canEdit,onV
     // show project if its name matches OR it has matching tasks
     const nameMatch=q&&p.name.toLowerCase().includes(q.toLowerCase());
     return nameMatch||projTasks(p.id).length>0;
+  }).sort((a,b)=>{
+    const pOrd=p=>{const st=p.status||"";if(st==="Pending")return 0;if(st==="In Progress")return 1;if(st==="Completed"||st==="Closed")return 3;return 2;};
+    return pOrd(a)-pOrd(b);
   });
   return(
     <div>
@@ -16245,6 +16248,16 @@ export default function App(){
               if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;
             }
             return true;
+          }).sort((a,b)=>{
+            // Sort: Pending first, then In Progress, then others, Completed/Closed last
+            const pOrd=p=>{
+              const st=p.status||"";
+              if(st==="Pending")return 0;
+              if(st==="In Progress")return 1;
+              if(st==="Completed"||st==="Closed")return 3;
+              return 2;
+            };
+            return pOrd(a)-pOrd(b);
           });
           const fSel=active=>({flex:"1 1 140px",minWidth:0,background:C.surface,border:`1px solid ${active?C.accent:C.border}`,borderRadius:8,padding:"8px 10px",color:active?C.accent:C.t1,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"});
           return(
