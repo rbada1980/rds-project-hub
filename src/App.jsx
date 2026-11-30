@@ -1118,7 +1118,7 @@ function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,on
             <div style={{flex:1}}><FSelect label="Role *" value={f.role} onChange={v=>{sf(p=>({...p,role:v,password:v==="Client"?"Client@RDS2026":"RDSTechserv@2026"}));}} options={isSuperAdmin?ROLES:ROLES.filter(r=>r!=="Admin")}/></div>
           </div>
           <div style={{display:"flex",gap:16}}>
-            {f.role!=="Client"&&<div style={{flex:1}}><FInput label="Email *" value={f.email} onChange={s("email")} placeholder="e.g. suresh@company.com" type="email"/></div>}
+            {f.role!=="Client"&&<div style={{flex:1}}><FInput label="Email" value={f.email} onChange={s("email")} placeholder="e.g. suresh@company.com" type="email"/></div>}
             {f.role!=="Client"&&<div style={{flex:1}}><FInput label="Username *" value={f.username} onChange={s("username")} placeholder="e.g. suresh"/></div>}
           </div>
           {f.role!=="Client"&&<div style={{display:"flex",gap:16,marginBottom:4}}>
@@ -1173,7 +1173,7 @@ function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,on
           )}
           {err&&<div style={{background:C.red+"18",border:`1px solid ${C.red}44`,borderRadius:8,padding:"9px 14px",marginBottom:14,color:C.red,fontSize:13}}>⚠ {err}</div>}
           {(()=>{
-            const addReady=!saving&&f.name.trim()&&f.role&&(f.role==="Client"?!!f.client_name:!!f.email.trim())&&f.username.trim()&&f.password.trim();
+            const addReady=!saving&&f.name.trim()&&f.role&&(f.role==="Client"?!!f.client_name:true)&&f.username.trim()&&f.password.trim();
             return(
               <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:4,alignItems:"center"}}>
                 <span style={{flex:1,fontSize:12,color:addReady?C.accent:C.t3,fontWeight:600}}>{addReady?"● Ready to create":"Fill required fields"}</span>
