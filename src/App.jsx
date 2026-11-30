@@ -5514,11 +5514,7 @@ function SyncReportCard(){
     setLoading(false);
   }
 
-  useEffect(()=>{
-    loadReport();
-    const iv=setInterval(loadReport,30000);
-    return()=>clearInterval(iv);
-  },[]);
+  useEffect(()=>{loadReport();},[]);
 
   async function triggerSync(){
     if(!IS_LOCAL||syncing)return;
@@ -10973,36 +10969,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
 
   // Re-fetch invoices whenever user opens the Invoices tab; reset filters so new drafts are always visible
   useEffect(()=>{if(billingView==="invoices"){loadInvoices();setInvFClient("all");setInvFProject("all");setInvFTask("all");setInvFStatus("all");}},[billingView]);
-  // Auto-poll every 20s when Invoices tab is open - picks up client "viewed" updates in near-realtime
-  useEffect(()=>{
-    if(billingView!=="invoices")return;
-    const t=setInterval(async()=>{
-      try{
-        const r=await fetch(SUPA_URL+"/rest/v1/settings?key=eq.billing_invoices",{
-          headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}
-        });
-        const rows=await r.json();
-        if(Array.isArray(rows)&&rows.length>0){
-          let fresh=JSON.parse(rows[0].value||"[]");
-          // Auto-overdue check on every poll
-          const now=new Date();let changed=false;
-          fresh=fresh.map(i=>{
-            if(["sent","viewed"].includes(i.status)&&i.dueDate&&new Date(i.dueDate)<now){changed=true;return{...i,status:"overdue"};}
-            return i;
-          });
-          setInvoices(fresh);
-          if(changed)upsertSetting("billing_invoices",fresh).catch(()=>{});
-          // Sync open detail panel if it exists
-          setInvoiceDetail(prev=>{
-            if(!prev)return prev;
-            const updated=fresh.find(i=>i.id===prev.id);
-            return updated||prev;
-          });
-        }
-      }catch(_){}
-    },20000);
-    return()=>clearInterval(t);
-  },[billingView]);
+  // Auto-poll removed — invoices load once when tab opens. Use manual refresh if needed.
 
   // upsertSetting - uses Supabase directly (works from cloud & local deployments)
   async function upsertSetting(key,value){
