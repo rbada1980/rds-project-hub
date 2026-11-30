@@ -3886,7 +3886,12 @@ function ClientProjectSearch({projects,tasks,assignees,today,isAdmin,canEdit,onV
     const nameMatch=q&&p.name.toLowerCase().includes(q.toLowerCase());
     return nameMatch||projTasks(p.id).length>0;
   }).sort((a,b)=>{
-    const pOrd=p=>{const st=p.status||"";if(st==="Pending")return 0;if(st==="In Progress")return 1;if(st==="Completed"||st==="Closed")return 3;return 2;};
+    const pOrd=p=>{
+      if(tasks.some(t=>t.project_id===p.id&&t.status==="In Progress"))return 0;
+      const st=p.status||"";
+      if(st==="Completed"||st==="Closed")return 2;
+      return 1;
+    };
     return pOrd(a)-pOrd(b);
   });
   return(
@@ -16249,13 +16254,13 @@ export default function App(){
             }
             return true;
           }).sort((a,b)=>{
-            // Sort: Pending first, then In Progress, then others, Completed/Closed last
+            // Sort: has In Progress tasks first, Closed/Completed last
             const pOrd=p=>{
+              const pt=tasks.filter(t=>t.project_id===p.id);
+              if(pt.some(t=>t.status==="In Progress"))return 0;
               const st=p.status||"";
-              if(st==="Pending")return 0;
-              if(st==="In Progress")return 1;
-              if(st==="Completed"||st==="Closed")return 3;
-              return 2;
+              if(st==="Completed"||st==="Closed")return 2;
+              return 1;
             };
             return pOrd(a)-pOrd(b);
           });
