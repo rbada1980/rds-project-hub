@@ -630,7 +630,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     </div>
   );
 }
-function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUsername="",existingGroupNames=[]}){
+function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUsername=""}){
   function toggleUser(username){
     if(username===narayanaUsername)return;// Narayana always stays assigned
     sf(p=>({...p,assigned_users:p.assigned_users.includes(username)?p.assigned_users.filter(u=>u!==username):[...p.assigned_users,username]}));
@@ -656,13 +656,6 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
         </div>
       </div>
       <FInput label="Description" value={f.description} onChange={v=>sf(p=>({...p,description:v}))}/>
-      <div style={{marginBottom:14}}>
-        <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Group / Phase <span style={{color:C.t3,fontWeight:400}}>(optional - groups projects together on dashboard)</span></label>
-        <input value={f.group_name||""} onChange={e=>sf(p=>({...p,group_name:e.target.value}))} list="group-suggestions"
-          placeholder="e.g. Somi Parc Phase 1, Tower A, Podium…"
-          style={{width:"100%",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.t1,fontSize:14,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
-        <datalist id="group-suggestions">{[...new Set(existingGroupNames||[])].map(g=><option key={g} value={g}/>)}</datalist>
-      </div>
       {/* Department Type */}
       <div style={{marginBottom:14}}>
         <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Department Type <span style={{color:C.red,fontWeight:700}}>*</span> <span style={{color:C.t3,fontWeight:400}}>(select all that apply)</span></label>
@@ -722,15 +715,15 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
     </>
   );
 }
-function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,existingGroupNames=[]}){
+function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false}){
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
-  const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],group_name:"",dept_type:[]});
+  const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],dept_type:[]});
   const otherUsers=f.assigned_users.filter(u=>u!==narayana?.username);
   const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline)&&(f.dept_type||[]).length>0;
   const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":(f.dept_type||[]).length===0?"Select at least one Department Type.":"";
   return(
     <div>
-      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username} existingGroupNames={existingGroupNames}/>
+      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username}/>
       {missingMsg&&<div style={{background:C.red+"18",border:`1px solid ${C.red}44`,borderRadius:8,padding:"8px 14px",marginBottom:10,color:C.red,fontSize:12}}>⚠ {missingMsg}</div>}
       <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6}}>
         <button onClick={onClose} style={GBtn} disabled={saving}>Cancel</button>
@@ -739,16 +732,16 @@ function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,exi
     </div>
   );
 }
-function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDates=false,existingGroupNames=[]}){
+function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDates=false}){
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
   const [f,sf]=useState({
     name:project.name||"",deadline:project.deadline||"",
     description:project.description||"",client:project.client||"",
     color:project.color||C.teal,assigned_users:project.assigned_users||[],
-    group_name:project.group_name||"",dept_type:project.dept_type||[],
+    dept_type:project.dept_type||[],
   });
   const isDirty=useMemo(()=>{
-    const keys=["name","deadline","description","client","color","group_name"];
+    const keys=["name","deadline","description","client","color"];
     if(keys.some(k=>(f[k]||"")!==(project[k]||"")))return true;
     const au=JSON.stringify([...(f.assigned_users||[])].sort());
     const po=JSON.stringify([...(project.assigned_users||[])].sort());
@@ -760,7 +753,7 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
   const canSave=isDirty&&!saving&&!!f.name.trim();
   return(
     <div>
-      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username} existingGroupNames={existingGroupNames}/>
+      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username}/>
       <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6,alignItems:"center"}}>
         <span style={{flex:1,fontSize:12,color:isDirty?C.accent:C.t3,fontWeight:600}}>{isDirty?"● Unsaved changes":"✓ No changes"}</span>
         <button onClick={onClose} style={GBtn} disabled={saving}>Cancel</button>
@@ -2469,8 +2462,9 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
                 {p.deadline&&<span style={{fontSize:12,color:C.t3}}>📅 Due {p.deadline}</span>}
               </div>
               {/* Dept type badges */}
-              {(p.dept_type||[]).length>0&&<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}
-              </div>}
+              {(p.dept_type||[]).length>0
+                ?<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}</div>
+                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set — click Edit to assign</span></div>}
               {/* Overall progress bar */}
               <Pb v={overallPct} color={p.color} h={7}/>
               {/* My task breakdown */}
@@ -3850,8 +3844,9 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
               {/* Deadline */}
               {p.deadline&&<div style={{marginBottom:6}}><span style={{fontSize:12,color:C.t3}}>📅 Due {p.deadline}</span></div>}
               {/* Dept type badges */}
-              {(p.dept_type||[]).length>0&&<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}
-              </div>}
+              {(p.dept_type||[]).length>0
+                ?<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}</div>
+                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set — click Edit to assign</span></div>}
               {/* Progress bar */}
               <Pb v={pp} color={p.color} h={7}/>
               {/* 4-stat breakdown */}
@@ -12815,7 +12810,7 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
     setLoading(false);
   }
   const TASK_KEYS=['project_id','title','client','status','priority','assignee','due_date','tags','files','detailer','checker','detailer_status','checker_status','scope','client_sub_date','det_weight','notes'];
-  const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name','dept_type'];
+  const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','dept_type'];
   async function restoreItem(log){
     if(restoring)return;
     setRestoring(log.id);
@@ -14318,7 +14313,7 @@ export default function App(){
     }
     // ── Project operations ──
     if(type==="project"){
-      const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name','dept_type'];
+      const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','dept_type'];
       function projPayload(src){const p={};PROJ_KEYS.forEach(k=>{if(src&&src[k]!==undefined)p[k]=src[k];});return p;}
       if(before&&!after){
         // was a project delete → undo=restore project+tasks, redo=delete again
@@ -15007,8 +15002,8 @@ export default function App(){
     }
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
-  async function saveProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null,dept_type:f.dept_type||[]}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
-  async function updateProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null,dept_type:f.dept_type||[]}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function saveProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[]}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function updateProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[]}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
     if(!projectId||!canEdit)return;
     const pt=currentTasks.filter(t=>t.project_id===projectId);
@@ -16591,7 +16586,7 @@ export default function App(){
       {pwModal&&<ChangePasswordModal me={me} onClose={()=>spwm(false)}/>}
 
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
-      {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit} existingGroupNames={[...new Set(projects.map(p=>p.group_name).filter(Boolean))]}/></Modal>)}
+      {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
       {clientReviewTask&&<ClientReviewModal task={clientReviewTask} project={projects.find(p=>p.id===clientReviewTask.project_id)} onSave={saveClientReview} onClose={()=>setCRT(null)} saving={clientReviewSaving}/>}
       {weeklyRptOpen&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>}
       {dailyPopup&&(()=>{
@@ -16836,7 +16831,7 @@ export default function App(){
           </Modal>
         );
       })()}
-      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide><ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={clients} requireDates={canEdit} existingGroupNames={[...new Set(projects.map(p=>p.group_name).filter(Boolean))]}/></Modal>)}
+      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide><ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
       {canEdit&&<BulkBar selTasks={selTasks} selProjects={selProjects} onClear={()=>{clearSel();setBSO(false);}} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
       {canEdit&&bulkModal&&<BulkActionModal type={bulkModal} count={selTasks.size} members={members} onApply={applyBulkAction} onClose={()=>setBM(null)}/>}
     </div>

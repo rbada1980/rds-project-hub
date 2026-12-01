@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-01T11:27:23.471Z",
-  "ist_time": "2026-12-01 16:57:23 IST",
-  "duration_sec": 11.4,
-  "total_synced": 4031,
-  "total_pushed": 1518,
+  "timestamp": "2026-12-01T11:39:23.543Z",
+  "ist_time": "2026-12-01 17:09:23 IST",
+  "duration_sec": 10.6,
+  "total_synced": 3684,
+  "total_pushed": 1171,
   "total_pulled": 2513,
   "total_failed": 5,
   "status": "partial",
@@ -24,14 +24,14 @@
     },
     {
       "table": "projects",
-      "synced": 147,
+      "synced": 0,
       "failed": 0,
       "total": 150,
       "pulled": 150
     },
     {
       "table": "tasks",
-      "synced": 1214,
+      "synced": 1014,
       "failed": 0,
       "total": 1214,
       "pulled": 1214
