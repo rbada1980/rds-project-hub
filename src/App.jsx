@@ -1403,10 +1403,10 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
       onDrop={canDrag?e=>{e.preventDefault();setDragOver(false);const draggedId=e.dataTransfer.getData("text/plain");if(draggedId&&draggedId!==task.id)onDragTask(draggedId,task.id);}:undefined}
       onClick={onReview?()=>onReview(task):showCb?()=>onSelect(task.id):undefined}
       style={{background:dragOver?C.accent+"28":dragging?"transparent":selected?C.accent+"14":h?C.surface:"transparent",transition:"background .12s",cursor:(onReview||showCb)?"pointer":"default",opacity:dragging?0.4:1,borderTop:dragOver?`2px solid ${C.accent}`:undefined}}>
-      {showCb&&<td style={{...td,width:36,paddingRight:8}} onClick={e=>{e.stopPropagation();onSelect(task.id);}}>
+      {showCb&&<td style={{...td,paddingRight:8}} onClick={e=>{e.stopPropagation();onSelect(task.id);}}>
         <div style={{width:18,height:18,borderRadius:4,border:`2px solid ${selected?C.accent:C.t3}`,background:selected?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,flexShrink:0,transition:"all .15s",margin:"0 auto"}}>{selected?"✓":""}</div>
       </td>}
-      {canDrag&&<td style={{...td,width:44,padding:"2px 2px",textAlign:"center"}} onClick={e=>e.stopPropagation()}>
+      {canDrag&&<td style={{...td,padding:"2px 2px",textAlign:"center"}} onClick={e=>e.stopPropagation()}>
         <div style={{display:"flex",alignItems:"center",gap:2}}>
           <div style={{display:"flex",flexDirection:"column",gap:1}}>
             <button onClick={e=>{e.stopPropagation();if(onMoveUp)onMoveUp(task.id);}} disabled={!onMoveUp} title="Move up" style={{background:"none",border:"none",cursor:onMoveUp?"pointer":"default",color:onMoveUp?C.t2:C.t3+"44",fontSize:9,lineHeight:1,padding:"1px 2px",opacity:onMoveUp?1:0.3}}>▲</button>
@@ -16514,13 +16514,13 @@ export default function App(){
                 ).map((c,i)=><col key={i} className={c.cls} style={{width:c.w}}/>)}
               </colgroup>
               <thead><tr style={{background:C.bg}}>
-                {canEdit&&<th style={{padding:"12px 8px",width:34,borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>
+                {canEdit&&<th style={{padding:"12px 8px",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>
                   <div title={selTasks.size===filtered.length?"Deselect all":"Select all"} onClick={()=>{if(selTasks.size===filtered.length){setSelTasks(new Set());}else{setSelTasks(new Set(filtered.map(t=>t.id)));}}}
                     style={{width:18,height:18,borderRadius:4,border:`2px solid ${selTasks.size===filtered.length&&filtered.length>0?C.accent:C.t3}`,background:selTasks.size===filtered.length&&filtered.length>0?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,cursor:"pointer",margin:"0 auto",transition:"all .15s"}}>
                     {selTasks.size===filtered.length&&filtered.length>0?"✓":""}
                   </div>
                 </th>}
-                {canEdit&&<th style={{width:38,borderBottom:`2px solid ${C.border}`,background:C.bg}}/>}
+                {canEdit&&<th style={{borderBottom:`2px solid ${C.border}`,background:C.bg}}/>}
                 {(isClient
                   ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"My Approval",cls:""}]
                   :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
