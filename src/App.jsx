@@ -60,6 +60,7 @@ const ALL_STATUSES=["Not Yet Started","In Progress","Completed","On Hold"];
 let STATUS_CLR={"To Do":C.t3,"Not Yet Started":C.t3,"In Progress":C.blue,"Done":C.green,"To Be Started":C.t3,"Completed":C.green,"On Hold":C.red};
 let PRI_CLR={High:C.red,Medium:C.yellow,Low:C.green};
 const PROJECT_COLORS=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b"];
+const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"}};
 const getStatusColor=s=>STATUS_CLR[s]||C.t3;
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
 // Due date urgency badge — returns {text, color, bg} or null (null = no badge needed)
@@ -662,6 +663,24 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
           style={{width:"100%",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.t1,fontSize:14,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
         <datalist id="group-suggestions">{[...new Set(existingGroupNames||[])].map(g=><option key={g} value={g}/>)}</datalist>
       </div>
+      {/* Department Type */}
+      <div style={{marginBottom:14}}>
+        <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Department Type <span style={{color:C.t3,fontWeight:400}}>(select all that apply)</span></label>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {Object.entries(DEPT_TYPE_CFG).map(([d,cfg])=>{
+            const sel=(f.dept_type||[]).includes(d);
+            return(
+              <div key={d} onClick={()=>sf(p=>({...p,dept_type:sel?(p.dept_type||[]).filter(x=>x!==d):[...(p.dept_type||[]),d]}))}
+                style={{display:"flex",alignItems:"center",gap:6,padding:"7px 14px",borderRadius:8,cursor:"pointer",border:`2px solid ${sel?cfg.color:C.border}`,background:sel?cfg.color+"22":C.surface,transition:"all .15s",userSelect:"none"}}>
+                <div style={{width:16,height:16,borderRadius:4,background:sel?cfg.color:C.border,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                  {sel&&<span style={{color:"#fff",fontSize:10,fontWeight:700}}>✓</span>}
+                </div>
+                <span style={{fontSize:13,fontWeight:700,color:sel?cfg.color:C.t2}}>{cfg.icon} {d}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <div style={{marginBottom:14}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
           <label style={{color:C.t2,fontSize:12,fontWeight:600}}>Assign Employees <span style={{color:C.red,fontWeight:700}}>*</span> <span style={{color:C.t3,fontWeight:400}}>(Narayana auto-assigned - select at least 1 more)</span></label>
@@ -703,7 +722,7 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
 }
 function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,existingGroupNames=[]}){
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
-  const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],group_name:""});
+  const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],group_name:"",dept_type:[]});
   const otherUsers=f.assigned_users.filter(u=>u!==narayana?.username);
   const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline);
   const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":"";
@@ -724,14 +743,17 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
     name:project.name||"",deadline:project.deadline||"",
     description:project.description||"",client:project.client||"",
     color:project.color||C.teal,assigned_users:project.assigned_users||[],
-    group_name:project.group_name||"",
+    group_name:project.group_name||"",dept_type:project.dept_type||[],
   });
   const isDirty=useMemo(()=>{
     const keys=["name","deadline","description","client","color","group_name"];
     if(keys.some(k=>(f[k]||"")!==(project[k]||"")))return true;
     const au=JSON.stringify([...(f.assigned_users||[])].sort());
     const po=JSON.stringify([...(project.assigned_users||[])].sort());
-    return au!==po;
+    if(au!==po)return true;
+    const dt=JSON.stringify([...(f.dept_type||[])].sort());
+    const dp=JSON.stringify([...(project.dept_type||[])].sort());
+    return dt!==dp;
   },[f,project]);// eslint-disable-line react-hooks/exhaustive-deps
   const canSave=isDirty&&!saving&&!!f.name.trim();
   return(
@@ -2440,10 +2462,13 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
                 <span style={{background:p.color+"22",color:p.color,border:`1px solid ${p.color}44`,borderRadius:8,padding:"4px 12px",fontSize:14,fontWeight:800,marginLeft:10,whiteSpace:"nowrap"}}>{overallPct}%</span>
               </div>
               {/* Client + Deadline */}
-              <div style={{display:"flex",gap:14,marginBottom:12,flexWrap:"wrap"}}>
+              <div style={{display:"flex",gap:14,marginBottom:8,flexWrap:"wrap"}}>
                 {p.client&&<span style={{fontSize:12,color:C.teal,fontWeight:600}}>👤 {p.client}</span>}
                 {p.deadline&&<span style={{fontSize:12,color:C.t3}}>📅 Due {p.deadline}</span>}
               </div>
+              {/* Dept type badges */}
+              {(p.dept_type||[]).length>0&&<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}
+              </div>}
               {/* Overall progress bar */}
               <Pb v={overallPct} color={p.color} h={7}/>
               {/* My task breakdown */}
@@ -3821,7 +3846,10 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
                 <span style={{background:p.color+"22",color:p.color,border:`1px solid ${p.color}44`,borderRadius:8,padding:"4px 12px",fontSize:14,fontWeight:800,marginLeft:10,whiteSpace:"nowrap"}}>{pp}%</span>
               </div>
               {/* Deadline */}
-              {p.deadline&&<div style={{marginBottom:10}}><span style={{fontSize:12,color:C.t3}}>📅 Due {p.deadline}</span></div>}
+              {p.deadline&&<div style={{marginBottom:6}}><span style={{fontSize:12,color:C.t3}}>📅 Due {p.deadline}</span></div>}
+              {/* Dept type badges */}
+              {(p.dept_type||[]).length>0&&<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}
+              </div>}
               {/* Progress bar */}
               <Pb v={pp} color={p.color} h={7}/>
               {/* 4-stat breakdown */}
@@ -12785,7 +12813,7 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
     setLoading(false);
   }
   const TASK_KEYS=['project_id','title','client','status','priority','assignee','due_date','tags','files','detailer','checker','detailer_status','checker_status','scope','client_sub_date','det_weight','notes'];
-  const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name'];
+  const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name','dept_type'];
   async function restoreItem(log){
     if(restoring)return;
     setRestoring(log.id);
@@ -14288,7 +14316,7 @@ export default function App(){
     }
     // ── Project operations ──
     if(type==="project"){
-      const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name'];
+      const PROJ_KEYS=['name','client','color','deadline','description','assigned_users','group_name','dept_type'];
       function projPayload(src){const p={};PROJ_KEYS.forEach(k=>{if(src&&src[k]!==undefined)p[k]=src[k];});return p;}
       if(before&&!after){
         // was a project delete → undo=restore project+tasks, redo=delete again
@@ -14977,8 +15005,8 @@ export default function App(){
     }
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
-  async function saveProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
-  async function updateProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function saveProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null,dept_type:f.dept_type||[]}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function updateProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],group_name:f.group_name||null,dept_type:f.dept_type||[]}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
     if(!projectId||!canEdit)return;
     const pt=currentTasks.filter(t=>t.project_id===projectId);
