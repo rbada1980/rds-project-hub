@@ -73,10 +73,10 @@ const getDueBadge=(due_date,today,status)=>{
   if(diff<=3) return{text:`${diff} days left`,color:"#eab308",bg:"#eab30818",border:"#eab30844"};
   return null;
 };
-const fmtD=v=>{if(!v)return"-";const s=String(v).slice(0,10);if(s.length<10)return s;return s.slice(8)+"/"+s.slice(5,7)+"/"+s.slice(0,4);};
-// Global DD/MM/YYYY formatter for any date string or Date object
+const fmtD=v=>{if(!v)return"-";const s=String(v).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
+// Global MM/DD/YYYY formatter for any date string or Date object
 // IST-safe: plain YYYY-MM-DD strings sliced directly; timestamps/Date objects converted via IST locale
-const fmtDDMMYYYY=v=>{if(!v)return"-";if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}/.test(v)){const s=v.slice(0,10);return s.slice(8)+"/"+s.slice(5,7)+"/"+s.slice(0,4);}const d=new Date(v);if(isNaN(d))return"-";const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});if(s.length<10)return"-";return s.slice(8)+"/"+s.slice(5,7)+"/"+s.slice(0,4);};
+const fmtDDMMYYYY=v=>{if(!v)return"-";if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}/.test(v)){const s=v.slice(0,10);return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);}const d=new Date(v);if(isNaN(d))return"-";const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});if(s.length<10)return"-";return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
 
 
 function Av({name,size=28}){
