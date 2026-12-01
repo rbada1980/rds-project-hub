@@ -5797,9 +5797,22 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
   // Filter tasks by department (Rebar/Tekla/Precast/All)
   const deptNames=useMemo(()=>{
     if(activeDept==="All")return null;
-    return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager"||u.role==="HR & Finance").map(u=>u.name).filter(Boolean));
+    return new Set(users.filter(u=>u.role===activeDept).map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
-  const dTasks=useMemo(()=>tasks,[tasks]);
+  // Cross-dept names: Team Leader / Manager / HR & Finance / Admin - work everywhere
+  const crossNames=useMemo(()=>new Set(users.filter(u=>["Team Leader","Manager","HR & Finance","Admin"].includes(u.role)).map(u=>u.name).filter(Boolean)),[users]);
+  // dTasks: for a specific dept, include task if any of detailer/assignee/checker is that dept's employee
+  // OR all workers are cross-dept (TL/Manager only tasks) → include in every dept
+  const dTasks=useMemo(()=>{
+    if(!deptNames)return tasks;
+    return tasks.filter(t=>{
+      const fields=[t.detailer,t.assignee,t.checker].filter(Boolean);
+      if(fields.length===0)return true;
+      if(fields.some(f=>deptNames.has(f)))return true;
+      if(fields.every(f=>crossNames.has(f)))return true;
+      return false;
+    });
+  },[tasks,deptNames,crossNames]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>d?new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"";
