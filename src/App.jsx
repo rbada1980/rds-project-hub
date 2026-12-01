@@ -1386,7 +1386,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
   const [h,sh]=useState(false);
   const [dragging,setDragging]=useState(false);
   const [dragOver,setDragOver]=useState(false);
-  const td={padding:"5px 7px",borderBottom:`1px solid ${C.border}`};
+  const td={padding:"7px 7px",borderBottom:`1px solid ${C.border}`,verticalAlign:"top"};
   const today=localDateStr();
   const overdue=task.due_date&&task.due_date<today&&!isDone(task.status)&&task.status!=="On Hold";
   const showCb=!!onSelect;
@@ -16514,7 +16514,7 @@ export default function App(){
                 ).map((c,i)=><col key={i} className={c.cls} style={{width:c.w}}/>)}
               </colgroup>
               <thead><tr style={{background:C.bg}}>
-                {canEdit&&<th style={{padding:"11px 8px",width:34,borderBottom:`2px solid ${C.border}`,background:C.bg}}>
+                {canEdit&&<th style={{padding:"12px 8px",width:34,borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>
                   <div title={selTasks.size===filtered.length?"Deselect all":"Select all"} onClick={()=>{if(selTasks.size===filtered.length){setSelTasks(new Set());}else{setSelTasks(new Set(filtered.map(t=>t.id)));}}}
                     style={{width:18,height:18,borderRadius:4,border:`2px solid ${selTasks.size===filtered.length&&filtered.length>0?C.accent:C.t3}`,background:selTasks.size===filtered.length&&filtered.length>0?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,cursor:"pointer",margin:"0 auto",transition:"all .15s"}}>
                     {selTasks.size===filtered.length&&filtered.length>0?"✓":""}
@@ -16524,7 +16524,7 @@ export default function App(){
                 {(isClient
                   ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"My Approval",cls:""}]
                   :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
-                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:`10px 8px 10px ${i===0?16:8}px`,textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg}}>{h}</th>))}
+                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:`12px 8px 12px ${i===0?16:8}px`,textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>{h}</th>))}
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
