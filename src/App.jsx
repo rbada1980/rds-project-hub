@@ -5819,9 +5819,10 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
   const [filterSel,setFilterSel]=useState(null); // selected client name or project id
   const projectById=new Map(projects.map(p=>[p.id,p]));
   // Filter tasks by department (Rebar/Tekla/Precast/All)
+  // Team Leaders and Managers work across all depts, so include them in every dept view
   const deptNames=useMemo(()=>{
     if(activeDept==="All")return null;
-    return new Set(users.filter(u=>u.role===activeDept).map(u=>u.name).filter(Boolean));
+    return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager").map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
   // dTasks: for a specific dept, include task only if at least one of detailer/assignee/checker
   // is an actual dept employee (Rebar/Tekla/Precast). TL/Manager-only tasks appear in "All Departments" only.
