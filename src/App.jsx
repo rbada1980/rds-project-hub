@@ -16524,7 +16524,7 @@ export default function App(){
                 {(isClient
                   ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"My Approval",cls:""}]
                   :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
-                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:"12px 8px",textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>{h}</th>))}
+                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:`12px 8px 12px ${i===0?15:8}px`,textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>{h}</th>))}
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
