@@ -1399,7 +1399,7 @@ function RevisionFlowBar({task,revisions,colSpan,onSyncDate=null}){
     </tr>
   );
 }
-function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMoveUp,onMoveDown,readonly,canDelete=true,selected=false,onSelect=null,selectMode=false,fileCount=0,onFiles=null,onReview=null,hideClient=false,isPinned=false,isStarred=false,onPin=null,onStar=null,revInfo=null}){
+function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMoveUp,onMoveDown,readonly,canDelete=true,selected=false,onSelect=null,selectMode=false,fileCount=0,onFiles=null,onReview=null,hideClient=false,isStarred=false,onStar=null,revInfo=null}){
   const [h,sh]=useState(false);
   const [dragging,setDragging]=useState(false);
   const [dragOver,setDragOver]=useState(false);
@@ -1469,7 +1469,6 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
         </td>
       ):(
         <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",gap:1,alignItems:"center",flexWrap:"wrap"}}>
-          {onPin&&<button onClick={e=>{e.stopPropagation();onPin(task.id);}} title={isPinned?"Unpin":"Pin to top"} style={{background:"none",border:"none",cursor:"pointer",fontSize:12,padding:"2px 2px",opacity:isPinned?1:(h?.7:.25),transition:"opacity .15s",lineHeight:1,flexShrink:0}}>📌</button>}
           {onStar&&<button onClick={e=>{e.stopPropagation();onStar(task.id);}} title={isStarred?"Unstar":"Star"} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 2px",color:isStarred?"#f59e0b":"#94a3b8",opacity:isStarred?1:(h?.7:.25),transition:"all .15s",lineHeight:1,flexShrink:0}}>{isStarred?"★":"☆"}</button>}
           {!readonly&&onDuplicate&&<IBtn icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>} title="Duplicate task" onClick={e=>{e.stopPropagation();onDuplicate(task);}}/>}
           {!readonly&&<IBtn icon="✏️" onClick={e=>{e.stopPropagation();onEdit(task);}} title="Edit"/>}
@@ -8051,7 +8050,7 @@ function CapacityView({tasks,users,projects,onReassign,canEdit}){
   );
 }
 
-function CommandPalette({projects,tasks,users,clients,onNav,onClose,pinnedTasks=new Set(),starredTasks=new Set()}){
+function CommandPalette({projects,tasks,users,clients,onNav,onClose,starredTasks=new Set()}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const [q,setQ]=useState("");
   const [sel,setSel]=useState(0);
@@ -8061,9 +8060,7 @@ function CommandPalette({projects,tasks,users,clients,onNav,onClose,pinnedTasks=
   const results=[];
 
   if(!qL){
-    const pinnedList=tasks.filter(t=>pinnedTasks.has(t.id));
-    const starredList=tasks.filter(t=>starredTasks.has(t.id)&&!pinnedTasks.has(t.id));
-    pinnedList.slice(0,5).forEach(t=>{const pj=projectById.get(t.project_id);results.push({type:"pinned",icon:"📌",title:t.title,sub:(pj?pj.name:"-")+" · "+t.status,data:t});});
+    const starredList=tasks.filter(t=>starredTasks.has(t.id));
     starredList.slice(0,5).forEach(t=>{const pj=projectById.get(t.project_id);results.push({type:"starred",icon:"⭐",title:t.title,sub:(pj?pj.name:"-")+" · "+t.status,data:t});});
     projects.slice(0,8).forEach(p=>results.push({type:"project",icon:"📁",title:p.name,sub:(p.client||"-")+(p.group_name?" · "+p.group_name:""),data:p}));
     clients.slice(0,5).forEach(c=>results.push({type:"client",icon:"🏢",title:c.name,sub:[c.email,c.phone,c.address].filter(Boolean).join(" · ")||"Client",data:c}));
@@ -8091,9 +8088,9 @@ function CommandPalette({projects,tasks,users,clients,onNav,onClose,pinnedTasks=
     window.addEventListener("keydown",onKey);
     return()=>window.removeEventListener("keydown",onKey);
   },[results,sel]);
-  function go(item){onNav(item.type==="pinned"||item.type==="starred"?"task":item.type,item.data);onClose();}
-  const typeLabel={pinned:"📌 Pinned",starred:"⭐ Starred",project:"Projects",task:"Tasks",client:"Clients",user:"People",file:"Files"};
-  const groups=["pinned","starred","project","task","client","user","file"];
+  function go(item){onNav(item.type==="starred"?"task":item.type,item.data);onClose();}
+  const typeLabel={starred:"⭐ Starred",project:"Projects",task:"Tasks",client:"Clients",user:"People",file:"Files"};
+  const groups=["starred","project","task","client","user","file"];
   return(
     <div style={{position:"fixed",inset:0,background:"#00000090",zIndex:9999,display:"flex",alignItems:"flex-start",justifyContent:"center",paddingTop:"10vh"}}
       onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
@@ -13939,7 +13936,7 @@ export default function App(){
   const [filterAssignee,sfa]= useState("All");
   const [filterClient,sfc]  = useState("All");
   const [filterProject,sfp] = useState("All");
-  const [filterPinStar,sfps]= useState("all"); // "all"|"pinned"|"starred"
+  const [filterPinStar,sfps]= useState("all"); // "all"|"starred"
   const [uMenu,sMenu]       = useState(false);
   const [showMore,setShowMore] = useState(false);
   const [saving,ssv]        = useState(false);
@@ -13975,9 +13972,7 @@ export default function App(){
   const undoFnRef=useRef(null);
   const redoFnRef=useRef(null);
   // ── Pin / Star tasks (per-user, localStorage) ─────────────────────────────
-  const [pinnedTasks,setPinnedTasks]=useState(()=>{try{const u=JSON.parse(localStorage.getItem("rds_user")||"{}");return new Set(JSON.parse(localStorage.getItem("rds_pinned_"+(u.id||""))||"[]"));}catch{return new Set();}});
   const [starredTasks,setStarredTasks]=useState(()=>{try{const u=JSON.parse(localStorage.getItem("rds_user")||"{}");return new Set(JSON.parse(localStorage.getItem("rds_starred_"+(u.id||""))||"[]"));}catch{return new Set();}});
-  function togglePin(taskId){setPinnedTasks(prev=>{const n=new Set(prev);n.has(taskId)?n.delete(taskId):n.add(taskId);try{localStorage.setItem("rds_pinned_"+(me?.id||""),JSON.stringify([...n]));}catch{}return n;});}
   function toggleStar(taskId){setStarredTasks(prev=>{const n=new Set(prev);n.has(taskId)?n.delete(taskId):n.add(taskId);try{localStorage.setItem("rds_starred_"+(me?.id||""),JSON.stringify([...n]));}catch{}return n;});}
   // Task ordering per project - stored in localStorage
   const [taskOrderMap,setTaskOrderMap]=useState(()=>{try{return JSON.parse(localStorage.getItem("rds_task_order")||"{}");}catch{return {};}});
@@ -14767,11 +14762,10 @@ export default function App(){
     if(searchTask&&!t.title.toLowerCase().includes(searchTask.toLowerCase())&&!(projectById.get(t.project_id)?.name||"").toLowerCase().includes(searchTask.toLowerCase()))return false;
     if(filterStatus!=="All"){const nsMatch=filterStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");const mainMatch=nsMatch||t.status===filterStatus;const revMatch=!mainMatch&&allRevisions.some(rv=>String(rv.task_id)===String(t.id)&&(filterStatus==="Not Yet Started"?(rv.status==="Not Yet Started"||rv.status==="To Be Started"):rv.status===filterStatus));if(!mainMatch&&!revMatch)return false;}
     if(!isRegularUser&&filterAssignee!=="All"&&t.assignee!==filterAssignee)return false;
-    if(filterPinStar==="pinned"&&!pinnedTasks.has(t.id))return false;
     if(filterPinStar==="starred"&&!starredTasks.has(t.id))return false;
     if(filterYear!=="All"||filterMonth!=="All"){const dd=t.due_date||t.created_at||"";if(!dd)return false;if(filterYear!=="All"&&dd.slice(0,4)!==filterYear)return false;if(filterMonth!=="All"&&dd.slice(5,7)!==filterMonth)return false;}
     return true;
-  }),[tasks,accessibleProjIds,isRegularUser,me,activePid,activeClient,filterClient,filterProject,searchTask,filterStatus,filterAssignee,projectById,filterPinStar,pinnedTasks,starredTasks,allRevisions,filterYear,filterMonth]);
+  }),[tasks,accessibleProjIds,isRegularUser,me,activePid,activeClient,filterClient,filterProject,searchTask,filterStatus,filterAssignee,projectById,filterPinStar,starredTasks,allRevisions,filterYear,filterMonth]);
   const dashTasks=useMemo(()=>tasks.filter(t=>accessibleProjIds.has(t.project_id)),[tasks,accessibleProjIds]);
   const _cy=String(new Date().getFullYear());
   // "All Years" on first load → current year; "All Years" explicitly chosen by user → all years
@@ -16451,7 +16445,6 @@ export default function App(){
                       {empList.map(m=><option key={m} value={m}>{m}</option>)}
                     </select>
                   )}
-                  <button onClick={()=>sfps(filterPinStar==="pinned"?"all":"pinned")} title="Show pinned tasks" style={{...GBtn,padding:"6px 10px",fontSize:12,flexShrink:0,fontWeight:700,borderColor:filterPinStar==="pinned"?C.accent:C.border,color:filterPinStar==="pinned"?C.accent:C.t2,background:filterPinStar==="pinned"?C.accent+"18":"transparent"}}>📌 Pinned</button>
                   <button onClick={()=>sfps(filterPinStar==="starred"?"all":"starred")} title="Show starred tasks" style={{...GBtn,padding:"6px 10px",fontSize:12,flexShrink:0,fontWeight:700,borderColor:filterPinStar==="starred"?C.yellow:C.border,color:filterPinStar==="starred"?C.yellow:C.t2,background:filterPinStar==="starred"?C.yellow+"18":"transparent"}}>⭐ Starred</button>
                   <select value={filterStatus} onChange={e=>sfs(e.target.value)} style={ssel(filterStatus!=="All")}>
                     <option value="All">All Statuses</option>
@@ -16555,7 +16548,7 @@ export default function App(){
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
-                const pinSorted=[...filtered].sort((a,b)=>(pinnedTasks.has(b.id)?1:0)-(pinnedTasks.has(a.id)?1:0));
+                const pinSorted=[...filtered];
                 const ordered=canEdit?applyTaskOrder(pinSorted,activePid):pinSorted;
                 return ordered.flatMap(t=>{
                   const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
@@ -16563,7 +16556,7 @@ export default function App(){
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
                   const colCount=(canEdit?2:0)+(isClient?10:12);
                   const idx=ordered.indexOf(t);
-                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isPinned={pinnedTasks.has(t.id)} isStarred={starredTasks.has(t.id)} onPin={togglePin} onStar={toggleStar} revInfo={revInfo}/>];
+                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
                   taskRevs.forEach(rv=>{const rClr=getStatusColor(rv.status);const proj=projectById.get(t.project_id);rows.push(<tr key={"rev-"+rv.id} style={{background:rClr+"06",borderLeft:`3px solid ${rClr}`,borderBottom:"1px solid rgba(255,255,255,0.03)"}}>{canEdit&&<td style={{padding:"0 10px",width:30}}/>}{canEdit&&<td style={{padding:"0 4px",width:44}}/>}<td style={{padding:"7px 14px 7px 28px"}}><div style={{display:"flex",alignItems:"center",gap:7,overflow:"hidden"}}><span style={{flexShrink:0,fontSize:10,fontWeight:700,background:rClr,color:"#fff",borderRadius:20,padding:"2px 9px",letterSpacing:"0.02em",whiteSpace:"nowrap"}}>↳ Rev {rv.revision_number}</span><span style={{fontSize:12,color:"#94a3b8",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:1,maxWidth:220}} title={t.title}>{t.title}</span>{rv.notes&&<span style={{fontSize:11,color:"#64748b",fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:2}} title={rv.notes}>· {rv.notes}</span>}</div></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.name||"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.client||"-"}</td>}<td style={{padding:"7px 14px",textAlign:"center"}}><span style={{fontSize:11,fontWeight:600,color:rClr,background:rClr+"1a",padding:"3px 11px",borderRadius:20,whiteSpace:"nowrap",border:`1px solid ${rClr}30`}}>{rv.status}</span></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{t.assignee||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{[t.detailer,t.checker].filter(Boolean).join(" / ")||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,fontWeight:500,color:"#cbd5e1"}}>{rv.client_sub_date?fmtD(rv.client_sub_date):"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td>}{isClient?<td/>:<td style={{padding:"7px 14px",textAlign:"center"}}>{canEdit&&<button onClick={e=>{e.stopPropagation();set(t);stm(true);stnl(ordered);}} style={{background:"transparent",border:"1px solid rgba(148,163,184,0.3)",borderRadius:6,cursor:"pointer",padding:"3px 10px",fontSize:11,color:"#94a3b8",display:"inline-flex",alignItems:"center",gap:4,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="#94a3b8";e.currentTarget.style.color="#e2e8f0";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(148,163,184,0.3)";e.currentTarget.style.color="#94a3b8";}}>✏ Edit</button>}</td>}</tr>);});
                   return rows;
                 });
@@ -16575,7 +16568,7 @@ export default function App(){
           </div>
         )}
       </main>
-      {cmdOpen&&<CommandPalette projects={accessibleProjects} tasks={tasks} users={users} clients={clients} pinnedTasks={pinnedTasks} starredTasks={starredTasks} onNav={(type,data)=>{
+      {cmdOpen&&<CommandPalette projects={accessibleProjects} tasks={tasks} users={users} clients={clients} starredTasks={starredTasks} onNav={(type,data)=>{
         if(type==="project")navTo("list",data.id);
         else if(type==="task")navTo("list",data.project_id);
         else if(type==="user"){sfa(data.name);sv("list");sap(null);}
