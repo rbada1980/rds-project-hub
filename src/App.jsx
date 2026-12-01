@@ -5799,7 +5799,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
     if(activeDept==="All")return null;
     return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager"||u.role==="HR & Finance").map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
-  const dTasks=useMemo(()=>deptNames?tasks.filter(t=>deptNames.has(t.detailer)||deptNames.has(t.assignee)||deptNames.has(t.checker)):tasks,[tasks,deptNames]);
+  const dTasks=useMemo(()=>tasks,[tasks]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>d?new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"";
