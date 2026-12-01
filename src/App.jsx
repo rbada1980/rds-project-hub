@@ -7165,7 +7165,7 @@ function ProjectActivityFeed({projectId,tasks,isAdmin,isManager}){
     const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diff===0)return"Today, "+t;
     if(diff===1)return"Yesterday, "+t;
-    return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"})+", "+t;
+    const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4)+", "+t;
   }
 
   // Group by date label
@@ -7174,7 +7174,8 @@ function ProjectActivityFeed({projectId,tasks,isAdmin,isManager}){
     for(const l of logs){
       const d=new Date(l.created_at);const now=new Date();
       const diff=Math.floor((now-d)/86400000);
-      const label=diff===0?"Today":diff===1?"Yesterday":d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"});
+      const _s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+      const label=diff===0?"Today":diff===1?"Yesterday":_s.slice(5,7)+"/"+_s.slice(8)+"/"+_s.slice(0,4);
       if(!g[label])g[label]=[];
       g[label].push(l);
     }
@@ -7446,7 +7447,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
 
   function fmtDate(d){
     if(!d)return null;
-    return new Date(d).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+    const s=new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);
   }
   function fmtTime(ts){
     const d=new Date(ts);
@@ -7455,7 +7456,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
     const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diffDays===0)return"Today, "+t;
     if(diffDays===1)return"Yesterday, "+t;
-    return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short"})+", "+t;
+    const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4)+", "+t;
   }
 
   if(loading)return<div style={{padding:"24px",textAlign:"center",color:C.t3,fontSize:13}}>Loading revisions…</div>;
@@ -7661,7 +7662,7 @@ function TaskHistory({taskId,me,historyKey}){
     const timeStr=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diffDays===0)return timeStr;
     if(diffDays===1)return"Yesterday "+timeStr;
-    return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short"})+", "+timeStr;
+    const _s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return _s.slice(5,7)+"/"+_s.slice(8)+"/"+_s.slice(0,4)+", "+timeStr;
   }
 
   function groupByDate(logs){
@@ -7670,7 +7671,8 @@ function TaskHistory({taskId,me,historyKey}){
       const d=new Date(l.created_at);
       const now=new Date();
       const diffDays=Math.floor((now-d)/86400000);
-      const label=diffDays===0?"Today":diffDays===1?"Yesterday":d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"});
+      const _s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+      const label=diffDays===0?"Today":diffDays===1?"Yesterday":_s.slice(5,7)+"/"+_s.slice(8)+"/"+_s.slice(0,4);
       if(!groups[label])groups[label]=[];
       groups[label].push(l);
     }
@@ -8878,7 +8880,7 @@ function CapacityPlanner({timeLogs,tasks,projects,users,me,attendance,isAdmin,is
   const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+6);
   const weekStartStr=fmtDate(weekStart);
   const weekEndStr=fmtDate(weekEnd);
-  const fmtRange=weekStart.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric"})+" – "+weekEnd.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric",year:"numeric"});
+  const fmtRange=(()=>{const ss=weekStart.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const es=weekEnd.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return ss.slice(5,7)+"/"+ss.slice(8)+"/"+ss.slice(0,4)+" – "+es.slice(5,7)+"/"+es.slice(8)+"/"+es.slice(0,4);})();
 
   const weekDays=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);weekDays.push(fmtDate(d));}
   const DOW=["Tue","Wed","Thu","Fri","Sat","Sun","Mon"];
@@ -8952,7 +8954,7 @@ function CapacityPlanner({timeLogs,tasks,projects,users,me,attendance,isAdmin,is
       :0;
     const remainingMins=remaining.length*(avgTaskMins||120); // default 2h per task
     const weeksLeft=weeklyMins>0?remainingMins/weeklyMins:null;
-    const eta=weeksLeft!=null?(()=>{const d=new Date();d.setDate(d.getDate()+Math.ceil(weeksLeft*7));return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric",year:"numeric"});})():null;
+    const eta=weeksLeft!=null?(()=>{const d=new Date();d.setDate(d.getDate()+Math.ceil(weeksLeft*7));const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})():null;
     return{...p,remaining:remaining.length,weeklyMins,weeksLeft,eta};
   }).filter(p=>p.remaining>0).sort((a,b)=>(a.weeksLeft??999)-(b.weeksLeft??999));
 
@@ -9629,7 +9631,7 @@ function TimesheetApprovals({timeLogs,me,users,isAdmin,isManager,isClient}){
   }
   function fmtDate(d){return localDateStr(d);}
   function fmtH(m){const h=Math.floor(m/60),mm=m%60;return h>0?(mm>0?h+"h "+mm+"m":h+"h"):mm+"m";}
-  function fmtDay(ds){return new Date(ds+"T00:00:00").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"short",month:"short",day:"numeric"});}
+  function fmtDay(ds){const d=new Date(ds+"T00:00:00");const wd=d.toLocaleDateString("en-US",{weekday:"short"});const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return wd+" "+s.slice(5,7)+"/"+s.slice(8);}
 
   const weekStart=getWeekStart(weekOffset);
   const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+6);
@@ -9706,7 +9708,7 @@ function TimesheetApprovals({timeLogs,me,users,isAdmin,isManager,isClient}){
     const em=byEmp[empName];const ts=getTs(empName);
     const weekDays=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);weekDays.push(fmtDate(d));}
     const rows=weekDays.map(d=>"<tr><td>"+fmtDay(d)+"</td><td>"+(em&&em.days[d]?fmtH(em.days[d]):"-")+"</td></tr>").join("");
-    const fmtRange=weekStart.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric"})+" – "+weekEnd.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric",year:"numeric"});
+    const fmtRange=(()=>{const ss=weekStart.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const es=weekEnd.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return ss.slice(5,7)+"/"+ss.slice(8)+"/"+ss.slice(0,4)+" – "+es.slice(5,7)+"/"+es.slice(8)+"/"+es.slice(0,4);})();
     const html="<html><head><title>Timesheet - "+empName+"</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{margin-bottom:4px}p{color:#555;font-size:13px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{padding:8px 12px;text-align:left;border:1px solid #ddd}th{background:#f5f5f5;font-weight:600}tfoot td{font-weight:700;background:#fafafa}</style></head><body><h2>Timesheet - "+empName+"</h2><p>Week: "+fmtRange+" &nbsp;|&nbsp; Status: "+ts.status+(ts.approved_by?" &nbsp;|&nbsp; Approved by: "+ts.approved_by:"")+"</p><table><thead><tr><th>Day</th><th>Hours Logged</th></tr></thead><tbody>"+rows+"</tbody><tfoot><tr><td>Total</td><td>"+(em?fmtH(em.mins):"0h")+"</td></tr></tfoot></table><p style='margin-top:24px;font-size:11px;color:#999'>Printed "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" &nbsp;·&nbsp; RDS Project Hub</p></body></html>";
     const w=window.open("","_blank");if(w){w.document.write(html);w.document.close();w.print();}
   }
@@ -9723,7 +9725,7 @@ function TimesheetApprovals({timeLogs,me,users,isAdmin,isManager,isClient}){
     ?Object.keys(byEmp).sort()
     :[me.name].filter(n=>byEmp[n]);
 
-  const fmtRange=weekStart.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric"})+" – "+weekEnd.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric",year:"numeric"});
+  const fmtRange=(()=>{const ss=weekStart.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const es=weekEnd.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return ss.slice(5,7)+"/"+ss.slice(8)+"/"+ss.slice(0,4)+" – "+es.slice(5,7)+"/"+es.slice(8)+"/"+es.slice(0,4);})();
   const weekDays=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);weekDays.push(fmtDate(d));}
 
   return(
@@ -10595,7 +10597,7 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
           <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>HR & Finance Dashboard</h2>
           <p style={{margin:"3px 0 0",fontSize:13,color:C.t2}}>Welcome back, {me.name} · Attendance management & billing overview</p>
         </div>
-        <div style={{fontSize:12,color:C.t3,textAlign:"right"}}>{new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
+        <div style={{fontSize:12,color:C.t3,textAlign:"right"}}>{(()=>{const s=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return new Date().toLocaleDateString("en-US",{timeZone:"Asia/Kolkata",weekday:"long"})+", "+s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})()}</div>
       </div>
 
       {/* ── ONE-TIME SETUP ── */}
@@ -16701,7 +16703,7 @@ export default function App(){
               </div>
               <div style={{marginBottom:16}}>
                 <div style={{fontSize:17,fontWeight:900,color:C.t1,marginBottom:3,lineHeight:1.2}}>{greet}, <span style={{color:accentColor}}>{me?.name||me?.username}</span>!</div>
-                <div style={{fontSize:11,color:C.t3}}>📆 {new Date(today+"T12:00:00Z").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
+                <div style={{fontSize:11,color:C.t3}}>📆 {new Date(today+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long"})}, {today.slice(5,7)+"/"+today.slice(8)+"/"+today.slice(0,4)}</div>
               </div>
               {extraNote}
               {/* Stats grid */}
