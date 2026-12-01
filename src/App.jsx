@@ -5797,7 +5797,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
   // Filter tasks by department (Rebar/Tekla/Precast/All)
   const deptNames=useMemo(()=>{
     if(activeDept==="All")return null;
-    return new Set(users.filter(u=>u.role===activeDept).map(u=>u.name).filter(Boolean));
+    return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager"||u.role==="HR & Finance").map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
   const dTasks=useMemo(()=>deptNames?tasks.filter(t=>deptNames.has(t.detailer)||deptNames.has(t.assignee)||deptNames.has(t.checker)):tasks,[tasks,deptNames]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
