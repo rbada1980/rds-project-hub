@@ -4404,7 +4404,7 @@ async function logAudit(actor, entity_type, entity_id, entity_label, project_id,
 // ─────────────────────────────────────────────────────────────────────────────
 function exportAnalyticsReport(projects,tasks,users,clients,today){
   const projectById=new Map(projects.map(p=>[p.id,p]));
-  const dateStr=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  const dateStr=(()=>{const d=new Date();const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
 
   // Computed data
   const pct=id=>{const pt=tasks.filter(t=>t.project_id===id);return pt.length?Math.round(pt.filter(t=>isDone(t.status)).length/pt.length*100):0;};
@@ -5835,7 +5835,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
   },[tasks,deptNames]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
-  const fmtD2=d=>d?new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"";
+  const fmtD2=d=>{if(!d)return"";const s=String(d).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
   // Tuesday-based week start (UTC-safe)
   function tuesdayOf(ds){const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));const dow=d.getUTCDay();const back=dow===0?5:dow===1?6:dow-2;d.setUTCDate(d.getUTCDate()-back);return d.toISOString().slice(0,10);}
   function getPeriodRange(key){
@@ -5882,7 +5882,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
 
   function doExcel(filteredBase=null,nameSuffix="",filterLabel=""){
     const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    const dateStr=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+    const dateStr=(()=>{const d=new Date();const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
     const NC=14; // total columns
     // Status / detailer-status coloring
     const stBg=st=>isDone(st)?"#DCFCE7":st==="In Progress"?"#DBEAFE":st==="On Hold"?"#FEF3C7":"#F3F4F6";
