@@ -6038,7 +6038,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
   if(autoDownload)return null;
 
   const totWt=ts=>ts.reduce((s,t)=>s+(parseFloat(t.det_weight)||0),0);
-  const activeTasks=period==="last_week"?lastWk:period==="custom"?srt(dTasks.filter(t=>inR(t,curStart,curEnd)&&t.status!=="On Hold")):thisWk;
+  const activeTasks=period==="last_week"?thisWk:period==="custom"?srt(dTasks.filter(t=>inR(t,curStart,curEnd)&&t.status!=="On Hold")):thisWk;
   const SecRow=({label,tl,clr,start,end})=>(
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 14px",borderRadius:9,background:C.surface,border:`1px solid ${C.border}`,marginBottom:8}}>
       <div>
@@ -6051,7 +6051,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
       </div>
     </div>
   );
-  const periodLabel=period==="last_week"?`${fmtD2(prevStart)} → ${fmtD2(prevEnd)}`:period==="custom"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:`${fmtD2(curStart)} (Tue) → ${fmtD2(curEnd)} (Mon)`;
+  const periodLabel=period==="last_week"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:period==="custom"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:`${fmtD2(curStart)} (Tue) → ${fmtD2(curEnd)} (Mon)`;
   return(
     <Modal title={`🗓 Weekly Report${activeDept==="All"?"":" - "+activeDept+" Dept"}`} onClose={onClose} wide>
       {/* Department tabs */}
