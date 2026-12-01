@@ -13806,7 +13806,7 @@ function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,onEdi
   };
 
   const [popup,setPopup]=useState(null);
-  const dayStr=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const dayStr=(()=>{const s=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return new Date().toLocaleDateString("en-US",{timeZone:"Asia/Kolkata",weekday:"long"})+", "+s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
   const stats=[
     {label:"Overdue",count:overdue.length,color:C.red,icon:"🔴",delay:0,list:overdue},
     {label:"Due Today",count:dueToday.length,color:"#f59e0b",icon:"📅",delay:60,list:dueToday},
@@ -15194,7 +15194,7 @@ export default function App(){
               const displayName=isClient?(me.client_name||me.name):me.name;
               const hr=new Date().getHours();
               const greet=hr<12?"Good Morning":hr<17?"Good Afternoon":"Good Evening";
-              const dateStr=new Date().toLocaleDateString("en-GB",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+              const dateStr=(()=>{const s=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return new Date().toLocaleDateString("en-US",{timeZone:"Asia/Kolkata",weekday:"long"})+", "+s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
               const pageLabel=view==="dashboard"?`Welcome back to the RDS TechServ ${portalName} Portal.`:view==="kanban"?"Kanban Board":view==="analytics"?"Analytics & Reporting":view==="clientfeedback"?"🏢 Client Feedback":view==="backup"?"Backup, Disaster Recovery & Business Continuity":view==="submissions"?"📬 Submission List":view==="clientprojects"?`${activeClient} - Projects`:activePid?`Project: ${projects.find(p=>p.id===activePid)?.name||""}`: "Task List";
               return(<>
                 <h1 className="rds-greeting" style={{margin:0,fontSize:24,fontWeight:800,color:C.t1}}>{greet}, {displayName} 👋</h1>
