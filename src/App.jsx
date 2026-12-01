@@ -91,7 +91,7 @@ function Pb({v,color=C.accent,h=6}){
 }
 function IBtn({icon,onClick,title,color=C.t2}){
   const [hov,sh]=useState(false);
-  return <button title={title} onClick={onClick} onMouseEnter={()=>sh(true)} onMouseLeave={()=>sh(false)} style={{background:hov?C.border:"transparent",border:"none",cursor:"pointer",borderRadius:6,padding:"4px 6px",color:hov?C.t1:color,fontSize:15,lineHeight:1,transition:"all .15s"}}>{icon}</button>;
+  return <button title={title} onClick={onClick} onMouseEnter={()=>sh(true)} onMouseLeave={()=>sh(false)} style={{background:hov?C.border:"transparent",border:"none",cursor:"pointer",borderRadius:5,padding:"3px 4px",color:hov?C.t1:color,fontSize:13,lineHeight:1,transition:"all .15s"}}>{icon}</button>;
 }
 function Spinner(){
   return <div style={{display:"flex",alignItems:"center",justifyContent:"center",padding:40}}><div style={{width:32,height:32,border:`3px solid ${C.border}`,borderTop:`3px solid ${C.accent}`,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>;
@@ -1451,10 +1451,10 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
           <span style={{fontSize:11,fontWeight:700,color:apvClr,background:apvClr+"18",padding:"4px 10px",borderRadius:20,whiteSpace:"nowrap"}}>{APPROVAL_ICON[apv]} {apv}</span>
         </td>
       ):(
-        <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",gap:2,alignItems:"center"}}>
-          {onPin&&<button onClick={e=>{e.stopPropagation();onPin(task.id);}} title={isPinned?"Unpin":"Pin to top"} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 3px",opacity:isPinned?1:(h?.8:.4),transition:"opacity .15s",lineHeight:1}}>📌</button>}
-          {onStar&&<button onClick={e=>{e.stopPropagation();onStar(task.id);}} title={isStarred?"Unstar":"Star"} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 3px",color:isStarred?"#f59e0b":"#94a3b8",opacity:isStarred?1:(h?.9:.6),transition:"all .15s",lineHeight:1}}>{isStarred?"★":"☆"}</button>}
-          {!readonly&&onDuplicate&&<IBtn icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><line x1="13" y1="13" x2="18" y2="13"/><line x1="13" y1="16" x2="18" y2="16"/><line x1="13" y1="19" x2="16" y2="19"/></svg>} title="Duplicate task" onClick={e=>{e.stopPropagation();onDuplicate(task);}}/>}
+        <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",gap:1,alignItems:"center",flexWrap:"wrap"}}>
+          {onPin&&<button onClick={e=>{e.stopPropagation();onPin(task.id);}} title={isPinned?"Unpin":"Pin to top"} style={{background:"none",border:"none",cursor:"pointer",fontSize:12,padding:"2px 2px",opacity:isPinned?1:(h?.7:.25),transition:"opacity .15s",lineHeight:1,flexShrink:0}}>📌</button>}
+          {onStar&&<button onClick={e=>{e.stopPropagation();onStar(task.id);}} title={isStarred?"Unstar":"Star"} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 2px",color:isStarred?"#f59e0b":"#94a3b8",opacity:isStarred?1:(h?.7:.25),transition:"all .15s",lineHeight:1,flexShrink:0}}>{isStarred?"★":"☆"}</button>}
+          {!readonly&&onDuplicate&&<IBtn icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>} title="Duplicate task" onClick={e=>{e.stopPropagation();onDuplicate(task);}}/>}
           {!readonly&&<IBtn icon="✏️" onClick={e=>{e.stopPropagation();onEdit(task);}} title="Edit"/>}
         </div></td>
       )}
@@ -16508,8 +16508,8 @@ export default function App(){
                 {canEdit&&<col style={{width:34}}/>}
                 {canEdit&&<col style={{width:38}}/>}
                 {(isClient
-                  ?[{w:"24%",cls:""},{w:"12%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-priority"},{w:"10%",cls:""},{w:"13%",cls:""},{w:"6%",cls:"rds-col-tons"},{w:"13%",cls:""},{w:"5%",cls:""}]
-                  :[{w:"20%",cls:""},{w:"10%",cls:""},{w:"8%",cls:"rds-col-client"},{w:"9%",cls:""},{w:"6%",cls:"rds-col-priority"},{w:"9%",cls:""},{w:"12%",cls:""},{w:"5%",cls:"rds-col-tons"},{w:"11%",cls:""},{w:"7%",cls:"rds-col-remark"},{w:"3%",cls:""}]
+                  ?[{w:"22%",cls:""},{w:"12%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-priority"},{w:"11%",cls:""},{w:"12%",cls:""},{w:"6%",cls:"rds-col-tons"},{w:"12%",cls:""},{w:"8%",cls:""}]
+                  :[{w:"19%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-client"},{w:"8%",cls:""},{w:"6%",cls:"rds-col-priority"},{w:"8%",cls:""},{w:"10%",cls:""},{w:"5%",cls:"rds-col-tons"},{w:"10%",cls:""},{w:"8%",cls:"rds-col-remark"},{w:"9%",cls:""}]
                 ).map((c,i)=><col key={i} className={c.cls} style={{width:c.w}}/>)}
               </colgroup>
               <thead><tr style={{background:C.bg}}>
@@ -16521,9 +16521,9 @@ export default function App(){
                 </th>}
                 {canEdit&&<th style={{width:38,borderBottom:`2px solid ${C.border}`,background:C.bg}}/>}
                 {(isClient
-                  ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Detailer / Checker",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due Date / Sub Date",cls:""},{h:"My Approval",cls:""}]
-                  :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Detailer / Checker",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due Date / Sub Date",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
-                ).map(({h,cls})=>(<th key={h} className={cls} style={{padding:"10px 8px",textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.07em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",borderBottom:`2px solid ${C.border}`,background:C.bg}}>{h}</th>))}
+                  ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"My Approval",cls:""}]
+                  :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
+                ).map(({h,cls})=>(<th key={h} className={cls} style={{padding:"10px 8px",textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg}}>{h}</th>))}
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
