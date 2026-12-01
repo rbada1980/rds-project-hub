@@ -1415,7 +1415,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
           <span style={{color:C.t3,fontSize:14,cursor:"grab",lineHeight:1,userSelect:"none"}} title="Drag to reorder">⠿</span>
         </div>
       </td>}
-      <td style={{...td,overflow:"hidden",paddingLeft:16}}><div style={{display:"flex",alignItems:"center",gap:5,overflow:"hidden"}}><div style={{width:3,height:16,borderRadius:2,flexShrink:0,background:project?.color||C.accent}}/>{isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Pinned">📌</span>}{isStarred&&!isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Starred">⭐</span>}<span style={{color:C.t1,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1,minWidth:0}}>{task.title}</span>{fileCount>0&&<span onClick={e=>{e.stopPropagation();if(onFiles)onFiles(task);}} style={{fontSize:10,color:C.t3,background:C.border,borderRadius:4,padding:"1px 5px",cursor:"pointer",flexShrink:0}}>📎{fileCount}</span>}</div></td>
+      <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",alignItems:"center",gap:5,overflow:"hidden"}}><div style={{width:3,height:16,borderRadius:2,flexShrink:0,background:project?.color||C.accent}}/>{isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Pinned">📌</span>}{isStarred&&!isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Starred">⭐</span>}<span style={{color:C.t1,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1,minWidth:0}}>{task.title}</span>{fileCount>0&&<span onClick={e=>{e.stopPropagation();if(onFiles)onFiles(task);}} style={{fontSize:10,color:C.t3,background:C.border,borderRadius:4,padding:"1px 5px",cursor:"pointer",flexShrink:0}}>📎{fileCount}</span>}</div></td>
       <td style={{...td,overflow:"hidden"}}><span style={{color:C.t2,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block"}}>{project?.name}</span></td>
       {!hideClient&&<td className="rds-col-client" style={{...td,overflow:"hidden"}}><span style={{color:C.teal,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block"}}>{task.client||"-"}</span></td>}
       <td style={{...td,overflow:"hidden"}}>{revInfo?(
@@ -16506,11 +16506,11 @@ export default function App(){
           <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,overflowX:"auto"}} className="rds-tasklist-wrap">
             <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:900}}>
               <colgroup>
-                {canEdit&&<col style={{width:34}}/>}
-                {canEdit&&<col style={{width:38}}/>}
+                {canEdit&&<col style={{width:"3.5%"}}/>}
+                {canEdit&&<col style={{width:"4%"}}/>}
                 {(isClient
-                  ?[{w:"22%",cls:""},{w:"12%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-priority"},{w:"11%",cls:""},{w:"12%",cls:""},{w:"6%",cls:"rds-col-tons"},{w:"12%",cls:""},{w:"8%",cls:""}]
-                  :[{w:"21%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-client"},{w:"7%",cls:""},{w:"6%",cls:"rds-col-priority"},{w:"8%",cls:""},{w:"10%",cls:""},{w:"5%",cls:"rds-col-tons"},{w:"9%",cls:""},{w:"7%",cls:"rds-col-remark"},{w:"10%",cls:""}]
+                  ?[{w:"22%",cls:""},{w:"12%",cls:""},{w:"10%",cls:""},{w:"6%",cls:"rds-col-priority"},{w:"11%",cls:""},{w:"11%",cls:""},{w:"5%",cls:"rds-col-tons"},{w:"11%",cls:""},{w:"6%",cls:""}]
+                  :[{w:"19%",cls:""},{w:"10%",cls:""},{w:"6.5%",cls:"rds-col-client"},{w:"7%",cls:""},{w:"5%",cls:"rds-col-priority"},{w:"8%",cls:""},{w:"9.5%",cls:""},{w:"4%",cls:"rds-col-tons"},{w:"8.5%",cls:""},{w:"6%",cls:"rds-col-remark"},{w:"9%",cls:""}]
                 ).map((c,i)=><col key={i} className={c.cls} style={{width:c.w}}/>)}
               </colgroup>
               <thead><tr style={{background:C.bg}}>
@@ -16524,7 +16524,7 @@ export default function App(){
                 {(isClient
                   ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"My Approval",cls:""}]
                   :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Det / Chk",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due / Sub",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
-                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:`12px 8px 12px ${i===0?24:8}px`,textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>{h}</th>))}
+                ).map(({h,cls},i)=>(<th key={h} className={cls} style={{padding:"12px 8px",textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,verticalAlign:"middle"}}>{h}</th>))}
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
