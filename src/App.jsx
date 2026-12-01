@@ -665,13 +665,14 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
       </div>
       {/* Department Type */}
       <div style={{marginBottom:14}}>
-        <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Department Type <span style={{color:C.t3,fontWeight:400}}>(select all that apply)</span></label>
+        <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Department Type <span style={{color:C.red,fontWeight:700}}>*</span> <span style={{color:C.t3,fontWeight:400}}>(select all that apply)</span></label>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           {Object.entries(DEPT_TYPE_CFG).map(([d,cfg])=>{
             const sel=(f.dept_type||[]).includes(d);
+            const noneSelected=(f.dept_type||[]).length===0;
             return(
               <div key={d} onClick={()=>sf(p=>({...p,dept_type:sel?(p.dept_type||[]).filter(x=>x!==d):[...(p.dept_type||[]),d]}))}
-                style={{display:"flex",alignItems:"center",gap:6,padding:"7px 14px",borderRadius:8,cursor:"pointer",border:`2px solid ${sel?cfg.color:C.border}`,background:sel?cfg.color+"22":C.surface,transition:"all .15s",userSelect:"none"}}>
+                style={{display:"flex",alignItems:"center",gap:6,padding:"7px 14px",borderRadius:8,cursor:"pointer",border:`2px solid ${sel?cfg.color:noneSelected?C.red+"88":C.border}`,background:sel?cfg.color+"22":C.surface,transition:"all .15s",userSelect:"none"}}>
                 <div style={{width:16,height:16,borderRadius:4,background:sel?cfg.color:C.border,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                   {sel&&<span style={{color:"#fff",fontSize:10,fontWeight:700}}>✓</span>}
                 </div>
@@ -680,6 +681,7 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
             );
           })}
         </div>
+        {(f.dept_type||[]).length===0&&<p style={{margin:"5px 0 0",fontSize:11,color:C.red}}>⚠ Select at least one department type</p>}
       </div>
       <div style={{marginBottom:14}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
@@ -724,8 +726,8 @@ function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,exi
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
   const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],group_name:"",dept_type:[]});
   const otherUsers=f.assigned_users.filter(u=>u!==narayana?.username);
-  const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline);
-  const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":"";
+  const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline)&&(f.dept_type||[]).length>0;
+  const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":(f.dept_type||[]).length===0?"Select at least one Department Type.":"";
   return(
     <div>
       <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username} existingGroupNames={existingGroupNames}/>
