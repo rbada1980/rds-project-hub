@@ -1417,14 +1417,14 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
       </td>}
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",alignItems:"center",gap:5,overflow:"hidden"}}><div style={{width:3,height:16,borderRadius:2,flexShrink:0,background:project?.color||C.accent}}/>{isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Pinned">📌</span>}{isStarred&&!isPinned&&<span style={{fontSize:11,flexShrink:0}} title="Starred">⭐</span>}<span style={{color:C.t1,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1,minWidth:0}}>{task.title}</span>{fileCount>0&&<span onClick={e=>{e.stopPropagation();if(onFiles)onFiles(task);}} style={{fontSize:10,color:C.t3,background:C.border,borderRadius:4,padding:"1px 5px",cursor:"pointer",flexShrink:0}}>📎{fileCount}</span>}</div></td>
       <td style={{...td,overflow:"hidden"}}><span style={{color:C.t2,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block"}}>{project?.name}</span></td>
-      {!hideClient&&<td style={{...td,overflow:"hidden"}}><span style={{color:C.teal,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block"}}>{task.client||"-"}</span></td>}
+      {!hideClient&&<td className="rds-col-client" style={{...td,overflow:"hidden"}}><span style={{color:C.teal,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block"}}>{task.client||"-"}</span></td>}
       <td style={{...td,overflow:"hidden"}}>{revInfo?(
         <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:2}}>
           <span style={{fontSize:8,fontWeight:800,color:getStatusColor(revInfo.status),textTransform:"uppercase",letterSpacing:".05em",background:getStatusColor(revInfo.status)+"22",border:`1px solid ${getStatusColor(revInfo.status)}44`,borderRadius:3,padding:"0px 4px"}}>{revInfo.label}</span>
           <span style={{background:getStatusColor(revInfo.status)+"22",color:getStatusColor(revInfo.status),border:`1px solid ${getStatusColor(revInfo.status)}44`,borderRadius:4,padding:"1px 5px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap",letterSpacing:"0.02em"}}>{revInfo.status}</span>
         </div>
       ):<span style={{background:getStatusColor(task.status)+"22",color:getStatusColor(task.status),border:`1px solid ${getStatusColor(task.status)}44`,borderRadius:4,padding:"1px 5px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap",letterSpacing:"0.02em"}}>{task.status}</span>}</td>
-      <td style={{...td,overflow:"hidden"}}><span style={{background:(PRI_CLR[task.priority]||C.t3)+"22",color:PRI_CLR[task.priority]||C.t3,border:`1px solid ${(PRI_CLR[task.priority]||C.t3)}44`,borderRadius:4,padding:"1px 5px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap"}}>{task.priority||"-"}</span></td>
+      <td className="rds-col-priority" style={{...td,overflow:"hidden"}}><span style={{background:(PRI_CLR[task.priority]||C.t3)+"22",color:PRI_CLR[task.priority]||C.t3,border:`1px solid ${(PRI_CLR[task.priority]||C.t3)}44`,borderRadius:4,padding:"1px 5px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap"}}>{task.priority||"-"}</span></td>
       <td style={{...td,overflow:"hidden"}}>{task.assignee?<div style={{display:"flex",alignItems:"center",gap:4,overflow:"hidden"}}><Av name={task.assignee} size={18}/><span style={{color:C.t2,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{task.assignee}</span></div>:<span style={{color:C.yellow,fontSize:11,fontWeight:600}}>-</span>}</td>
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",flexDirection:"column",gap:2}}>
         {task.detailer?<div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap"}}>
@@ -1437,7 +1437,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
         </div>:null}
         {!task.detailer&&!task.checker&&<span style={{color:C.t3,fontSize:10}}>-</span>}
       </div></td>
-      <td style={{...td,textAlign:"center",overflow:"hidden"}}>
+      <td className="rds-col-tons" style={{...td,textAlign:"center",overflow:"hidden"}}>
         {task.det_weight!=null?<span style={{color:C.t1,fontSize:11,fontWeight:600}}>{Number(task.det_weight).toLocaleString(undefined,{maximumFractionDigits:2})}</span>:<span style={{color:C.t3,fontSize:10}}>-</span>}
       </td>
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",flexDirection:"column",gap:2}}>
@@ -1445,7 +1445,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
         {task.client_sub_date?<span style={{color:C.teal,fontSize:10}}>🗓 {fmtD(task.client_sub_date)}</span>:null}
         {!task.due_date&&!task.client_sub_date&&<span style={{color:C.t3,fontSize:10}}>-</span>}
       </div></td>
-      {!onReview&&<td style={{...td,verticalAlign:"top",minWidth:80}}><span style={{color:C.t2,fontSize:11,display:"block",whiteSpace:"normal",wordBreak:"break-word",lineHeight:1.5}}>{task.task_remark||<span style={{color:C.t3}}>-</span>}</span></td>}
+      {!onReview&&<td className="rds-col-remark" style={{...td,verticalAlign:"top"}}><span style={{color:C.t2,fontSize:11,display:"block",whiteSpace:"normal",wordBreak:"break-word",lineHeight:1.5}}>{task.task_remark||<span style={{color:C.t3}}>-</span>}</span></td>}
       {onReview?(
         <td style={{...td,overflow:"hidden"}}>
           <span style={{fontSize:11,fontWeight:700,color:apvClr,background:apvClr+"18",padding:"4px 10px",borderRadius:20,whiteSpace:"nowrap"}}>{APPROVAL_ICON[apv]} {apv}</span>
@@ -1456,7 +1456,6 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
           {onStar&&<button onClick={e=>{e.stopPropagation();onStar(task.id);}} title={isStarred?"Unstar":"Star"} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 3px",color:isStarred?"#f59e0b":"#94a3b8",opacity:isStarred?1:(h?.9:.6),transition:"all .15s",lineHeight:1}}>{isStarred?"★":"☆"}</button>}
           {!readonly&&onDuplicate&&<IBtn icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><line x1="13" y1="13" x2="18" y2="13"/><line x1="13" y1="16" x2="18" y2="16"/><line x1="13" y1="19" x2="16" y2="19"/></svg>} title="Duplicate task" onClick={e=>{e.stopPropagation();onDuplicate(task);}}/>}
           {!readonly&&<IBtn icon="✏️" onClick={e=>{e.stopPropagation();onEdit(task);}} title="Edit"/>}
-          {!readonly&&canDelete&&<IBtn icon="🗑" onClick={e=>{e.stopPropagation();onDelete(task.id);}} color={C.red} title="Delete"/>}
         </div></td>
       )}
     </tr>
@@ -5868,12 +5867,12 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
     // Days remaining helper
     const daysLeft=ds=>{if(!ds)return null;return Math.ceil((new Date(ds+"T12:00:00Z")-new Date(today+"T12:00:00Z"))/86400000);};
 
-    // Col layout: 1=S.No 2=Client 3=Project 4=Title 5=Detailer 6=DetStatus 7=Checker 8=ChkStatus 9=Status 10=SubDate 11=Det.Wt 12=Est.Hrs 13=Notes 14=DaysLeft
+    // Col layout: 1=S.No 2=Client 3=Project 4=Title 5=Detailer 6=DetStatus 7=Checker 8=ChkStatus 9=Status 10=SubDate 11=Det.Wt 12=Est.Hrs 13=Remark 14=DaysLeft
     function buildSection(label,range,rows,isFirst,showRemaining=true,totalsOnly=false){
       let s="";
       const br="";
       s+=TR(`<td colspan="${NC}" style="${br}background:#1E3A5F;color:#fff;font-weight:700;font-size:11pt;padding:9px 13px">${esc(label)}&nbsp;&nbsp;<span style="font-weight:400;font-size:9pt">${range}</span></td>`);
-      s+=TR(["S.No","Client","Project Name","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date","Det.Wt (T)","Est. Hrs","Notes","Days Left"].map(h=>TH(h)).join(""));
+      s+=TR(["S.No","Client","Project Name","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date","Det.Wt (T)","Est. Hrs","Remark","Days Left"].map(h=>TH(h)).join(""));
       if(!rows.length){
         s+=TR(`<td colspan="${NC}" style="color:#888;font-style:italic;padding:10px;text-align:center;border:1px solid #E5E7EB">No tasks in this period.</td>`);
         s+=TR(`<td colspan="${NC}" style="height:14px"></td>`);
@@ -5901,7 +5900,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
         // Est.Hrs is a separate independent value - NOT derived from Det.Wt (blank if no est_hrs column yet)
         const hrs=parseFloat(t.est_hrs||0)||0;
         s+=TR(
-          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt>0?NUM(wt.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs>0?NUM(hrs.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.notes||"").slice(0,120)),"font-size:8pt;color:#555")}${TD(dlDisp,dlSty)}`,
+          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt>0?NUM(wt.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs>0?NUM(hrs.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.task_remark||"").slice(0,200)),"font-size:8pt;color:#555;white-space:normal;word-wrap:break-word")}${TD(dlDisp,dlSty)}`,
           `background:${rowBg}`
         );
       });
@@ -14045,6 +14044,8 @@ export default function App(){
         .rds-table-outer{overflow-x:auto!important;-webkit-overflow-scrolling:touch!important;}
         .rds-table-outer table{min-width:500px;}
         .rds-tasklist-wrap::-webkit-scrollbar{display:none!important;}
+        .rds-tasklist-wrap table{min-width:600px!important;}
+        .rds-col-client,.rds-col-priority,.rds-col-tons,.rds-col-remark{display:none!important;}
         .rds-hide-mob{display:none!important;}
         .rds-form-row{flex-direction:column!important;}
         input,select,textarea{font-size:16px!important;}
@@ -14202,6 +14203,8 @@ export default function App(){
         .rds-dash-banner-stats > div{flex:1!important;min-width:0!important;}
         .rds-mini-grid{grid-template-columns:repeat(2,1fr)!important;}
         .rds-acard{padding:12px 14px!important;}
+        .rds-col-tons,.rds-col-remark{display:none!important;}
+        .rds-tasklist-wrap table{min-width:700px!important;}
       }
 
       /* ════════════════════════════════
@@ -16500,24 +16503,27 @@ export default function App(){
             </div>
           ):(
           <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,overflowX:"auto"}} className="rds-tasklist-wrap">
-            <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:720}}>
+            <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:900}}>
               <colgroup>
-                {canEdit&&<col style={{width:36}}/>}
-                {canEdit&&<col style={{width:40}}/>}
+                {canEdit&&<col style={{width:34}}/>}
+                {canEdit&&<col style={{width:38}}/>}
                 {(isClient
-                  ?[{w:"22%"},{w:"12%"},{w:"10%"},{w:"7%"},{w:"10%"},{w:"12%"},{w:"6%"},{w:"13%"},{w:"8%"}]
-                  :[{w:"17%"},{w:"9%"},{w:"7%"},{w:"9%"},{w:"6%"},{w:"8%"},{w:"11%"},{w:"5%"},{w:"10%"},{w:"10%"},{w:"8%"}]
-                ).map((c,i)=><col key={i} style={{width:c.w}}/>)}
+                  ?[{w:"24%",cls:""},{w:"12%",cls:""},{w:"10%",cls:""},{w:"7%",cls:"rds-col-priority"},{w:"10%",cls:""},{w:"13%",cls:""},{w:"6%",cls:"rds-col-tons"},{w:"13%",cls:""},{w:"5%",cls:""}]
+                  :[{w:"20%",cls:""},{w:"10%",cls:""},{w:"8%",cls:"rds-col-client"},{w:"9%",cls:""},{w:"6%",cls:"rds-col-priority"},{w:"9%",cls:""},{w:"12%",cls:""},{w:"5%",cls:"rds-col-tons"},{w:"11%",cls:""},{w:"7%",cls:"rds-col-remark"},{w:"3%",cls:""}]
+                ).map((c,i)=><col key={i} className={c.cls} style={{width:c.w}}/>)}
               </colgroup>
               <thead><tr style={{background:C.bg}}>
-                {canEdit&&<th style={{padding:"11px 8px",width:36,borderBottom:`2px solid ${C.border}`,background:C.bg}}>
+                {canEdit&&<th style={{padding:"11px 8px",width:34,borderBottom:`2px solid ${C.border}`,background:C.bg}}>
                   <div title={selTasks.size===filtered.length?"Deselect all":"Select all"} onClick={()=>{if(selTasks.size===filtered.length){setSelTasks(new Set());}else{setSelTasks(new Set(filtered.map(t=>t.id)));}}}
                     style={{width:18,height:18,borderRadius:4,border:`2px solid ${selTasks.size===filtered.length&&filtered.length>0?C.accent:C.t3}`,background:selTasks.size===filtered.length&&filtered.length>0?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,cursor:"pointer",margin:"0 auto",transition:"all .15s"}}>
                     {selTasks.size===filtered.length&&filtered.length>0?"✓":""}
                   </div>
                 </th>}
-                {canEdit&&<th style={{width:40,borderBottom:`2px solid ${C.border}`,background:C.bg}}/>}
-                {(isClient?["Task","Project","Status","Priority","Assignee","Detailer / Checker","Tons","Due Date / Sub Date","My Approval"]:["Task","Project","Client","Status","Priority","Assignee","Detailer / Checker","Tons","Due Date / Sub Date","Remark","Actions"]).map(h=>(<th key={h} style={{padding:"11px 10px",textAlign:"left",fontSize:11,color:h==="My Approval"?C.teal:C.t1,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",borderBottom:`2px solid ${C.border}`,background:C.bg}}>{h}</th>))}
+                {canEdit&&<th style={{width:38,borderBottom:`2px solid ${C.border}`,background:C.bg}}/>}
+                {(isClient
+                  ?[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Detailer / Checker",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due Date / Sub Date",cls:""},{h:"My Approval",cls:""}]
+                  :[{h:"Task",cls:""},{h:"Project",cls:""},{h:"Client",cls:"rds-col-client"},{h:"Status",cls:""},{h:"Priority",cls:"rds-col-priority"},{h:"Assignee",cls:""},{h:"Detailer / Checker",cls:""},{h:"Tons",cls:"rds-col-tons"},{h:"Due Date / Sub Date",cls:""},{h:"Remark",cls:"rds-col-remark"},{h:"Actions",cls:""}]
+                ).map(({h,cls})=>(<th key={h} className={cls} style={{padding:"10px 8px",textAlign:"left",fontSize:10,color:h==="My Approval"?C.teal:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.07em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",borderBottom:`2px solid ${C.border}`,background:C.bg}}>{h}</th>))}
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
