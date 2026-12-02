@@ -14681,7 +14681,12 @@ export default function App(){
   // Team Leader: parse comma-separated client_name to restrict their view
   const tlClients=isTeamLeader&&me?.client_name?me.client_name.split(",").map(c=>c.trim().toLowerCase()).filter(Boolean):[];
   const accessibleProjects=useMemo(()=>isAdmin||isManager||isFinance?projects
-    :isTeamLeader?(tlClients.length>0?projects.filter(p=>tlClients.includes((p.client||"").toLowerCase())):projects)
+    :isTeamLeader?projects.filter(p=>{
+        // Always include client-assigned projects
+        if(tlClients.length===0||tlClients.includes((p.client||"").toLowerCase()))return true;
+        // Also include any project where TL is personally assignee/detailer/checker
+        return tasks.some(t=>t.project_id===p.id&&(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker)));
+      })
     :isClient?projects.filter(p=>(p.client||"").toLowerCase()===(me?.client_name||"").toLowerCase())
     :projects.filter(p=>tasks.some(t=>t.project_id===p.id&&(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker))))
   ,[projects,tasks,isAdmin,isManager,isTeamLeader,isClient,isFinance,tlClients,me]);
