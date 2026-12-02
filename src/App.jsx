@@ -750,17 +750,15 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
     const dp=JSON.stringify([...(project.dept_type||[])].sort());
     return dt!==dp;
   },[f,project]);// eslint-disable-line react-hooks/exhaustive-deps
-  const missingMsg=!f.name.trim()?"Project Name is required.":!f.deadline?"Deadline is required.":"";
-  const canSave=isDirty&&!saving&&!!f.name.trim()&&!!f.deadline;
+  const canSave=isDirty&&!saving&&!!f.name.trim();
   return(
     <div>
-      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={true} narayanaUsername={narayana?.username}/>
-      {missingMsg&&<div style={{background:C.red+"18",border:`1px solid ${C.red}44`,borderRadius:8,padding:"8px 14px",marginBottom:10,color:C.red,fontSize:12}}>⚠ {missingMsg}</div>}
+      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username}/>
       <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6,alignItems:"center"}}>
         <span style={{flex:1,fontSize:12,color:isDirty?C.accent:C.t3,fontWeight:600}}>{isDirty?"● Unsaved changes":"✓ No changes"}</span>
         <button onClick={onClose} style={GBtn} disabled={saving}>Cancel</button>
         <button disabled={!canSave} onClick={()=>onSave(f)}
-          title={missingMsg||(!isDirty?"No changes to save":"")}
+          title={!isDirty?"No changes to save":!f.name.trim()?"Name is required":""}
           style={{...SBtn,opacity:canSave?1:0.35,cursor:canSave?"pointer":"not-allowed",boxShadow:canSave?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",transition:"opacity 0.2s,box-shadow 0.2s"}}>
           {saving?"Saving…":"Save Changes"}
         </button>
