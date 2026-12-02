@@ -1444,13 +1444,11 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
       <td className="rds-col-priority" style={{...td,overflow:"hidden"}}><span style={{background:(PRI_CLR[task.priority]||C.t3)+"22",color:PRI_CLR[task.priority]||C.t3,border:`1px solid ${(PRI_CLR[task.priority]||C.t3)}44`,borderRadius:4,padding:"1px 5px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap"}}>{task.priority||"-"}</span></td>
       <td style={{...td,overflow:"hidden"}}>{task.assignee?<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:4,overflow:"hidden"}}><Av name={task.assignee} size={18}/><span style={{color:C.t2,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{task.assignee}</span></div>:<span style={{color:C.yellow,fontSize:11,fontWeight:600}}>-</span>}</td>
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",flexDirection:"column",gap:2,alignItems:"center"}}>
-        {task.detailer?<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:4,flexWrap:"wrap"}}>
+        {task.detailer?<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:4}}>
           <span style={{color:C.teal,fontSize:10}}>✏ {task.detailer}</span>
-          {task.detailer_status&&<span style={{fontSize:9,fontWeight:700,color:STATUS_CLR[task.detailer_status]||C.t3,background:(STATUS_CLR[task.detailer_status]||C.t3)+"18",borderRadius:4,padding:"1px 5px",whiteSpace:"nowrap"}}>{task.detailer_status}</span>}
         </div>:null}
-        {task.checker?<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:4,flexWrap:"wrap"}}>
+        {task.checker?<div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:4}}>
           <span style={{color:"#8b5cf6",fontSize:10}}>✓ {task.checker}</span>
-          {task.checker_status&&<span style={{fontSize:9,fontWeight:700,color:STATUS_CLR[task.checker_status]||C.t3,background:(STATUS_CLR[task.checker_status]||C.t3)+"18",borderRadius:4,padding:"1px 5px",whiteSpace:"nowrap"}}>{task.checker_status}</span>}
         </div>:null}
         {!task.detailer&&!task.checker&&<span style={{color:C.t3,fontSize:10}}>-</span>}
       </div></td>
