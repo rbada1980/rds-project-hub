@@ -4659,7 +4659,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
     const d1=ds(t.client_sub_date);const d2=ds(t.due_date);
     // For overdue period: only use due_date (matches dashboard logic); skip completed tasks
     if(period==="overdue"){
-      if(isDone(t.status)) return false;
+      if(isDone(t.status)||t.status==="On Hold") return false;
       return !!(d2&&d2>=f&&d2<=to);
     }
     // True OR: show task if EITHER client_sub_date OR due_date falls in range
@@ -4701,7 +4701,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
 
   // ── Revision rows in submission list ──
   const parentTaskMap=new Map(allTasks.map(t=>[String(t.id),t]));
-  const revInRange=(rv,f,to)=>{const d=ds(rv.client_sub_date);if(!d)return false;if(period==="overdue")return d>=f&&d<=to&&!isDone(rv.status);return d>=f&&d<=to;};
+  const revInRange=(rv,f,to)=>{const d=ds(rv.client_sub_date);if(!d)return false;if(period==="overdue")return d>=f&&d<=to&&!isDone(rv.status)&&rv.status!=="On Hold";return d>=f&&d<=to;};
   const periodRevItems=(period==="all"
     ?allRevisions.filter(rv=>parentTaskMap.has(String(rv.task_id))&&rv.client_sub_date)
     :allRevisions.filter(rv=>parentTaskMap.has(String(rv.task_id))&&revInRange(rv,rangeFrom,rangeTo))
