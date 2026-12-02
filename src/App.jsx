@@ -1432,9 +1432,9 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
           <span style={{color:C.t3,fontSize:14,cursor:"grab",lineHeight:1,userSelect:"none"}} title="Drag to reorder">⠿</span>
         </div>
       </td>}
-      <td style={{...td,overflow:"hidden",paddingLeft:16}}><div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:5,overflow:"hidden"}}><div style={{width:3,height:16,borderRadius:2,flexShrink:0,background:project?.color||C.accent}}/>{isStarred&&<span style={{fontSize:11,flexShrink:0}} title="Starred">⭐</span>}<span style={{color:C.t1,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1,minWidth:0}}>{task.title}</span>{fileCount>0&&<span onClick={e=>{e.stopPropagation();if(onFiles)onFiles(task);}} style={{fontSize:10,color:C.t3,background:C.border,borderRadius:4,padding:"1px 5px",cursor:"pointer",flexShrink:0}}>📎{fileCount}</span>}</div></td>
-      <td style={{...td,overflow:"hidden"}}><span style={{color:C.t2,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{project?.name}</span></td>
-      {!hideClient&&<td className="rds-col-client" style={{...td,overflow:"hidden"}}><span style={{color:C.teal,fontSize:11,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{task.client||"-"}</span></td>}
+      <td style={{...td,paddingLeft:16}}><div style={{display:"flex",alignItems:"flex-start",justifyContent:"center",gap:5}}><div style={{width:3,height:16,borderRadius:2,flexShrink:0,background:project?.color||C.accent,marginTop:2}}/>{isStarred&&<span style={{fontSize:11,flexShrink:0}} title="Starred">⭐</span>}<span style={{color:C.t1,fontSize:12,flex:1,wordBreak:"break-word",lineHeight:1.4}}>{task.title}</span>{fileCount>0&&<span onClick={e=>{e.stopPropagation();if(onFiles)onFiles(task);}} style={{fontSize:10,color:C.t3,background:C.border,borderRadius:4,padding:"1px 5px",cursor:"pointer",flexShrink:0}}>📎{fileCount}</span>}</div></td>
+      <td style={{...td}}><span style={{color:C.t2,fontSize:11,wordBreak:"break-word",lineHeight:1.4}}>{project?.name}</span></td>
+      {!hideClient&&<td className="rds-col-client" style={{...td}}><span style={{color:C.teal,fontSize:11,wordBreak:"break-word",lineHeight:1.4}}>{task.client||"-"}</span></td>}
       <td style={{...td,overflow:"hidden"}}>{revInfo?(
         <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:2}}>
           <span style={{fontSize:8,fontWeight:800,color:getStatusColor(revInfo.status),textTransform:"uppercase",letterSpacing:".05em",background:getStatusColor(revInfo.status)+"22",border:`1px solid ${getStatusColor(revInfo.status)}44`,borderRadius:3,padding:"0px 4px"}}>{revInfo.label}</span>
@@ -4758,8 +4758,8 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
       <tr style={{borderBottom:`1px solid ${C.border}`,transition:"background .12s"}}
         onMouseEnter={e=>e.currentTarget.style.background=C.surface}
         onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
-        <td style={{...tdL,color:C.t1,fontWeight:600,maxWidth:200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.title}</td>
-        <td style={{...tdC,color:C.accent,maxWidth:160,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{proj?.name||"-"}</td>
+        <td style={{...tdL,color:C.t1,fontWeight:600,wordBreak:"break-word",lineHeight:1.4}}>{t.title}</td>
+        <td style={{...tdC,color:C.accent,wordBreak:"break-word",lineHeight:1.4}}>{proj?.name||"-"}</td>
         {!isClient&&<td style={{...tdC,color:C.teal,fontWeight:600}}>{proj?.client||"-"}</td>}
         <td style={{...tdC}}>
           <span style={{fontSize:11,fontWeight:700,color:statusColor(t.status),background:statusColor(t.status)+"18",padding:"3px 8px",borderRadius:6,whiteSpace:"nowrap"}}>{t.status}</span>
