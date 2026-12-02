@@ -16881,7 +16881,7 @@ export default function App(){
         } else if(DSM==="team"){
           title="👤 Team Members";color=C.blue;canDrill=true;drillType="employee";
           const teamMembers=[...new Set(tasks.map(t=>t.assignee).filter(Boolean))].sort();
-          items=teamMembers.map(name=>({label:name,sub:`${tasks.filter(t=>t.assignee===name&&t.status==="In Progress").length} in progress · ${tasks.filter(t=>t.assignee===name&&isDone(t.status)).length} done`,dot:C.blue,raw:{name}}));
+          items=teamMembers.map(name=>{const u=users.find(u=>u.name===name);const role=u?.role||"";const ip=tasks.filter(t=>t.assignee===name&&t.status==="In Progress").length;const dn=tasks.filter(t=>t.assignee===name&&isDone(t.status)).length;return{label:name,sub:`${role?role+" · ":""}${ip} in progress · ${dn} done`,dot:u?.role==="Team Leader"?C.teal:u?.role==="Manager"?C.blue:C.t3,raw:u||{name}};});
         }
       } else if(lastDrill.type==="client"){
         // Client → Projects
