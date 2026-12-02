@@ -753,7 +753,7 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
   const canSave=isDirty&&!saving&&!!f.name.trim();
   return(
     <div>
-      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username}/>
+      <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={false} narayanaUsername={narayana?.username}/>
       <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:6,alignItems:"center"}}>
         <span style={{flex:1,fontSize:12,color:isDirty?C.accent:C.t3,fontWeight:600}}>{isDirty?"● Unsaved changes":"✓ No changes"}</span>
         <button onClick={onClose} style={GBtn} disabled={saving}>Cancel</button>
