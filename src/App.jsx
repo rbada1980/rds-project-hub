@@ -16814,7 +16814,7 @@ export default function App(){
                   return{client:autoClient,project_id:autoProject?.id||""};
                 }
                 return{};
-              })()} projects={accessibleProjects} members={members} clients={clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit}/>:
+              })()} projects={accessibleProjects} members={members} clients={me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit}/>:
               <UserTaskEditForm key={taskFormKey} task={editTask} project={projects.find(p=>p.id===editTask.project_id)} onSave={saveTask} onClose={closeTask} saving={saving}/>
             }
             {editTask&&(()=>{const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(editTask.id)).sort((a,b)=>a.revision_number-b.revision_number);if(!taskRevs.length)return null;return(<div style={{margin:"12px 0 4px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 14px"}}>
