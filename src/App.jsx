@@ -15616,7 +15616,8 @@ export default function App(){
             {/* ── Quick Navigation Panel ── */}
         {view==="dashboard"&&(isAdmin||isManager||isTeamLeader)&&(()=>{
               const isAdminOrMgr=isAdmin||isManager||isTeamLeader;
-              const allQnClients=isAdminOrMgr?[...new Set(accessibleProjects.map(p=>p.client||"Unassigned").filter(c=>c!=="Unassigned"))].sort():[];
+              const tlScopeProjects=isTeamLeader?accessibleProjects.filter(p=>tlClients.length===0||tlClients.includes((p.client||"").toLowerCase())):accessibleProjects;
+              const allQnClients=isAdminOrMgr?[...new Set(tlScopeProjects.map(p=>p.client||"Unassigned").filter(c=>c!=="Unassigned"))].sort():[];
               const qnClientProjects=qnClient?accessibleProjects.filter(p=>(p.client||"Unassigned")===qnClient):accessibleProjects;
               // shared button style
               const qB=(hi)=>({background:hi?C.accent:C.card,border:`1px solid ${hi?C.accent:C.border}`,color:hi?"#fff":C.t2,fontSize:13,cursor:"pointer",borderRadius:8,padding:"7px 16px",fontFamily:"inherit",fontWeight:700,whiteSpace:"nowrap",transition:"all .15s"});
@@ -15635,7 +15636,7 @@ export default function App(){
                   <div style={{display:"flex",gap:isMobile?10:14,overflowX:"auto",paddingBottom:4,scrollbarWidth:"thin"}}>
                     {allQnClients.map((cl,i)=>{
                       const cc=clColors[i%clColors.length];
-                      const cP=accessibleProjects.filter(p=>(p.client||"Unassigned")===cl);
+                      const cP=tlScopeProjects.filter(p=>(p.client||"Unassigned")===cl);
                       const cT=tasks.filter(t=>cP.some(p=>p.id===t.project_id));
                       const pct=cT.length?Math.round(cT.filter(t=>isDone(t.status)).length/cT.length*100):0;
                       const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
