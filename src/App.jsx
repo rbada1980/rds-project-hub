@@ -2708,9 +2708,10 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
       {/* Our Clients */}
       {(()=>{
         const clColors=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b",C.red,"#06b6d4","#8b5cf6","#10b981","#f43f5e"];
-        const allClients=[...new Set(projects.map(p=>p.client||"").filter(Boolean))].sort();
+        const tlClientProjects=accessibleProjects.filter(p=>tlClients.length===0||tlClients.includes((p.client||"").toLowerCase()));
+        const allClients=[...new Set(tlClientProjects.map(p=>p.client||"").filter(Boolean))].sort();
         if(!allClients.length)return null;
-        const totalTasks=tasks.length;
+        const totalTasks=tasks.filter(t=>tlClientProjects.some(p=>p.id===t.project_id)).length;
         return(
           <div style={{marginBottom:20}}>
             <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
@@ -2720,7 +2721,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
             <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(auto-fill,minmax(220px,1fr))",gap:8}}>
               {allClients.map((cl,i)=>{
                 const cc=clColors[i%clColors.length];
-                const cP=projects.filter(p=>(p.client||"")===cl);
+                const cP=tlClientProjects.filter(p=>(p.client||"")===cl);
                 const cT=tasks.filter(t=>cP.some(p=>p.id===t.project_id));
                 const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
                 const pct=totalTasks>0?Math.round((cT.length/totalTasks)*100):0;
