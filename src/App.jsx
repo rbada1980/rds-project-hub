@@ -16016,7 +16016,7 @@ export default function App(){
                       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:6}}>
                         <span style={{fontSize:13,fontWeight:800,color:isCmp?"#4ade80":C.t1,flex:1,lineHeight:1.3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
                         <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0}}>
-                          {canEdit&&<><IBtn icon="✏️" title="Edit Project" onClick={e=>{e.stopPropagation();sep(p);}} color={C.t2}/><IBtn icon="🗑" title="Delete Project" onClick={e=>{e.stopPropagation();deleteProject(p.id);}} color={C.red}/></>}
+                          {canEdit&&<><IBtn icon="✏️" title="Edit Project" onClick={e=>{e.preventDefault();e.stopPropagation();sep(p);}} color={C.t2}/><IBtn icon="🗑" title="Delete Project" onClick={e=>{e.preventDefault();e.stopPropagation();deleteProject(p.id);}} color={C.red}/></>}
                           {isCmp?<span style={{fontSize:10,color:"#4ade80",fontWeight:800}}>✅ Done</span>:<span style={{fontSize:13,fontWeight:800,color:p.color}}>{pv}%</span>}
                         </div>
                       </div>
@@ -16083,7 +16083,7 @@ export default function App(){
                         <h3 style={{margin:0,fontSize:13,fontWeight:700,color:isComplete?C.t3:C.t1,lineHeight:1.3,flex:1,minWidth:0}}>{p.name}</h3>
                       </div>
                       <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0}}>
-                        {canEdit&&(<><IBtn icon="✏️" title="Edit Project" onClick={e=>{e.stopPropagation();sep(p);}} color={C.t2}/><IBtn icon="🗑" title="Delete Project" onClick={e=>{e.stopPropagation();deleteProject(p.id);}} color={C.red}/></>)}
+                        {canEdit&&(<><IBtn icon="✏️" title="Edit Project" onClick={e=>{e.preventDefault();e.stopPropagation();sep(p);}} color={C.t2}/><IBtn icon="🗑" title="Delete Project" onClick={e=>{e.preventDefault();e.stopPropagation();deleteProject(p.id);}} color={C.red}/></>)}
                         {isComplete
                           ?<span style={{background:C.t3+"18",color:C.t3,borderRadius:6,padding:"2px 8px",fontSize:10,fontWeight:600,whiteSpace:"nowrap"}}>✓ Closed</span>
                           :isActive
@@ -16391,8 +16391,8 @@ export default function App(){
                           <h3 style={{margin:0,fontSize:13,fontWeight:700,color:isComplete?C.t3:C.t1,lineHeight:1.3,flex:1,minWidth:0}}>{p.name}</h3>
                           <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0}}>
                             {canEdit&&(<>
-                              <IBtn icon="✏️" title="Edit Project" onClick={e=>{e.stopPropagation();sep(p);}} color={C.t2}/>
-                              <IBtn icon="🗑" title="Delete Project" onClick={e=>{e.stopPropagation();deleteProject(p.id);}} color={C.red}/>
+                              <IBtn icon="✏️" title="Edit Project" onClick={e=>{e.preventDefault();e.stopPropagation();sep(p);}} color={C.t2}/>
+                              <IBtn icon="🗑" title="Delete Project" onClick={e=>{e.preventDefault();e.stopPropagation();deleteProject(p.id);}} color={C.red}/>
                             </>)}
                             {isComplete
                               ?<span style={{background:C.t3+"18",color:C.t3,borderRadius:6,padding:"2px 8px",fontSize:10,fontWeight:600,whiteSpace:"nowrap"}}>✓ Closed</span>
