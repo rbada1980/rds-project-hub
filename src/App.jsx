@@ -2708,7 +2708,8 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
       {/* Our Clients */}
       {(()=>{
         const clColors=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b",C.red,"#06b6d4","#8b5cf6","#10b981","#f43f5e"];
-        const tlClientProjects=accessibleProjects.filter(p=>tlClients.length===0||tlClients.includes((p.client||"").toLowerCase()));
+        const myClients=(me.client_name||"").split(",").map(c=>c.trim().toLowerCase()).filter(Boolean);
+        const tlClientProjects=myClients.length>0?projects.filter(p=>myClients.includes((p.client||"").toLowerCase())):projects;
         const allClients=[...new Set(tlClientProjects.map(p=>p.client||"").filter(Boolean))].sort();
         if(!allClients.length)return null;
         const totalTasks=tasks.filter(t=>tlClientProjects.some(p=>p.id===t.project_id)).length;
