@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-02T05:17:54.753Z",
-  "ist_time": "2026-12-02 10:47:54 IST",
-  "duration_sec": 7.7,
-  "total_synced": 3684,
-  "total_pushed": 1171,
-  "total_pulled": 2513,
+  "timestamp": "2026-12-02T05:38:54.918Z",
+  "ist_time": "2026-12-02 11:08:54 IST",
+  "duration_sec": 11.3,
+  "total_synced": 3694,
+  "total_pushed": 1176,
+  "total_pulled": 2518,
   "total_failed": 5,
   "status": "partial",
   "tables": [
@@ -31,10 +31,10 @@
     },
     {
       "table": "tasks",
-      "synced": 1014,
+      "synced": 1019,
       "failed": 0,
-      "total": 1214,
-      "pulled": 1214
+      "total": 1219,
+      "pulled": 1219
     },
     {
       "table": "task_files",
