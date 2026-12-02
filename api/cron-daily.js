@@ -47,15 +47,16 @@ function tableRows(tasks, pm) {
   if (!tasks.length) return `<tr><td colspan="7" style="padding:20px;text-align:center;color:#9ca3af;font-style:italic;font-size:13px;">No submissions planned for today.</td></tr>`;
   return tasks.map(t => {
     const p = pm[t.project_id];
+    const remarkRow = t.task_remark ? `<tr style="background:${rowBg(t.status)}"><td colspan="7" style="padding:4px 12px 9px 12px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;font-style:italic;">📝 ${t.task_remark}</td></tr>` : "";
     return `<tr style="background:${rowBg(t.status)}">
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client || (p && p.client) || "-"}</a></td>
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${p ? p.name : "-"}</a></td>
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#111827;font-weight:600;font-size:12px;">${t.title}</a></td>
-      <td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:center;">${statusBadge(t.status)}</td>
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.assignee || "-"}</a></td>
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client_sub_date || "-"}</a></td>
-      <td style="padding:0;border-bottom:1px solid #e5e7eb;text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.due_date || "-"}</a></td>
-    </tr>`;
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client || (p && p.client) || "-"}</a></td>
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${p ? p.name : "-"}</a></td>
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#111827;font-weight:600;font-size:12px;">${t.title}</a></td>
+      <td style="padding:9px 12px;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};text-align:center;">${statusBadge(t.status)}</td>
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.assignee || "-"}</a></td>
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client_sub_date || "-"}</a></td>
+      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.due_date || "-"}</a></td>
+    </tr>${remarkRow}`;
   }).join("");
 }
 
@@ -242,7 +243,7 @@ export default async function handler(req, res) {
     }
 
     const [allTasks, projects, users, allRevToday] = await Promise.all([
-      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&select=title,client,status,assignee,due_date,client_sub_date,project_id&order=client.asc,client_sub_date.asc`),
+      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&select=title,client,status,assignee,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
       supaFetch(`/rest/v1/projects?select=id,name,client`),
       supaFetch(`/rest/v1/users?select=name,email,role,client_name`),
       supaFetch(`/rest/v1/task_revisions?client_sub_date=eq.${today}&select=task_id,revision_number,status,detailer,client_sub_date&order=task_id.asc,revision_number.asc`)

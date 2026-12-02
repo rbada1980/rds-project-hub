@@ -155,6 +155,7 @@ function templateTaskCompleted(d: Record<string,string>): string {
     <div class="row"><span class="lbl">Completed by</span><span class="val">${d.completedBy||"—"}</span></div>
     <div class="row"><span class="lbl">Completed at</span><span class="val">${d.completedAt||"Just now"}</span></div>
     <div class="row"><span class="lbl">Status</span><span class="val">${badge("Completed","#22c55e")}</span></div>
+    ${d.task_remark?`<hr/><div class="row"><span class="lbl">Remark</span><span class="val" style="font-weight:400;color:#374151;">${d.task_remark}</span></div>`:""}
     ${d.taskUrl?`<a href="${d.taskUrl}" class="btn">View Task →</a>`:""}
   `);
 }
@@ -168,6 +169,7 @@ function templateStatusChange(d: Record<string,string>): string {
     <div class="row"><span class="lbl">Project</span><span class="val">${d.projectName}</span></div>
     <div class="row"><span class="lbl">Status change</span><span class="val">${badge(d.oldStatus,statusColor(d.oldStatus))} → ${badge(d.newStatus,statusColor(d.newStatus))}</span></div>
     <div class="row"><span class="lbl">Changed by</span><span class="val">${d.changedBy||"—"}</span></div>
+    ${d.task_remark?`<hr/><div class="row"><span class="lbl">Remark</span><span class="val" style="font-weight:400;color:#374151;">${d.task_remark}</span></div>`:""}
     ${d.taskUrl?`<a href="${d.taskUrl}" class="btn">View Task →</a>`:""}
   `);
 }
@@ -184,6 +186,7 @@ function templateDeadline(d: Record<string,string>): string {
     <div class="row"><span class="lbl">Project</span><span class="val">${d.projectName}</span></div>
     <div class="row"><span class="lbl">Assigned to</span><span class="val">${d.assigneeName||"Unassigned"}</span></div>
     <div class="row"><span class="lbl">Due date</span><span class="val" style="color:${urgency};font-weight:700;">${d.dueDate}</span></div>
+    ${d.task_remark?`<hr/><div class="row"><span class="lbl">Remark</span><span class="val" style="font-weight:400;color:#374151;">${d.task_remark}</span></div>`:""}
     ${d.taskUrl?`<a href="${d.taskUrl}" class="btn" style="background:${urgency};">View Task →</a>`:""}
   `);
 }
@@ -212,6 +215,7 @@ function templateTaskAssigned(d: Record<string,string>): string {
     <div class="row"><span class="lbl">Assigned by</span><span class="val">${d.assignedBy||"—"}</span></div>
     ${d.dueDate?`<div class="row"><span class="lbl">Due date</span><span class="val">${d.dueDate}</span></div>`:""}
     ${d.description?`<hr/><p style="background:#f9fafb;border-left:3px solid ${PRIMARY_COLOR};padding:10px 14px;margin:0;font-size:13px;color:#374151;">${d.description}</p>`:""}
+    ${d.task_remark?`<hr/><div class="row"><span class="lbl">Remark</span><span class="val" style="font-weight:400;color:#374151;">${d.task_remark}</span></div>`:""}
     ${d.taskUrl?`<a href="${d.taskUrl}" class="btn">Open Task →</a>`:""}
   `);
 }
