@@ -14825,8 +14825,7 @@ export default function App(){
     </div>
   );
   const isActiveUser=u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false";
-  const allActiveMembers=users.filter(u=>isActiveUser(u)&&u.username!=="srilalitha"&&u.role!=="HR & Finance").map(u=>u.name);
-  const members=isTeamLeader&&tlClients.length>0?(()=>{const tlProjIds=new Set(accessibleProjects.map(p=>p.id));const tlMemberNames=new Set(tasks.filter(t=>tlProjIds.has(t.project_id)).flatMap(t=>[t.assignee,t.detailer,t.checker]).filter(Boolean));return allActiveMembers.filter(n=>tlMemberNames.has(n));})():allActiveMembers;
+  const members=users.filter(u=>isActiveUser(u)&&u.username!=="srilalitha"&&u.role!=="HR & Finance").map(u=>u.name);
   const visibleProjects=accessibleProjects.filter(p=>!searchProj||p.name.toLowerCase().includes(searchProj.toLowerCase())||(p.client||"").toLowerCase().includes(searchProj.toLowerCase()));
   const activeDashTasks=filteredDashTasks;
   const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&eff!=="On Hold"&&t.status!=="On Hold";});
@@ -15601,7 +15600,7 @@ export default function App(){
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Overseeing {accessibleProjects.length} project{accessibleProjects.length!==1?"s":""}</p>
                 </div>
                 <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap"}}>
-                  {[{l:"Projects",v:accessibleProjects.length,c:C.teal,k:"projects"},{l:"Team Size",v:members.length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
+                  {[{l:"Projects",v:accessibleProjects.length,c:C.teal,k:"projects"},{l:"Team Size",v:users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
                     <div key={s.l} onClick={()=>setDSM(s.k)} style={{background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 16px",textAlign:"center",minWidth:64,cursor:"pointer",transition:"transform .15s,box-shadow .15s"}}
                       onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.06)";e.currentTarget.style.boxShadow=`0 0 0 2px ${s.c}55`;}}
                       onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="none";}}>
@@ -16881,9 +16880,8 @@ export default function App(){
           items=tasks.filter(t=>t.status==="In Progress").map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?pj.name:"-"}${t.assignee?" · "+t.assignee:""}${t.due_date?" · Due "+fmtD(t.due_date):""}`,dot:C.accent,raw:t};});
         } else if(DSM==="team"){
           title="👤 Team Members";color=C.blue;canDrill=true;drillType="employee";
-          const scopedTasks=isTeamLeader&&tlClients.length>0?tasks.filter(t=>accessibleProjIds.has(t.project_id)):tasks;
-          const teamMembers=[...new Set(scopedTasks.map(t=>t.assignee).filter(Boolean))].sort();
-          items=teamMembers.map(name=>({label:name,sub:`${scopedTasks.filter(t=>t.assignee===name&&t.status==="In Progress").length} in progress · ${scopedTasks.filter(t=>t.assignee===name&&isDone(t.status)).length} done`,dot:C.blue,raw:{name}}));
+          const teamMembers=[...new Set(tasks.map(t=>t.assignee).filter(Boolean))].sort();
+          items=teamMembers.map(name=>({label:name,sub:`${tasks.filter(t=>t.assignee===name&&t.status==="In Progress").length} in progress · ${tasks.filter(t=>t.assignee===name&&isDone(t.status)).length} done`,dot:C.blue,raw:{name}}));
         }
       } else if(lastDrill.type==="client"){
         // Client → Projects
