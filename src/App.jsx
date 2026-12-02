@@ -4147,13 +4147,13 @@ function StatTaskModal({title,tasks,projects,today,onEdit,onClose,canEdit=true,a
   const [fStatus,sfs]=useState("All");
   const allProjects=[...new Map(tasks.map(t=>{const p=projects.find(px=>px.id===t.project_id);return[t.project_id,p];}).filter(([,p])=>p)).values()];
   const allClients=[...new Set(tasks.map(t=>{const p=projects.find(px=>px.id===t.project_id);return p?.client||"Unassigned";}))].sort();
-  const allAssignees=[...new Set(tasks.map(t=>t.assignee).filter(Boolean))].sort();
+  const allAssignees=[...new Set([...tasks.map(t=>t.assignee).filter(Boolean),...allRevisions.map(rv=>rv.detailer).filter(Boolean),...allRevisions.map(rv=>rv.checker).filter(Boolean)])].sort();
   const hasFilter=q||fProj!=="All"||fClient!=="All"||fAssignee!=="All"||fStatus!=="All";
   const shown=tasks.filter(t=>{
     if(q&&!t.title.toLowerCase().includes(q.toLowerCase())&&!(projectById.get(t.project_id)?.name||"").toLowerCase().includes(q.toLowerCase())&&!(t.assignee||"").toLowerCase().includes(q.toLowerCase()))return false;
     if(fProj!=="All"&&t.project_id!==fProj)return false;
     if(fStatus!=="All"){const nsMatch=fStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");if(!nsMatch&&t.status!==fStatus)return false;}
-    if(fAssignee!=="All"&&t.assignee!==fAssignee)return false;
+    if(fAssignee!=="All"){const tRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id));const revMatch=tRevs.some(rv=>rv.detailer===fAssignee||rv.checker===fAssignee);if(t.assignee!==fAssignee&&!revMatch)return false;}
     if(fClient!=="All"){const p=projects.find(px=>px.id===t.project_id);if((p?.client||"Unassigned")!==fClient)return false;}
     return true;
   });
@@ -5980,7 +5980,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     const _inHand=filteredBase?srt(filteredBase.filter(t=>!isDone(t.status)&&t.status!=="On Hold"&&!inR(t,prevStart,nextEnd))):inHand;
     // Revision tasks: tasks with "revis" in title OR tasks whose task_revisions have a date in range
     const revParentIds=new Set(allRevisions.filter(rv=>{const d=(rv.client_sub_date||"").slice(0,10);return d&&d>=prevStart&&d<=nextEnd;}).map(rv=>String(rv.task_id)));
-    const _revThis=srt(Array.from(new Map([
+    const _revThisBase=srt(Array.from(new Map([
       ..._dTasks.filter(t=>{
         const tl=(t.title||"").toLowerCase(),nt=(t.notes||"").toLowerCase();
         if(!tl.includes("revis")&&!nt.includes("revis"))return false;
@@ -5990,6 +5990,21 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
       }),
       ..._dTasks.filter(t=>revParentIds.has(String(t.id))&&t.status!=="On Hold")
     ].map(t=>[String(t.id),t])).values()));
+    // Overlay each task with its latest revision's data (date, detailer, checker, status)
+    const _revThis=_revThisBase.map(t=>{
+      const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
+      if(!taskRevs.length)return t;
+      const lat=taskRevs[taskRevs.length-1];
+      return{...t,
+        client_sub_date:lat.client_sub_date||t.client_sub_date,
+        detailer:lat.detailer||t.detailer,
+        detailer_status:lat.detailer_status||t.detailer_status,
+        checker:lat.checker||t.checker,
+        checker_status:lat.checker_status||t.checker_status,
+        status:lat.status||t.status,
+        title:t.title+` (Rev ${lat.revision_number})`,
+      };
+    });
 
     // Build main HTML (expressions evaluated left-to-right, so rn stays sequential)
     const deptLabel=activeDept==="All"?"All Departments":activeDept+" Department";
