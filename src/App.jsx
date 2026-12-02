@@ -16596,7 +16596,7 @@ export default function App(){
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
       {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
       {clientReviewTask&&<ClientReviewModal task={clientReviewTask} project={projects.find(p=>p.id===clientReviewTask.project_id)} onSave={saveClientReview} onClose={()=>setCRT(null)} saving={clientReviewSaving}/>}
-      {weeklyRptOpen&&(()=>{const wrProjects=isTeamLeader?accessibleProjects:projects;const wrProjIds=new Set(wrProjects.map(p=>p.id));const wrTasks=isTeamLeader?tasks.filter(t=>wrProjIds.has(t.project_id)):tasks;return<WeeklyReportModal tasks={wrTasks} projects={wrProjects} clients={clients} users={users} allRevisions={allRevisions} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>;})()}
+      {weeklyRptOpen&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} allRevisions={allRevisions} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>}
       {dailyPopup&&(()=>{
         const hr=new Date().getHours();
         const greet=hr<12?"🌅 Good Morning":hr<17?"☀️ Good Afternoon":hr<21?"🌆 Good Evening":"🌙 Good Night";
