@@ -1457,7 +1457,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
       </td>
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",flexDirection:"column",gap:2,alignItems:"center"}}>
         {task.client_sub_date?<span style={{color:C.teal,fontSize:10}}><span style={{fontSize:9,color:C.t3,fontWeight:600}}>sub </span>{fmtD(task.client_sub_date)}</span>:null}
-        {task.due_date?(()=>{const b=getDueBadge(task.due_date,today,task.status);return(<div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1}}><span style={{color:overdue?C.red:C.t3,fontSize:10,fontWeight:overdue?700:400}}><span style={{fontSize:9,color:overdue?C.red:C.t3,fontWeight:600}}>due </span>{fmtD(task.due_date)}</span>{b&&<span style={{fontSize:9,background:b.bg,color:b.color,border:`1px solid ${b.border}`,borderRadius:4,padding:"1px 6px",fontWeight:800,whiteSpace:"nowrap",display:"inline-block"}}>{b.text}</span>}</div>);})():null}
+        {task.due_date?<span style={{color:overdue?C.red:C.t3,fontSize:10,fontWeight:overdue?700:400}}><span style={{fontSize:9,color:overdue?C.red:C.t3,fontWeight:600}}>due </span>{fmtD(task.due_date)}</span>:null}
         {!task.due_date&&!task.client_sub_date&&<span style={{color:C.t3,fontSize:10}}>-</span>}
       </div></td>
       {!onReview&&<td className="rds-col-remark" style={{...td,verticalAlign:"middle"}}>{task.task_remark?<span title={task.task_remark} style={{color:C.t2,fontSize:11,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden",lineHeight:1.4,cursor:"help",wordBreak:"break-word"}}>{task.task_remark}</span>:<span style={{color:C.t3,fontSize:11}}>-</span>}</td>}
