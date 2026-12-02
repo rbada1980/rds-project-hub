@@ -5879,7 +5879,8 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   const thisWk=srt(dTasks.filter(t=>inR(t,curStart,curEnd)));
   const nextWk=srt(dTasks.filter(t=>inR(t,nextStart,nextEnd)));
   const inHand=srt(dTasks.filter(t=>!isDone(t.status)&&t.status!=="On Hold"&&!inR(t,prevStart,nextEnd)));
-  const revisions=srt(dTasks.filter(t=>{const tl=(t.title||"").toLowerCase(),nt=(t.notes||"").toLowerCase();return tl.includes("revis")||nt.includes("revis");}));
+  const revisionTaskIds=new Set(allRevisions.map(rv=>String(rv.task_id)));
+  const revisions=srt(dTasks.filter(t=>revisionTaskIds.has(String(t.id))));
   const fmtMonth=ds=>ds?new Date(ds+"T12:00:00Z").toLocaleDateString("en-GB",{month:"long",year:"numeric"}):"";
 
   function doExcel(filteredBase=null,nameSuffix="",filterLabel=""){
@@ -5978,18 +5979,9 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     const _thisWk=filteredBase?srt(filteredBase.filter(t=>inR(t,curStart,curEnd))):thisWk;
     const _nextWk=filteredBase?srt(filteredBase.filter(t=>inR(t,nextStart,nextEnd))):nextWk;
     const _inHand=filteredBase?srt(filteredBase.filter(t=>!isDone(t.status)&&t.status!=="On Hold"&&!inR(t,prevStart,nextEnd))):inHand;
-    // Revision tasks: tasks with "revis" in title OR tasks whose task_revisions have a date in range
+    // Revision tasks: only tasks that have actual entries in task_revisions table with a date in range
     const revParentIds=new Set(allRevisions.filter(rv=>{const d=(rv.client_sub_date||"").slice(0,10);return d&&d>=prevStart&&d<=nextEnd;}).map(rv=>String(rv.task_id)));
-    const _revThisBase=srt(Array.from(new Map([
-      ..._dTasks.filter(t=>{
-        const tl=(t.title||"").toLowerCase(),nt=(t.notes||"").toLowerCase();
-        if(!tl.includes("revis")&&!nt.includes("revis"))return false;
-        if(t.status==="On Hold")return false;
-        const d=(t.client_sub_date||t.due_date||"").slice(0,10);
-        return d&&d>=curStart&&d<=nextEnd;
-      }),
-      ..._dTasks.filter(t=>revParentIds.has(String(t.id))&&t.status!=="On Hold")
-    ].map(t=>[String(t.id),t])).values()));
+    const _revThisBase=srt(_dTasks.filter(t=>revParentIds.has(String(t.id))&&t.status!=="On Hold"));
     // Overlay each task with its latest revision's data (date, detailer, checker, status)
     const _revThis=_revThisBase.map(t=>{
       const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
