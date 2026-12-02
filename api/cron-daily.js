@@ -59,11 +59,12 @@ function tableRows(tasks, pm) {
   }).join("");
 }
 
-function buildEmail(name, tasks, pm, dateLabel) {
+function buildEmail(name, tasks, revTasks, pm, dateLabel) {
   const total = tasks.length;
   const done  = tasks.filter(t => t.status === "Done").length;
   const ip    = tasks.filter(t => t.status === "In Progress").length;
   const ns    = total - done - ip;
+  const revCount = (revTasks || []).length;
 
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:20px 0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;">
@@ -103,7 +104,7 @@ function buildEmail(name, tasks, pm, dateLabel) {
 <tr><td style="padding:26px 28px;">
   <a href="${PORTAL}" style="text-decoration:none;display:block;">
     <p style="font-size:14px;color:#374151;margin:0 0 6px;">Dear ${name},</p>
-    <p style="font-size:14px;color:#374151;margin:0 0 22px;line-height:1.7;">Please find below the list of <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today based on <em>Client Submission Date</em> and <em>Due Date</em>. Kindly ensure all deliverables are on track.</p>
+    <p style="font-size:14px;color:#374151;margin:0 0 22px;line-height:1.7;">Please find below the list of <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today based on <em>Client Submission Date</em> and <em>Due Date</em>${revCount ? `, along with <span style="color:#7c3aed;font-weight:700;">${revCount} revision submission(s)</span>` : ""}. Kindly ensure all deliverables are on track.</p>
   </a>
 
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:8px;margin-bottom:22px;border-left:4px solid #1a3a6b;"><tr>
@@ -125,6 +126,21 @@ function buildEmail(name, tasks, pm, dateLabel) {
   </tr></thead>
   <tbody>${tableRows(tasks, pm)}</tbody>
   </table>
+
+  ${revCount ? `<div style="margin-top:28px;">
+  <div style="font-size:13px;font-weight:700;color:#7c3aed;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #7c3aed;letter-spacing:0.3px;">REVISION SUBMISSIONS (${revCount})</div>
+  <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+  <thead><tr style="background:#5b21b6;">
+    <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">CLIENT</th>
+    <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">PROJECT</th>
+    <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">TASK (REVISION)</th>
+    <th style="padding:10px 12px;text-align:center;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">STATUS</th>
+    <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">DETAILER</th>
+    <th style="padding:10px 12px;text-align:center;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;">REV SUB DATE</th>
+  </tr></thead>
+  <tbody>${(revTasks||[]).map(t=>{const p=pm[t.project_id];return`<tr style="background:${rowBg(t.status)}"><td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client||(p&&p.client)||"-"}</a></td><td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${p?p.name:"-"}</a></td><td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#111827;font-weight:600;font-size:12px;">${t.title}</a></td><td style="padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:center;">${statusBadge(t.status)}</td><td style="padding:0;border-bottom:1px solid #e5e7eb;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.assignee||"-"}</a></td><td style="padding:0;border-bottom:1px solid #e5e7eb;text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client_sub_date||"-"}</a></td></tr>`;}).join("")}</tbody>
+  </table>
+  </div>` : ""}
 
   <a href="${PORTAL}" style="text-decoration:none;display:block;margin-top:24px;padding-top:20px;border-top:1px solid #f3f4f6;">
     <p style="font-size:13px;color:#374151;margin:0 0 8px;line-height:1.7;">Please review the above and ensure all tasks marked <em>Not Started</em> are actioned immediately. For any clarification, contact the respective project lead.</p>
@@ -225,19 +241,52 @@ export default async function handler(req, res) {
       return res.status(200).json({ message: "Stamp failed - aborted to prevent duplicate. Set SUPABASE_SERVICE_KEY in Vercel env vars." });
     }
 
-    const [allTasks, projects, users] = await Promise.all([
+    const [allTasks, projects, users, allRevToday] = await Promise.all([
       supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&select=title,client,status,assignee,due_date,client_sub_date,project_id&order=client.asc,client_sub_date.asc`),
       supaFetch(`/rest/v1/projects?select=id,name,client`),
-      supaFetch(`/rest/v1/users?select=name,email,role,client_name`)
+      supaFetch(`/rest/v1/users?select=name,email,role,client_name`),
+      supaFetch(`/rest/v1/task_revisions?client_sub_date=eq.${today}&select=task_id,revision_number,status,detailer,client_sub_date&order=task_id.asc,revision_number.asc`)
     ]);
-
-    if (!Array.isArray(allTasks) || !allTasks.length) {
-      console.log(`No submissions for ${today}.`);
-      return res.status(200).json({ message: `No submissions for ${today}.` });
-    }
 
     const pm = {};
     for (const p of (projects || [])) pm[p.id] = p;
+
+    // Build revision tasks: latest revision per task_id where client_sub_date = today
+    let revTasks = [];
+    if (Array.isArray(allRevToday) && allRevToday.length) {
+      const latestRevByTask = {};
+      for (const rv of allRevToday) {
+        const id = String(rv.task_id);
+        if (!latestRevByTask[id] || rv.revision_number > latestRevByTask[id].revision_number) {
+          latestRevByTask[id] = rv;
+        }
+      }
+      const revTaskIds = Object.keys(latestRevByTask).join(",");
+      const parentTasks = await supaFetch(`/rest/v1/tasks?id=in.(${revTaskIds})&select=id,title,client,project_id`);
+      if (Array.isArray(parentTasks)) {
+        const parentMap = {};
+        for (const t of parentTasks) parentMap[String(t.id)] = t;
+        for (const [taskId, rv] of Object.entries(latestRevByTask)) {
+          const pt = parentMap[taskId];
+          if (!pt) continue;
+          revTasks.push({
+            project_id: pt.project_id,
+            client: pt.client,
+            title: pt.title + ` (Rev ${rv.revision_number})`,
+            status: rv.status || "In Progress",
+            assignee: rv.detailer || "-",
+            client_sub_date: rv.client_sub_date,
+            due_date: null
+          });
+        }
+        revTasks.sort((a, b) => (a.client || "").localeCompare(b.client || ""));
+      }
+    }
+
+    if (!Array.isArray(allTasks) || (!allTasks.length && !revTasks.length)) {
+      console.log(`No submissions for ${today}.`);
+      return res.status(200).json({ message: `No submissions for ${today}.` });
+    }
 
     const results = [];
     const sent = new Set();
@@ -247,12 +296,12 @@ export default async function handler(req, res) {
       const emailKey = u.email.trim().toLowerCase();
       if (sent.has(emailKey)) continue;
       sent.add(emailKey);
-      const html = buildEmail(u.name, allTasks, pm, dateLabel);
+      const html = buildEmail(u.name, allTasks, revTasks, pm, dateLabel);
       const status = await postJson(NOTIFY_URL, {
         type: "submission_digest",
         data: {
           taskName: "Daily Submission List",
-          projectName: `${allTasks.length} submission(s) planned`,
+          projectName: `${allTasks.length} submission(s)${revTasks.length ? ` + ${revTasks.length} revision(s)` : ""} planned`,
           completedBy: "RDS TechServ",
           completedAt: dateLabel,
           recipientEmail: u.email.trim(),
