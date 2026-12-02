@@ -5822,19 +5822,26 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   // Team Leaders and Managers work across all depts, so include them in every dept view
   const deptNames=useMemo(()=>{
     if(activeDept==="All")return null;
-    return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager").map(u=>u.name).filter(Boolean));
+    return new Set(users.filter(u=>u.role===activeDept).map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
   // dTasks: include tasks where task OR any revision has a dept employee as detailer/checker/assignee
   const dTasks=useMemo(()=>{
     if(!deptNames)return tasks;
+    // TL/Manager name set — used to include their tasks when they work alongside dept workers
+    const tlMgrSet=new Set(users.filter(u=>u.role==="Team Leader"||u.role==="Manager").map(u=>u.name).filter(Boolean));
     // Task IDs whose revisions involve a dept employee
     const revDeptTaskIds=new Set(allRevisions.filter(rv=>deptNames.has(rv.detailer)||deptNames.has(rv.checker)).map(rv=>String(rv.task_id)));
     return tasks.filter(t=>{
       const fields=[t.detailer,t.assignee,t.checker].filter(Boolean);
+      // Direct dept match
       if(fields.some(f=>deptNames.has(f)))return true;
+      // TL/Manager working alongside a dept worker on same task
+      const hasTL=fields.some(f=>tlMgrSet.has(f));
+      const hasDeptWorker=[t.detailer,t.checker].filter(Boolean).some(f=>deptNames.has(f));
+      if(hasTL&&hasDeptWorker)return true;
       return revDeptTaskIds.has(String(t.id));
     });
-  },[tasks,deptNames,allRevisions]);
+  },[tasks,users,deptNames,allRevisions]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>{if(!d)return"";const s=String(d).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
