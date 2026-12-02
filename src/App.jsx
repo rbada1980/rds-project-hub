@@ -5810,7 +5810,7 @@ function WorkflowsPage({workflows,onAdd,onUpdate,onDelete,onToggle,users,saving}
 }
 
 // ── Weekly Report Modal ────────────────────────────────────────────────────
-function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initialPeriod="this_week",autoDownload=false,initialCustomStart="",initialCustomEnd="",department="All"}){
+function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],today,onClose,initialPeriod="this_week",autoDownload=false,initialCustomStart="",initialCustomEnd="",department="All"}){
   const [period,setPeriod]=useState(initialPeriod);
   const [customStart,setCustomStart]=useState(initialCustomStart||today);
   const [customEnd,setCustomEnd]=useState(initialCustomEnd||today);
@@ -5824,16 +5824,17 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
     if(activeDept==="All")return null;
     return new Set(users.filter(u=>u.role===activeDept||u.role==="Team Leader"||u.role==="Manager").map(u=>u.name).filter(Boolean));
   },[users,activeDept]);
-  // dTasks: for a specific dept, include task only if at least one of detailer/assignee/checker
-  // is an actual dept employee (Rebar/Tekla/Precast). TL/Manager-only tasks appear in "All Departments" only.
+  // dTasks: include tasks where task OR any revision has a dept employee as detailer/checker/assignee
   const dTasks=useMemo(()=>{
     if(!deptNames)return tasks;
+    // Task IDs whose revisions involve a dept employee
+    const revDeptTaskIds=new Set(allRevisions.filter(rv=>deptNames.has(rv.detailer)||deptNames.has(rv.checker)).map(rv=>String(rv.task_id)));
     return tasks.filter(t=>{
       const fields=[t.detailer,t.assignee,t.checker].filter(Boolean);
-      if(fields.length===0)return false;
-      return fields.some(f=>deptNames.has(f));
+      if(fields.some(f=>deptNames.has(f)))return true;
+      return revDeptTaskIds.has(String(t.id));
     });
-  },[tasks,deptNames]);
+  },[tasks,deptNames,allRevisions]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>{if(!d)return"";const s=String(d).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
@@ -5977,14 +5978,18 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
     const _thisWk=filteredBase?srt(filteredBase.filter(t=>inR(t,curStart,curEnd))):thisWk;
     const _nextWk=filteredBase?srt(filteredBase.filter(t=>inR(t,nextStart,nextEnd))):nextWk;
     const _inHand=filteredBase?srt(filteredBase.filter(t=>!isDone(t.status)&&t.status!=="On Hold"&&!inR(t,prevStart,nextEnd))):inHand;
-    // Revision tasks = revision keywords AND falls within current+next week only
-    const _revThis=srt(_dTasks.filter(t=>{
-      const tl=(t.title||"").toLowerCase(),nt=(t.notes||"").toLowerCase();
-      if(!tl.includes("revis")&&!nt.includes("revis")) return false;
-      if(t.status==="On Hold") return false;
-      const d=(t.client_sub_date||t.due_date||"").slice(0,10);
-      return d&&d>=curStart&&d<=nextEnd;
-    }));
+    // Revision tasks: tasks with "revis" in title OR tasks whose task_revisions have a date in range
+    const revParentIds=new Set(allRevisions.filter(rv=>{const d=(rv.client_sub_date||"").slice(0,10);return d&&d>=prevStart&&d<=nextEnd;}).map(rv=>String(rv.task_id)));
+    const _revThis=srt(Array.from(new Map([
+      ..._dTasks.filter(t=>{
+        const tl=(t.title||"").toLowerCase(),nt=(t.notes||"").toLowerCase();
+        if(!tl.includes("revis")&&!nt.includes("revis"))return false;
+        if(t.status==="On Hold")return false;
+        const d=(t.client_sub_date||t.due_date||"").slice(0,10);
+        return d&&d>=curStart&&d<=nextEnd;
+      }),
+      ..._dTasks.filter(t=>revParentIds.has(String(t.id))&&t.status!=="On Hold")
+    ].map(t=>[String(t.id),t])).values()));
 
     // Build main HTML (expressions evaluated left-to-right, so rn stays sequential)
     const deptLabel=activeDept==="All"?"All Departments":activeDept+" Department";
@@ -6009,7 +6014,8 @@ function WeeklyReportModal({tasks,projects,clients,users=[],today,onClose,initia
       isMonthly
         ?buildSection(s2lbl,`(${s2rng})`,noHold(_thisWk),true)
       :period==="last_week"
-        ?buildSection("LAST WEEK'S WORK",`(${s2rng})`,noHold(_thisWk),true,true,true)
+        ?(buildSection("LAST WEEK'S WORK",`(${s2rng})`,noHold(_thisWk),true,true,true)
+          +buildSection("REVISION TASKS",`(${fmtD2(prevStart)} to ${fmtD2(curEnd)})`,_revThis,false,true,true))
       :period==="custom"
         ?buildSection("CUSTOM PERIOD WORK",`(${fmtD2(curStart)} to ${fmtD2(curEnd)})`,noHold(srt(_dTasks.filter(t=>inR(t,curStart,curEnd)&&t.status!=="On Hold"))),true,false)
       :(buildSection(s2lbl,`(${s2rng})`,noHold(_thisWk),true)
@@ -6526,7 +6532,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
       {modal&&modal.type==="projects"&&<AnalyticsProjModal title={modal.title} projList={modal.list} tasks={periodTasks} today={today} onClose={()=>setModal(null)}/>}
       {modal&&modal.type==="clients"&&<AnalyticsClientModal title={modal.title} clientList={modal.list} onClose={()=>setModal(null)}/>}
       {modal&&modal.type==="members"&&<AnalyticsMemberModal title={modal.title} memberList={modal.list} tasks={tasks} onClose={()=>setModal(null)}/>}
-      {weeklyReport&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} today={today} onClose={()=>setWR(false)}/>}
+      {weeklyReport&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} allRevisions={allRevisions} today={today} onClose={()=>setWR(false)}/>}
     </div>
   );
 }
@@ -16584,7 +16590,7 @@ export default function App(){
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
       {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
       {clientReviewTask&&<ClientReviewModal task={clientReviewTask} project={projects.find(p=>p.id===clientReviewTask.project_id)} onSave={saveClientReview} onClose={()=>setCRT(null)} saving={clientReviewSaving}/>}
-      {weeklyRptOpen&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>}
+      {weeklyRptOpen&&<WeeklyReportModal tasks={tasks} projects={projects} clients={clients} users={users} allRevisions={allRevisions} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>}
       {dailyPopup&&(()=>{
         const hr=new Date().getHours();
         const greet=hr<12?"🌅 Good Morning":hr<17?"☀️ Good Afternoon":hr<21?"🌆 Good Evening":"🌙 Good Night";
