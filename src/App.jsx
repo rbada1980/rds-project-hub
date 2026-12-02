@@ -715,9 +715,9 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
     </>
   );
 }
-function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false}){
+function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,initialClient=""}){
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
-  const [f,sf]=useState({name:"",deadline:"",description:"",client:"",color:C.teal,assigned_users:narayana?[narayana.username]:[],dept_type:[]});
+  const [f,sf]=useState({name:"",deadline:"",description:"",client:initialClient,color:C.teal,assigned_users:narayana?[narayana.username]:[],dept_type:[]});
   const otherUsers=f.assigned_users.filter(u=>u!==narayana?.username);
   const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline)&&(f.dept_type||[]).length>0;
   const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":(f.dept_type||[]).length===0?"Select at least one Department Type.":"";
@@ -5818,30 +5818,14 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   const [filterMode,setFilterMode]=useState(null); // null | "client" | "project"
   const [filterSel,setFilterSel]=useState(null); // selected client name or project id
   const projectById=new Map(projects.map(p=>[p.id,p]));
-  // Filter tasks by department (Rebar/Tekla/Precast/All)
-  // Team Leaders and Managers work across all depts, so include them in every dept view
-  const deptNames=useMemo(()=>{
-    if(activeDept==="All")return null;
-    return new Set(users.filter(u=>u.role===activeDept).map(u=>u.name).filter(Boolean));
-  },[users,activeDept]);
-  // dTasks: include tasks where task OR any revision has a dept employee as detailer/checker/assignee
+  // Filter tasks by department — based on PROJECT's dept_type field, not user roles
+  // (Workers from any team can work on any project type)
   const dTasks=useMemo(()=>{
-    if(!deptNames)return tasks;
-    // TL/Manager name set — used to include their tasks when they work alongside dept workers
-    const tlMgrSet=new Set(users.filter(u=>u.role==="Team Leader"||u.role==="Manager").map(u=>u.name).filter(Boolean));
-    // Task IDs whose revisions involve a dept employee
-    const revDeptTaskIds=new Set(allRevisions.filter(rv=>deptNames.has(rv.detailer)||deptNames.has(rv.checker)).map(rv=>String(rv.task_id)));
-    return tasks.filter(t=>{
-      const fields=[t.detailer,t.assignee,t.checker].filter(Boolean);
-      // Direct dept match
-      if(fields.some(f=>deptNames.has(f)))return true;
-      // TL/Manager working alongside a dept worker on same task
-      const hasTL=fields.some(f=>tlMgrSet.has(f));
-      const hasDeptWorker=[t.detailer,t.checker].filter(Boolean).some(f=>deptNames.has(f));
-      if(hasTL&&hasDeptWorker)return true;
-      return revDeptTaskIds.has(String(t.id));
-    });
-  },[tasks,users,deptNames,allRevisions]);
+    if(activeDept==="All")return tasks;
+    // Projects tagged with this dept
+    const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).includes(activeDept)).map(p=>p.id));
+    return tasks.filter(t=>deptProjectIds.has(t.project_id));
+  },[tasks,projects,activeDept]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>{if(!d)return"";const s=String(d).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
@@ -16847,7 +16831,7 @@ export default function App(){
           </Modal>
         );
       })()}
-      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide><ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
+      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide>{(()=>{const tlClients=me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients;const autoClient=tlClients.length===1?tlClients[0].name:"";return<ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={tlClients} initialClient={autoClient} requireDates={canEdit}/>;})()}</Modal>)}
       {canEdit&&<BulkBar selTasks={selTasks} selProjects={selProjects} onClear={()=>{clearSel();setBSO(false);}} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
       {canEdit&&bulkModal&&<BulkActionModal type={bulkModal} count={selTasks.size} members={members} onApply={applyBulkAction} onClose={()=>setBM(null)}/>}
     </div>
