@@ -16880,8 +16880,7 @@ export default function App(){
           items=tasks.filter(t=>t.status==="In Progress").map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?pj.name:"-"}${t.assignee?" · "+t.assignee:""}${t.due_date?" · Due "+fmtD(t.due_date):""}`,dot:C.accent,raw:t};});
         } else if(DSM==="team"){
           title="👤 Team Members";color=C.blue;canDrill=true;drillType="employee";
-          const teamMembers=[...new Set(tasks.map(t=>t.assignee).filter(Boolean))].sort();
-          items=teamMembers.map(name=>{const u=users.find(u=>u.name===name);const role=u?.role||"";const ip=tasks.filter(t=>t.assignee===name&&t.status==="In Progress").length;const dn=tasks.filter(t=>t.assignee===name&&isDone(t.status)).length;return{label:name,sub:`${role?role+" · ":""}${ip} in progress · ${dn} done`,dot:u?.role==="Team Leader"?C.teal:u?.role==="Manager"?C.blue:C.t3,raw:u||{name}};});
+          items=users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").sort((a,b)=>(a.name||"").localeCompare(b.name||"")).map(u=>{const ut=tasks.filter(t=>t.assignee===u.name||t.detailer===u.name||t.checker===u.name);return{label:u.name,sub:`${u.role} · ${ut.filter(t=>t.status==="In Progress").length} in progress · ${ut.filter(t=>isDone(t.status)).length} done`,dot:u.role==="Team Leader"?C.teal:u.role==="Manager"?C.blue:C.t3,raw:u};});
         }
       } else if(lastDrill.type==="client"){
         // Client → Projects
