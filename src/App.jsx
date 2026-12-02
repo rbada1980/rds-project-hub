@@ -14773,12 +14773,14 @@ export default function App(){
     if(filterClient!=="All"){const proj=projectById.get(t.project_id);if((proj?.client||"Unassigned")!==filterClient)return false;}
     if(filterProject!=="All"&&t.project_id!==filterProject)return false;
     if(searchTask&&!t.title.toLowerCase().includes(searchTask.toLowerCase())&&!(projectById.get(t.project_id)?.name||"").toLowerCase().includes(searchTask.toLowerCase()))return false;
-    if(filterStatus!=="All"){const nsMatch=filterStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");const mainMatch=nsMatch||t.status===filterStatus;const revMatch=!mainMatch&&allRevisions.some(rv=>String(rv.task_id)===String(t.id)&&(filterStatus==="Not Yet Started"?(rv.status==="Not Yet Started"||rv.status==="To Be Started"):rv.status===filterStatus));if(!mainMatch&&!revMatch)return false;}
+    if(filterStatus!=="All"){const nsMatch=filterStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");const mainMatch=nsMatch||t.status===filterStatus;const revMatch=!mainMatch&&(revByTaskId.get(String(t.id))||[]).some(rv=>(filterStatus==="Not Yet Started"?(rv.status==="Not Yet Started"||rv.status==="To Be Started"):rv.status===filterStatus));if(!mainMatch&&!revMatch)return false;}
     if(!isRegularUser&&filterAssignee!=="All"&&t.assignee!==filterAssignee)return false;
     if(filterPinStar==="starred"&&!starredTasks.has(t.id))return false;
     if(filterYear!=="All"||filterMonth!=="All"){const dd=t.due_date||t.created_at||"";if(!dd)return false;if(filterYear!=="All"&&dd.slice(0,4)!==filterYear)return false;if(filterMonth!=="All"&&dd.slice(5,7)!==filterMonth)return false;}
     return true;
   }),[tasks,accessibleProjIds,isRegularUser,me,activePid,activeClient,filterClient,filterProject,searchTask,filterStatus,filterAssignee,projectById,filterPinStar,starredTasks,allRevisions,filterYear,filterMonth]);
+  // O(1) revision lookup — rebuilt only when allRevisions changes
+  const revByTaskId=useMemo(()=>{const m=new Map();allRevisions.forEach(rv=>{const k=String(rv.task_id);if(!m.has(k))m.set(k,[]);m.get(k).push(rv);});m.forEach(v=>v.sort((a,b)=>a.revision_number-b.revision_number));return m;},[allRevisions]);
   const dashTasks=useMemo(()=>tasks.filter(t=>accessibleProjIds.has(t.project_id)),[tasks,accessibleProjIds]);
   const _cy=String(new Date().getFullYear());
   // "All Years" on first load → current year; "All Years" explicitly chosen by user → all years
@@ -16564,7 +16566,7 @@ export default function App(){
                 const pinSorted=[...filtered];
                 const ordered=canEdit?applyTaskOrder(pinSorted,activePid):pinSorted;
                 return ordered.flatMap(t=>{
-                  const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
+                  const taskRevs=revByTaskId.get(String(t.id))||[];
                   const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
                   const colCount=(canEdit?2:0)+(isClient?10:12);
