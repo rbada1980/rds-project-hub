@@ -1455,7 +1455,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
         {!task.detailer&&!task.checker&&<span style={{color:C.t3,fontSize:10}}>-</span>}
       </div></td>
       <td className="rds-col-tons" style={{...td,textAlign:"center",overflow:"hidden"}}>
-        {task.det_weight!=null?<span style={{color:C.t1,fontSize:11,fontWeight:600}}>{Number(task.det_weight).toLocaleString(undefined,{maximumFractionDigits:2})}</span>:<span style={{color:C.t3,fontSize:10}}>-</span>}
+        {(()=>{const hasWt=task.det_weight!=null&&task.det_weight!=="";const hasHrs=task.hours!=null&&task.hours!=="";if(!hasWt&&!hasHrs)return<span style={{color:C.t3,fontSize:10}}>-</span>;return(<div style={{display:"flex",flexDirection:"column",gap:1,alignItems:"center"}}>{hasWt&&<span style={{color:C.t1,fontSize:11,fontWeight:600}}>{Number(task.det_weight).toLocaleString(undefined,{maximumFractionDigits:2})} T</span>}{hasHrs&&<span style={{color:C.teal,fontSize:11,fontWeight:600}}>{Number(task.hours).toLocaleString(undefined,{maximumFractionDigits:2})} Hrs</span>}</div>);})()}
       </td>
       <td style={{...td,overflow:"hidden"}}><div style={{display:"flex",flexDirection:"column",gap:2,alignItems:"center"}}>
         {task.client_sub_date?<span style={{color:C.teal,fontSize:10}}><span style={{fontSize:9,color:C.t3,fontWeight:600}}>sub </span>{fmtD(task.client_sub_date)}</span>:null}
@@ -6043,8 +6043,9 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   if(autoDownload)return null;
 
   const totWt=ts=>ts.reduce((s,t)=>s+(parseFloat(t.det_weight)||0),0);
+  const totHrsSum=ts=>ts.reduce((s,t)=>s+(parseFloat(t.hours)||0),0);
   const activeTasks=period==="last_week"?thisWk:period==="custom"?srt(dTasks.filter(t=>inR(t,curStart,curEnd)&&t.status!=="On Hold")):thisWk;
-  const SecRow=({label,tl,clr,start,end})=>(
+  const SecRow=({label,tl,clr,start,end})=>{const wt=totWt(tl);const hrs=totHrsSum(tl);return(
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 14px",borderRadius:9,background:C.surface,border:`1px solid ${C.border}`,marginBottom:8}}>
       <div>
         <div style={{fontSize:13,fontWeight:700,color:C.t1}}>{label}</div>
@@ -6052,10 +6053,12 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
       </div>
       <div style={{textAlign:"right"}}>
         <div style={{fontSize:22,fontWeight:900,color:clr}}>{tl.length}</div>
-        <div style={{fontSize:10,color:C.t3,marginTop:1}}>{totWt(tl).toFixed(1)} T</div>
+        {wt>0&&<div style={{fontSize:10,color:C.t3,marginTop:1}}>{wt.toFixed(1)} T</div>}
+        {hrs>0&&<div style={{fontSize:10,color:C.teal,marginTop:1}}>{hrs.toFixed(1)} Hrs</div>}
+        {wt===0&&hrs===0&&<div style={{fontSize:10,color:C.t3,marginTop:1}}>—</div>}
       </div>
     </div>
-  );
+  );};
   const periodLabel=period==="last_week"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:period==="custom"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:`${fmtD2(curStart)} (Tue) → ${fmtD2(curEnd)} (Mon)`;
   return(
     <Modal title={`🗓 Weekly Report${activeDept==="All"?"":" - "+activeDept+" Dept"}`} onClose={onClose} wide>
@@ -10562,8 +10565,8 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
   }
 
   // ── Billing tasks ──
-  const completedWithWeight=tasks.filter(t=>(t.status==="Completed"||t.status==="completed")&&t.det_weight>0);
-  const pendingWeight=tasks.filter(t=>t.status!=="Completed"&&t.status!=="completed"&&t.det_weight>0);
+  const completedWithWeight=tasks.filter(t=>(t.status==="Completed"||t.status==="completed")&&(t.det_weight>0||t.hours>0));
+  const pendingWeight=tasks.filter(t=>t.status!=="Completed"&&t.status!=="completed"&&(t.det_weight>0||t.hours>0));
 
   // ── Birthdays ──
   const thisMonthBirthdays=employees.filter(u=>{
