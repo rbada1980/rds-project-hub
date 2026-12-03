@@ -475,25 +475,28 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         <button onClick={onClose} style={{...GBtn,padding:"5px 14px",fontSize:12}} disabled={saving}>Cancel</button>
         <SaveBtn compact/>
       </div>
-      {/* Client first - full width */}
-      <div style={{marginBottom:14}}>
-        <RLabel text="Client *"/>
-        <select value={f.client} onChange={e=>onClientChange(e.target.value)} onBlur={()=>touch('client')}
-          style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('client')||f.client)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.client?C.t1:C.t3,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
-          <option value="">- Select Client -</option>
-          {clients.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}
-        </select>
+      {/* Client + Project side by side */}
+      <div style={{display:"flex",gap:12,marginBottom:14}}>
+        <div style={{flex:1}}>
+          <RLabel text="Client *"/>
+          <select value={f.client} onChange={e=>onClientChange(e.target.value)} onBlur={()=>touch('client')}
+            style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('client')||f.client)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.client?C.t1:C.t3,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
+            <option value="">- Select Client -</option>
+            {clients.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}
+          </select>
+        </div>
+        <div style={{flex:1}}>
+          <RLabel text="Project *"/>
+          <select value={f.project_id} onChange={e=>onProjectChange(e.target.value)} onBlur={()=>touch('project_id')}
+            style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('project_id')||f.project_id)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.project_id?C.t1:C.t3,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
+            <option value="">- Select Project -</option>
+            {filteredProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
       </div>
-      {/* Project below, filtered by client */}
-      <div style={{marginBottom:14}}>
-        <RLabel text="Project *"/>
-        <select value={f.project_id} onChange={e=>onProjectChange(e.target.value)} onBlur={()=>touch('project_id')}
-          style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('project_id')||f.project_id)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.project_id?C.t1:C.t3,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
-          <option value="">- Select Project -</option>
-          {filteredProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </div>
-      <div className="rds-form-row" style={row}>
+      {/* Drawing Number (small) + Task Title */}
+      <div className="rds-form-row" style={{...row,alignItems:"flex-end"}}>
+        <div style={{width:140,flexShrink:0}}><FInput label="Drawing No." value={f.drawing_number||""} onChange={s("drawing_number")} placeholder="e.g. R1"/></div>
         <div style={col}><FInput label="Task Title *" value={f.title} onChange={s("title")} placeholder="Enter task title"/></div>
       </div>
       <div className="rds-form-row" style={row}>
@@ -600,7 +603,6 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       <div className="rds-form-row" style={row}>
         <div style={{...col,maxWidth:200}}><FInput label="Det. Wt. (Tons)" value={f.det_weight} onChange={s("det_weight")} type="number" placeholder="e.g. 12.5"/></div>
         <div style={{...col,maxWidth:180}}><FInput label="Hours" value={f.hours} onChange={s("hours")} type="number" placeholder="e.g. 8"/></div>
-        <div style={{...col,maxWidth:180}}><FInput label="Drawing Number" value={f.drawing_number||""} onChange={s("drawing_number")} placeholder="e.g. R1, R2"/></div>
       </div>
       <div className="rds-form-row" style={row}>
         <div style={{...col,flex:1}}>
