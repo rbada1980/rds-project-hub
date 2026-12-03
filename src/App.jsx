@@ -7369,7 +7369,7 @@ function MoveTaskModal({task,projects,onMove,onClose}){
 function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
   const isClient=me?.role==="Client";
   const isStaff=me?.role==="Admin"||me?.role==="Manager"||me?.role==="Team Leader"||me?.role==="Employee";
-  const canAdd=isStaff;// Allow adding revisions for any task status
+  const canAdd=isStaff&&taskStatus!=="On Hold";// Block adding revisions when task is On Hold
   const canEditRev=isStaff;// Edit existing revisions always allowed
   const [revisions,setRevisions]=useState([]);
   const [loading,setLoading]=useState(true);
@@ -7414,13 +7414,15 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
     if(!window.confirm("Delete this revision?"))return;
     try{
       if(IS_LOCAL){
-        await fetch(LOCAL_BASE+"/api/task-revisions/"+id,{method:"DELETE"});
+        const r=await fetch(LOCAL_BASE+"/api/task-revisions/"+id,{method:"DELETE"});
+        if(!r.ok)throw new Error("Delete failed: "+r.status);
       } else {
-        await supabase.from("task_revisions").delete().eq("id",id);
+        const{error}=await supabase.from("task_revisions").delete().eq("id",id);
+        if(error)throw new Error(error.message);
       }
       await load();
       if(onRevisionChange) onRevisionChange(taskId);
-    }catch(e){console.error("Revision delete error:",e.message);}
+    }catch(e){console.error("Revision delete error:",e.message);alert("Delete failed: "+e.message);}
   }
 
   async function saveRevision(){
@@ -7473,11 +7475,12 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
   return(
     <div style={{padding:"14px 0"}}>
       {/* Add Revision button */}
-      {canAdd&&!showForm&&(
+      {isStaff&&!showForm&&(
         <div style={{marginBottom:16}}>
-          <button onClick={openAdd} style={{background:C.accent,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>
-            + Add Revision
-          </button>
+          {taskStatus==="On Hold"
+            ?<div style={{display:"inline-flex",alignItems:"center",gap:7,background:"#f9731622",border:"1px solid #f9731644",borderRadius:8,padding:"8px 14px",fontSize:12,color:"#f97316",fontWeight:600}}>⏸ Task is On Hold — revisions cannot be added</div>
+            :<button onClick={openAdd} style={{background:C.accent,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>+ Add Revision</button>
+          }
         </div>
       )}
 
