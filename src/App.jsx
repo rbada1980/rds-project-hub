@@ -873,7 +873,7 @@ function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}
                 <select value={newTLUser} onChange={e=>setNewTLUser(e.target.value)}
                   style={{width:"100%",background:C.bg,border:`1px solid ${newTLUser?C.accent:C.border}`,borderRadius:7,padding:"7px 9px",color:newTLUser?C.t1:C.t3,fontSize:12,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
                   <option value="">- Select Employee to Promote -</option>
-                  {promotableEmployees.map(u=><option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+                  {promotableEmployees.map(u=><option key={u.id} value={u.id}>{u.name} ({u.role==="Out Source"?"Out Source":u.role})</option>)}
                 </select>
                 {newTLUser&&<div style={{fontSize:11,color:C.accent,marginTop:4}}>⚠ Will be promoted to Team Leader and added to selection on save.</div>}
               </div>
