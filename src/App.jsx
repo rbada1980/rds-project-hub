@@ -4706,8 +4706,8 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
   const parentTaskMap=new Map(allTasks.map(t=>[String(t.id),t]));
   const revInRange=(rv,f,to)=>{const d=ds(rv.client_sub_date);if(!d)return false;if(period==="overdue")return d>=f&&d<=to&&!isDone(rv.status)&&rv.status!=="On Hold";return d>=f&&d<=to;};
   const periodRevItems=(period==="all"
-    ?allRevisions.filter(rv=>parentTaskMap.has(String(rv.task_id))&&rv.client_sub_date)
-    :allRevisions.filter(rv=>parentTaskMap.has(String(rv.task_id))&&revInRange(rv,rangeFrom,rangeTo))
+    ?allRevisions.filter(rv=>{const pt=parentTaskMap.get(String(rv.task_id));return pt&&pt.status!=="On Hold"&&rv.client_sub_date;})
+    :allRevisions.filter(rv=>{const pt=parentTaskMap.get(String(rv.task_id));return pt&&pt.status!=="On Hold"&&revInRange(rv,rangeFrom,rangeTo);})
   ).sort((a,b)=>(a.client_sub_date||"zzz").localeCompare(b.client_sub_date||"zzz"));
   const filteredRevItems=subSearch?periodRevItems.filter(rv=>{
     const t=parentTaskMap.get(String(rv.task_id));if(!t)return false;
