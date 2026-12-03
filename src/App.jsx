@@ -13892,6 +13892,7 @@ export default function App(){
   const [taskModal,stm]     = useState(false);
   const [taskNavList,stnl]  = useState([]);
   const [taskFormKey,setTFK]= useState(0);
+  const [duplicateFrom,setDupFrom]= useState(null);
   const [histSeed,setHistSeed] = useState(0);
   const [projModal,spm]     = useState(false);
   const [userModal,sum]     = useState(false);
@@ -14956,18 +14957,34 @@ export default function App(){
     showToast("Task deleted ✓");
     if(taskToDelete)await checkAndCompleteProject(taskToDelete.project_id,afterDelete);
   }
-  async function duplicateTask(task){
+  function duplicateTask(task){
     if(!canEdit)return;
-    const payload={project_id:task.project_id,title:task.title+" (Copy)",client:task.client||"",status:"Not Yet Started",priority:task.priority||"Medium",assignee:task.assignee||"",due_date:task.due_date||null,tags:task.tags||[],files:task.files||[],detailer:task.detailer||"",checker:task.checker||"",detailer_status:"Not Yet Started",checker_status:"Not Yet Started",scope:task.scope||"",client_sub_date:null,det_weight:task.det_weight||null};
-    try{
-      const{data,error}=await supabase.from("tasks").insert(payload).select().single();
-      if(error){showToast("Duplicate failed: "+error.message,false);return;}
-      if(data){
-        // Insert right after the original task, not at the end
-        st(ts=>{const idx=ts.findIndex(t=>t.id===task.id);if(idx===-1)return[...ts,data];const n=[...ts];n.splice(idx+1,0,data);return n;});
-        pushUndo("Duplicate: "+task.title,null,data);showToast("Task duplicated ✓");
-      }
-    }catch(e){showToast("Error: "+e.message,false);}
+    // Open New Task form pre-filled with all original data (no id = new task)
+    // User reviews/edits then clicks Save Task to actually save
+    const pre={
+      project_id:task.project_id,
+      title:task.title+" (copy)",
+      client:task.client||"",
+      status:task.status||"Not Yet Started",
+      priority:task.priority||"Medium",
+      assignee:task.assignee||"",
+      due_date:task.due_date||null,
+      tags:(task.tags||[]).join(", "),
+      detailer:task.detailer||"",
+      checker:task.checker||"",
+      detailer_status:task.detailer_status||"",
+      checker_status:task.checker_status||"",
+      scope:task.scope||"",
+      client_sub_date:task.client_sub_date||null,
+      det_weight:task.det_weight!=null?String(task.det_weight):"",
+      hours:task.hours!=null?String(task.hours):"",
+      task_remark:task.task_remark||"",
+      drawing_number:task.drawing_number||"",
+    };
+    setDupFrom(pre);
+    set(null);
+    setTFK(k=>k+1);
+    stm(true);
   }
   async function doMoveTask(task,destProjectId){
     if(!canEdit)return;
@@ -16820,9 +16837,9 @@ export default function App(){
         const taskNavIdx=editTask?taskNavList.findIndex(t=>t.id===editTask.id):-1;
         const canPrevTask=taskNavIdx>0;
         const canNextTask=taskNavIdx>=0&&taskNavIdx<taskNavList.length-1;
-        const closeTask=()=>{stm(false);set(null);stnl([]);};
+        const closeTask=()=>{stm(false);set(null);stnl([]);setDupFrom(null);};
         return(
-          <Modal title={editTask?(canEdit?"Edit Task":"Update Task Status"):"New Task"} onClose={closeTask} wide={canEdit}>
+          <Modal title={editTask?(canEdit?"Edit Task":"Update Task Status"):duplicateFrom?"Duplicate Task":"New Task"} onClose={closeTask} wide={canEdit}>
             {editTask&&(
               <div style={{display:"flex",alignItems:"center",justifyContent:taskNavList.length>1?"space-between":"flex-end",gap:8,marginBottom:12,padding:"6px 2px 2px"}}>
                 {taskNavList.length>1&&<button onClick={()=>{if(canPrevTask){set(taskNavList[taskNavIdx-1]);setTFK(k=>k+1);}}} disabled={!canPrevTask}
@@ -16841,6 +16858,7 @@ export default function App(){
             {(canEdit||!editTask)?
               <TaskForm key={taskFormKey} initial={(()=>{
                 if(editTask)return editTask;
+                if(duplicateFrom)return duplicateFrom;
                 if(activePid)return{project_id:activePid};
                 if(isTeamLeader&&me.client_name){
                   const tlClients=(me.client_name||"").split(",").map(x=>x.trim()).filter(Boolean);
