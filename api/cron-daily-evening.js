@@ -103,7 +103,8 @@ function buildEmail(name, tasks, revTasks, pm, dateLabel) {
 <tr><td style="padding:26px 28px;">
   <a href="${PORTAL}" style="text-decoration:none;display:block;">
     <p style="font-size:14px;color:#374151;margin:0 0 6px;">Dear ${name},</p>
-    <p style="font-size:14px;color:#374151;margin:0 0 22px;line-height:1.7;">Here is the evening status update for <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today${revCount ? `, along with <span style="color:#7c3aed;font-weight:700;">${revCount} revision submission(s)</span>` : ""}. Please review and ensure all pending items are addressed before end of day.</p>
+    <p style="font-size:14px;color:#374151;margin:0 0 6px;line-height:1.7;">Here is the evening status update for <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today${revCount ? `, along with <span style="color:#7c3aed;font-weight:700;">${revCount} revision submission(s)</span>` : ""}. Please review and ensure all pending items are addressed before end of day.</p>
+    <p style="font-size:11px;color:#9ca3af;margin:0 0 16px;">📧 Sent at: ${new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"})} IST · Only pending (non-completed) tasks shown.</p>
   </a>
 
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:8px;margin-bottom:22px;border-left:4px solid #f59e0b;"><tr>
