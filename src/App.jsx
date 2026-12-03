@@ -515,11 +515,14 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
           </div>
         </div>
         <div style={col}>
-          <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Status</label>
-          <select value={f.status} onChange={e=>s("status")(e.target.value)}
-            style={{width:"100%",background:C.surface,border:`2px solid ${STATUS_CLR[f.status]||C.border}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.status]||C.t1,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>
-            {ALL_STATUSES.map(st=><option key={st} value={st}>{st}</option>)}
-          </select>
+          <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Status <span style={{fontSize:10,color:C.t3,fontWeight:400}}>(auto)</span></label>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{flex:1,background:C.surface,border:`2px solid ${STATUS_CLR[f.status]||C.border}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.status]||C.t1,fontSize:14,fontWeight:700,userSelect:"none"}}>{f.status||"Not Yet Started"}</div>
+            <button type="button" onClick={()=>sf(p=>({...p,status:p.status==="On Hold"?computeAutoStatus(p.detailer_status,p.checker_status):"On Hold"}))}
+              style={{flexShrink:0,background:f.status==="On Hold"?"#f9731622":"transparent",border:`1px solid ${f.status==="On Hold"?"#f97316":"#64748b"}`,borderRadius:8,padding:"8px 11px",color:f.status==="On Hold"?"#f97316":"#64748b",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+              {f.status==="On Hold"?"⏸ On Hold":"⏸ Hold"}
+            </button>
+          </div>
         </div>
       </div>
       <div className="rds-form-row" style={row}>
