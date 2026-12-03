@@ -354,7 +354,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     tags:(initial.tags||[]).join(", "),files:initial.files||[],
     detailer:initial.detailer||initAssignee,checker:initial.checker||"",
     detailer_status:initDS,checker_status:initCS,
-    scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",
+    scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",drawing_number:initial.drawing_number||"",
   });
   const [touched,setTouched]=useState(new Set());
   const touch=k=>setTouched(p=>{const n=new Set(p);n.add(k);return n;});
@@ -374,7 +374,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         detailer:t.detailer||assignee,checker:t.checker||"",
         detailer_status:t.detailer_status||(t.id?"Not Yet Started":""),checker_status:t.checker_status||(t.id?"Not Yet Started":""),
         scope:t.scope||"",client_sub_date:t.client_sub_date||"",
-        det_weight:t.det_weight!=null?String(t.det_weight):"",hours:t.hours!=null?String(t.hours):"",task_remark:t.task_remark||"",
+        det_weight:t.det_weight!=null?String(t.det_weight):"",hours:t.hours!=null?String(t.hours):"",task_remark:t.task_remark||"",drawing_number:t.drawing_number||"",
       });
     }
     if(initial.id){
@@ -600,6 +600,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       <div className="rds-form-row" style={row}>
         <div style={{...col,maxWidth:200}}><FInput label="Det. Wt. (Tons)" value={f.det_weight} onChange={s("det_weight")} type="number" placeholder="e.g. 12.5"/></div>
         <div style={{...col,maxWidth:180}}><FInput label="Hours" value={f.hours} onChange={s("hours")} type="number" placeholder="e.g. 8"/></div>
+        <div style={{...col,maxWidth:180}}><FInput label="Drawing Number" value={f.drawing_number||""} onChange={s("drawing_number")} placeholder="e.g. R1, R2"/></div>
       </div>
       <div className="rds-form-row" style={row}>
         <div style={{...col,flex:1}}>
@@ -14449,7 +14450,7 @@ export default function App(){
     let from=0;
     const PAGE=1000;
     while(true){
-      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,notes,detailer_status,checker_status,task_remark,hours").order("created_at").range(from,from+PAGE-1);
+      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number").order("created_at").range(from,from+PAGE-1);
       if(error||!data||data.length===0)break;
       all=all.concat(data);
       if(data.length<PAGE)break;
@@ -14915,7 +14916,7 @@ export default function App(){
         }
         else{pid=exists.id;}
       }
-      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null};
+      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
       const proj=projects.find(p=>p.id===pid);
       const assigneeUser=users.find(u=>u.username===f.assignee||u.name===f.assignee);
       const checkerUser=f.checker?users.find(u=>u.name===f.checker.split("/")[0].trim()):null;
