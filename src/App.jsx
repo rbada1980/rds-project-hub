@@ -357,6 +357,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",drawing_number:initial.drawing_number||"",
   });
   const [touched,setTouched]=useState(new Set());
+  const [saveErr,setSaveErr]=useState("");
   const touch=k=>setTouched(p=>{const n=new Set(p);n.add(k);return n;});
   function touchAll(){setTouched(new Set(['client','project_id','title','drawing_number','assignee','detailer','detailer_status','checker','checker_status','client_sub_date']));}
   // Reset form whenever the task being edited changes — fetch fresh data from DB if editing
@@ -10910,7 +10911,7 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
 }
 
 // ─── 💰 Billing Summary Page ──────────────────────────────────────────────────
-function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=false}){
+function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=false,isReadOnly=false}){
   const isMobile=useMobile();
   const now=new Date();
   const [month,setMonth]=useState(String(now.getMonth()+1).padStart(2,"0"));
@@ -12049,13 +12050,13 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
             {/* Status actions */}
             <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
               <button onClick={()=>setInvoiceDetail(null)} style={{...GBtn,padding:"8px 18px"}}>Close</button>
-              {!isClient&&invoiceDetail.status==="draft"&&<button onClick={()=>{setEditInvDraft({invoiceNo:invoiceDetail.invoiceNo||"",issueDate:invoiceDetail.issueDate||"",dueDate:invoiceDetail.dueDate||"",description:invoiceDetail.description||""});setEditInvModal(invoiceDetail);}} style={{...GBtn,padding:"8px 18px"}}>✏️ Edit</button>}
-              {!isClient&&invoiceDetail.status==="draft"&&<button onClick={()=>{const tl=invoiceDetail.taskSnapshot?.length?invoiceDetail.taskSnapshot:Object.values(clientMap[invoiceDetail.clientKey]?.projMap||{}).flatMap(p=>p.tasks);setInvoiceOpts({invoiceNo:invoiceDetail.invoiceNo||"",issueDate:invoiceDetail.issueDate||"",dueDate:invoiceDetail.dueDate||"",description:invoiceDetail.description||""});setInvoiceModal({title:invoiceDetail.invoiceTitle||invoiceDetail.clientName||invoiceDetail.clientKey||"Invoice",subtitle:invoiceDetail.invoiceSubtitle||invoiceDetail.period||"",note:"",taskList:tl,hideProject:invoiceDetail.hideProject||false,filename:"RDS_Invoice_"+String(invoiceDetail.invoiceNo||"").replace(/[^a-z0-9]/gi,"_"),clientKey:invoiceDetail.clientKey,skipRecord:true});}} style={{...SBtn,padding:"8px 18px"}}>📄 Re-download PDF</button>}
+              {!isClient&&!isReadOnly&&invoiceDetail.status==="draft"&&<button onClick={()=>{setEditInvDraft({invoiceNo:invoiceDetail.invoiceNo||"",issueDate:invoiceDetail.issueDate||"",dueDate:invoiceDetail.dueDate||"",description:invoiceDetail.description||""});setEditInvModal(invoiceDetail);}} style={{...GBtn,padding:"8px 18px"}}>✏️ Edit</button>}
+              {!isClient&&!isReadOnly&&invoiceDetail.status==="draft"&&<button onClick={()=>{const tl=invoiceDetail.taskSnapshot?.length?invoiceDetail.taskSnapshot:Object.values(clientMap[invoiceDetail.clientKey]?.projMap||{}).flatMap(p=>p.tasks);setInvoiceOpts({invoiceNo:invoiceDetail.invoiceNo||"",issueDate:invoiceDetail.issueDate||"",dueDate:invoiceDetail.dueDate||"",description:invoiceDetail.description||""});setInvoiceModal({title:invoiceDetail.invoiceTitle||invoiceDetail.clientName||invoiceDetail.clientKey||"Invoice",subtitle:invoiceDetail.invoiceSubtitle||invoiceDetail.period||"",note:"",taskList:tl,hideProject:invoiceDetail.hideProject||false,filename:"RDS_Invoice_"+String(invoiceDetail.invoiceNo||"").replace(/[^a-z0-9]/gi,"_"),clientKey:invoiceDetail.clientKey,skipRecord:true});}} style={{...SBtn,padding:"8px 18px"}}>📄 Re-download PDF</button>}
               {isClient&&["sent","viewed","paid","overdue"].includes(invoiceDetail.status)&&<button disabled={generatingPdf} onClick={()=>{const tl=invoiceDetail.taskSnapshot||[];downloadPdf({title:invoiceDetail.invoiceTitle||invoiceDetail.clientName||"Invoice",subtitle:invoiceDetail.invoiceSubtitle||invoiceDetail.period||"",note:"",taskList:tl,hideProject:invoiceDetail.hideProject||false,filename:"RDS_Invoice_"+String(invoiceDetail.invoiceNo||"").replace(/[^a-z0-9]/gi,"_"),clientKey:invoiceDetail.clientKey,skipRecord:true,opts:{invoiceNo:invoiceDetail.invoiceNo||"",issueDate:invoiceDetail.issueDate||"",dueDate:invoiceDetail.dueDate||"",description:invoiceDetail.description||""}});}} style={{...SBtn,padding:"8px 18px",opacity:generatingPdf?.6:1}}>{generatingPdf?"Generating…":"📄 Download Invoice"}</button>}
-              {!isClient&&(INV_STATUS[invoiceDetail.status]?.next||[]).map(n=>(
+              {!isClient&&!isReadOnly&&(INV_STATUS[invoiceDetail.status]?.next||[]).map(n=>(
                 <button key={n.s} onClick={()=>{if(n.s==="sent"&&!window.confirm(`Mark Invoice ${invoiceDetail.invoiceNo||""} as Sent?\n\n✅ Invoice will appear in ${invoiceDetail.clientName}'s dashboard\n📧 Invoice email will be sent to client\n\nProceed?`))return;updateInvoiceStatus(invoiceDetail.id,n.s);const now=new Date().toISOString();setInvoiceDetail(p=>{const nw={...p,status:n.s};if(n.s==="sent"&&!nw.sentAt)nw.sentAt=now;if(n.s==="viewed"&&!nw.viewedAt)nw.viewedAt=now;if(n.s==="paid"&&!nw.paidAt)nw.paidAt=now;return nw;});}} style={{...SBtn,padding:"8px 18px"}}>{n.label}</button>
               ))}
-              {!isClient&&<button onClick={()=>{if(window.confirm("Delete this invoice record?"))deleteInvoice(invoiceDetail.id);setInvoiceDetail(null);}} style={{...GBtn,padding:"8px 18px",color:C.red,borderColor:C.red}}>🗑 Delete</button>}
+              {!isClient&&!isReadOnly&&<button onClick={()=>{if(window.confirm("Delete this invoice record?"))deleteInvoice(invoiceDetail.id);setInvoiceDetail(null);}} style={{...GBtn,padding:"8px 18px",color:C.red,borderColor:C.red}}>🗑 Delete</button>}
             </div>
           </div>
         </div>
@@ -12140,8 +12141,8 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                         <td style={{...td2,textAlign:"right",fontWeight:800,color:C.green,fontSize:15}}>{cA>0?fmtM(cA):"-"}</td>
                         <td style={{...td2,textAlign:"center"}} onClick={e=>e.stopPropagation()}>
                           <div style={{display:"flex",gap:4,justifyContent:"center"}}>
-                            <button onClick={()=>openEdit("client",cl,cl)} title="Edit client details" style={{...GBtn,padding:"3px 8px",fontSize:11}}>✏️</button>
-                            <button onClick={()=>pdfClient(cl)} title="Generate invoice PDF" style={{...GBtn,padding:"3px 8px",fontSize:11}}>📄</button>
+                            {!isReadOnly&&<button onClick={()=>openEdit("client",cl,cl)} title="Edit client details" style={{...GBtn,padding:"3px 8px",fontSize:11}}>✏️</button>}
+                            {!isReadOnly&&<button onClick={()=>pdfClient(cl)} title="Generate invoice PDF" style={{...GBtn,padding:"3px 8px",fontSize:11}}>📄</button>}
                           </div>
                         </td>
                       </tr>
@@ -12408,13 +12409,13 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                   </div>
                   {/* Quick actions */}
                   <div style={{display:"flex",gap:6,marginTop:12,flexWrap:"wrap"}} onClick={e=>e.stopPropagation()}>
-                    {st.next.map(n=>(
+                    {!isReadOnly&&st.next.map(n=>(
                       <button key={n.s} onClick={()=>{if(n.s==="sent"&&!window.confirm(`Mark Invoice ${inv.invoiceNo||""} as Sent?\n\n✅ Invoice will appear in ${inv.clientName}'s dashboard\n📧 Invoice email will be sent to client\n\nProceed?`))return;updateInvoiceStatus(inv.id,n.s);}} style={{...SBtn,padding:"4px 12px",fontSize:11}}>{n.label}</button>
                     ))}
-                    {inv.status==="draft"&&<button onClick={()=>{setEditInvDraft({invoiceNo:inv.invoiceNo||"",issueDate:inv.issueDate||"",dueDate:inv.dueDate||"",description:inv.description||""});setEditInvModal(inv);}} style={{...GBtn,padding:"4px 12px",fontSize:11}}>✏️ Edit</button>}
-                    {inv.status==="draft"&&<button onClick={()=>{const tl=inv.taskSnapshot?.length?inv.taskSnapshot:(inv.invoiceTitle&&clientMap[inv.clientKey]?.projMap[inv.invoiceTitle])?clientMap[inv.clientKey].projMap[inv.invoiceTitle].tasks:Object.values(clientMap[inv.clientKey]?.projMap||{}).flatMap(p=>p.tasks);setInvoiceOpts({invoiceNo:inv.invoiceNo||"",issueDate:inv.issueDate||"",dueDate:inv.dueDate||"",description:inv.description||""});setInvoiceModal({title:inv.invoiceTitle||inv.clientName||inv.clientKey||"Invoice",subtitle:inv.invoiceSubtitle||inv.period||"",note:"",taskList:tl,hideProject:inv.hideProject||false,filename:"RDS_Invoice_"+String(inv.invoiceNo||"").replace(/[^a-z0-9]/gi,"_"),clientKey:inv.clientKey,skipRecord:true});}} style={{...SBtn,padding:"4px 12px",fontSize:11}}>📄 PDF</button>}
+                    {!isReadOnly&&inv.status==="draft"&&<button onClick={()=>{setEditInvDraft({invoiceNo:inv.invoiceNo||"",issueDate:inv.issueDate||"",dueDate:inv.dueDate||"",description:inv.description||""});setEditInvModal(inv);}} style={{...GBtn,padding:"4px 12px",fontSize:11}}>✏️ Edit</button>}
+                    {!isReadOnly&&inv.status==="draft"&&<button onClick={()=>{const tl=inv.taskSnapshot?.length?inv.taskSnapshot:(inv.invoiceTitle&&clientMap[inv.clientKey]?.projMap[inv.invoiceTitle])?clientMap[inv.clientKey].projMap[inv.invoiceTitle].tasks:Object.values(clientMap[inv.clientKey]?.projMap||{}).flatMap(p=>p.tasks);setInvoiceOpts({invoiceNo:inv.invoiceNo||"",issueDate:inv.issueDate||"",dueDate:inv.dueDate||"",description:inv.description||""});setInvoiceModal({title:inv.invoiceTitle||inv.clientName||inv.clientKey||"Invoice",subtitle:inv.invoiceSubtitle||inv.period||"",note:"",taskList:tl,hideProject:inv.hideProject||false,filename:"RDS_Invoice_"+String(inv.invoiceNo||"").replace(/[^a-z0-9]/gi,"_"),clientKey:inv.clientKey,skipRecord:true});}} style={{...SBtn,padding:"4px 12px",fontSize:11}}>📄 PDF</button>}
                     <button onClick={()=>setInvoiceDetail(inv)} style={{...GBtn,padding:"4px 12px",fontSize:11}}>View Details</button>
-                    <button onClick={()=>{if(window.confirm("Delete this invoice record?"))deleteInvoice(inv.id);}} style={{...GBtn,padding:"4px 12px",fontSize:11,color:C.red}}>🗑</button>
+                    {!isReadOnly&&<button onClick={()=>{if(window.confirm("Delete this invoice record?"))deleteInvoice(inv.id);}} style={{...GBtn,padding:"4px 12px",fontSize:11,color:C.red}}>🗑</button>}
                   </div>
                 </div>
               );
@@ -15504,7 +15505,7 @@ export default function App(){
             </span>
           </div>
         )}
-        {view==="billing"&&(isAdmin||isManager||isFinance||isClient)&&<BillingSummaryPage tasks={tasks} projects={accessibleProjects} clients={clients} me={me} isClient={isClient} isFinance={isFinance}/>
+        {view==="billing"&&(isAdmin||isManager||isFinance||isClient)&&<BillingSummaryPage tasks={tasks} projects={accessibleProjects} clients={clients} me={me} isClient={isClient} isFinance={isFinance} isReadOnly={isManager&&!isAdmin&&!isFinance}/>
 }{view==="auditlog"&&(isAdmin||isManager)&&<AuditLogPage users={users} projects={accessibleProjects} me={me}/>
         }{view==="recycle"&&(isAdmin||isManager)&&<RecycleBin me={me} projects={accessibleProjects} showToast={showToast}
             onTaskRestored={data=>st(ts=>[...ts,data])}
