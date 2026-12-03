@@ -358,7 +358,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   });
   const [touched,setTouched]=useState(new Set());
   const touch=k=>setTouched(p=>{const n=new Set(p);n.add(k);return n;});
-  function touchAll(){setTouched(new Set(['client','project_id','title','assignee','detailer','detailer_status','checker','checker_status','client_sub_date']));}
+  function touchAll(){setTouched(new Set(['client','project_id','title','drawing_number','assignee','detailer','detailer_status','checker','checker_status','client_sub_date']));}
   // Reset form whenever the task being edited changes — fetch fresh data from DB if editing
   useEffect(()=>{
     setTouched(new Set());
@@ -451,7 +451,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   // Shared button renderer - used at top and bottom
   function SaveBtn({compact=false}){
     const oh=f.status==="On Hold";
-    const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
+    const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
     function handleSave(){if(!canSave){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
@@ -496,7 +496,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       </div>
       {/* Drawing Number (small) + Task Title */}
       <div className="rds-form-row" style={{...row,alignItems:"flex-end"}}>
-        <div style={{width:140,flexShrink:0}}><FInput label="Drawing No." value={f.drawing_number||""} onChange={s("drawing_number")} placeholder="e.g. R1"/></div>
+        <div style={{width:140,flexShrink:0}}><FInput label="Drawing No. *" value={f.drawing_number||""} onChange={s("drawing_number")} placeholder="e.g. R1" required onBlur={()=>touch('drawing_number')} error={touched.has('drawing_number')&&!(f.drawing_number||"").trim()}/></div>
         <div style={col}><FInput label="Task Title *" value={f.title} onChange={s("title")} placeholder="Enter task title"/></div>
       </div>
       <div className="rds-form-row" style={row}>
