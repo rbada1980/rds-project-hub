@@ -55,12 +55,12 @@ const LIGHT_C={
   shadow:"0 2px 8px rgba(0,0,0,0.10),0 0 0 1px rgba(0,0,0,0.06)",
 };
 const C=(()=>{try{return localStorage.getItem("rds_theme")==="light"?{...LIGHT_C}:{...DARK_C};}catch{return{...DARK_C};}})();
-const ROLES=["Rebar","Tekla","Precast","Team Leader","Manager","Admin","Client","HR & Finance"];
+const ROLES=["Rebar","Tekla","Precast","Cobiox","MEP","Team Leader","Manager","Admin","Client","HR & Finance"];
 const ALL_STATUSES=["Not Yet Started","In Progress","Completed","On Hold"];
 let STATUS_CLR={"To Do":C.t3,"Not Yet Started":C.t3,"In Progress":C.blue,"Done":C.green,"To Be Started":C.t3,"Completed":C.green,"On Hold":C.red};
 let PRI_CLR={High:C.red,Medium:C.yellow,Low:C.green};
 const PROJECT_COLORS=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b"];
-const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"}};
+const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"},Cobiox:{color:"#06b6d4",icon:"🏢"},MEP:{color:"#ec4899",icon:"⚙️"}};
 const getStatusColor=s=>STATUS_CLR[s]||C.t3;
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
 // Due date urgency badge — returns {text, color, bg} or null (null = no badge needed)
@@ -430,8 +430,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   // Team Leaders only for Assignee
   const teamLeaders=users.filter(u=>u.role==="Team Leader"&&isActiveU(u)).map(u=>u.name).filter(Boolean).sort();
   const assigneeOptions=teamLeaders.length?teamLeaders:members;
-  const detailerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&(u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Team Leader"||u.role==="Manager")).map(u=>u.name).filter(Boolean).sort();
-  const checkerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&(u.role==="Team Leader"||u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Manager")).map(u=>u.name).filter(Boolean).sort();
+  const detailerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&(u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Cobiox"||u.role==="MEP"||u.role==="Team Leader"||u.role==="Manager")).map(u=>u.name).filter(Boolean).sort();
+  const checkerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&(u.role==="Team Leader"||u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Cobiox"||u.role==="MEP"||u.role==="Manager")).map(u=>u.name).filter(Boolean).sort();
   // Role lookup for displaying name (Role) in dropdowns
   const roleByName=Object.fromEntries((users||[]).map(u=>[u.name,u.role]));
   const withRole=name=>roleByName[name]?`${name} (${roleByName[name]})`:name;
@@ -5277,7 +5277,7 @@ function AnalyticsMemberModal({title,memberList,tasks,onClose}){
 // ══════════════════════════════════════════════════════
 const WF_TRIGGERS=[["status_changed","Status Changes To"],["task_assigned","Task Assigned"],["task_created","Task Created"]];
 const WF_ACTIONS=[["change_status","Change Status To"]];
-const WF_ROLES=["Admin","Manager","Team Leader","Rebar","Tekla","Precast","Client"];
+const WF_ROLES=["Admin","Manager","Team Leader","Rebar","Tekla","Precast","Cobiox","MEP","Client"];
 const ALL_WF_STATUSES=["Not Yet Started","In Progress","Completed","On Hold"];
 
 
@@ -6066,7 +6066,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     <Modal title={`🗓 Weekly Report${activeDept==="All"?"":" - "+activeDept+" Dept"}`} onClose={onClose} wide>
       {/* Department tabs */}
       <div style={{display:"flex",gap:6,marginBottom:16,borderBottom:`1px solid ${C.border}`,paddingBottom:12}}>
-        {[{key:"All",icon:"🏢",label:"All Departments",color:"#3b82f6"},{key:"Rebar",icon:"🔩",label:"Rebar",color:"#f97316"},{key:"Tekla",icon:"🖥",label:"Tekla",color:"#8b5cf6"},{key:"Precast",icon:"🏗",label:"Precast",color:"#14b8a6"}].map(d=>(
+        {[{key:"All",icon:"🏢",label:"All Departments",color:"#3b82f6"},{key:"Rebar",icon:"🔩",label:"Rebar",color:"#f97316"},{key:"Tekla",icon:"🖥",label:"Tekla",color:"#8b5cf6"},{key:"Precast",icon:"🏗",label:"Precast",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",label:"Cobiox",color:"#06b6d4"},{key:"MEP",icon:"⚙️",label:"MEP",color:"#ec4899"}].map(d=>(
           <button key={d.key} onClick={()=>setActiveDept(d.key)} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${activeDept===d.key?d.color:C.border}`,background:activeDept===d.key?d.color+"18":C.surface,color:activeDept===d.key?d.color:C.t2,display:"flex",alignItems:"center",gap:5,transition:"all .15s",whiteSpace:"nowrap"}}>
             <span>{d.icon}</span><span>{d.label}</span>
           </button>
@@ -15073,7 +15073,7 @@ export default function App(){
     // Append this client to each selected team leader's client_name (comma-separated multi-TL)
     const newTLNames=(f.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean);
     for(const tlName of newTLNames){
-      const tlUser=users.find(u=>u.name===tlName&&(u.role==="Team Leader"||u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Manager"));
+      const tlUser=users.find(u=>u.name===tlName&&(u.role==="Team Leader"||u.role==="Rebar"||u.role==="Tekla"||u.role==="Precast"||u.role==="Cobiox"||u.role==="MEP"||u.role==="Manager"));
       if(tlUser){
         const existing=(tlUser.client_name||"").split(",").map(x=>x.trim()).filter(Boolean);
         if(!existing.map(x=>x.toLowerCase()).includes(f.name.toLowerCase())){
@@ -15369,6 +15369,8 @@ export default function App(){
                         {key:"Rebar",label:"Rebar Department",icon:"🔩",color:"#f97316"},
                         {key:"Tekla",label:"Tekla Department",icon:"🖥",color:"#8b5cf6"},
                         {key:"Precast",label:"Precast Department",icon:"🏗",color:"#14b8a6"},
+                        {key:"Cobiox",label:"Cobiox Department",icon:"🏢",color:"#06b6d4"},
+                        {key:"MEP",label:"MEP Department",icon:"⚙️",color:"#ec4899"},
                       ];
                       return(
                         <div style={{background:C.surface+"33",paddingBottom:4}}>
@@ -16700,8 +16702,8 @@ export default function App(){
         }else{
           // Rebar / Tekla / Precast / any dept employee
           const deptLabel=me?.role||"Team";
-          accentColor=deptLabel==="Rebar"?"#f97316":deptLabel==="Tekla"?"#8b5cf6":deptLabel==="Precast"?"#14b8a6":C.accent;
-          roleBadge=`${deptLabel==="Rebar"?"🔩":deptLabel==="Tekla"?"🖥":deptLabel==="Precast"?"🏗":"👷"} ${deptLabel}`;
+          accentColor=deptLabel==="Rebar"?"#f97316":deptLabel==="Tekla"?"#8b5cf6":deptLabel==="Precast"?"#14b8a6":deptLabel==="Cobiox"?"#06b6d4":deptLabel==="MEP"?"#ec4899":C.accent;
+          roleBadge=`${deptLabel==="Rebar"?"🔩":deptLabel==="Tekla"?"🖥":deptLabel==="Precast"?"🏗":deptLabel==="Cobiox"?"🏢":deptLabel==="MEP"?"⚙️":"👷"} ${deptLabel}`;
           roleDesc="Your personal work brief";
           statRows=[
             {icon:"📅",label:"My Due Today",val:myToday.length,color:"#f97316",list:myToday},
