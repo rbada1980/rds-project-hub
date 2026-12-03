@@ -7311,13 +7311,13 @@ function TaskTabPanel({taskId,projectId,me,isClient,task,activeTimer,timerStart,
       <div style={{display:"flex",borderBottom:`1px solid ${C.border}`,marginBottom:0}}>
         {!isHideTimeLogs&&tabBtn("timelogs","⏱ Time Logs")}
         {tabBtn("comments","💬 Comments")}
-        {!isClient&&tabBtn("revisions","🔁 Revisions")}
+        {!isClient&&task?.status==="Completed"&&tabBtn("revisions","🔁 Revisions")}
         {!isClient&&tabBtn("history","📋 History")}
       </div>
       <div style={{padding:"4px 0"}}>
         {tab==="timelogs"&&!isHideTimeLogs&&<TaskTimeLogs taskId={taskId} projectId={projectId} me={me} isClient={isClient} task={task} activeTimer={activeTimer} timerStart={timerStart} timerPause={timerPause} timerStop={timerStop}/>}
         {tab==="comments"&&<TaskComments taskId={taskId} projectId={projectId} me={me} users={users}/>}
-        {tab==="revisions"&&<TaskRevisions taskId={taskId} me={me} taskStatus={task?.status} onRevisionChange={onRevisionChange} users={users}/>}
+        {tab==="revisions"&&task?.status==="Completed"&&<TaskRevisions taskId={taskId} me={me} taskStatus={task?.status} onRevisionChange={onRevisionChange} users={users}/>}
         {tab==="history"&&!isClient&&<TaskHistory taskId={taskId} me={me} historyKey={historyKey}/>}
       </div>
     </div>
