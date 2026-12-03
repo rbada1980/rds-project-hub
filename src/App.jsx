@@ -630,10 +630,6 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   );
 }
 function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUsername=""}){
-  function toggleUser(username){
-    if(username===narayanaUsername)return;// Narayana always stays assigned
-    sf(p=>({...p,assigned_users:p.assigned_users.includes(username)?p.assigned_users.filter(u=>u!==username):[...p.assigned_users,username]}));
-  }
   return(
     <>
       <div style={{display:"flex",gap:16}}>
@@ -647,7 +643,10 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
           </select>
         </div>
       </div>
-      <FInput label={requireDates?"Deadline *":"Deadline"} value={f.deadline} onChange={v=>sf(p=>({...p,deadline:v}))} type="date"/>
+      <div style={{display:"flex",gap:16,marginBottom:14}}>
+        <div style={{flex:1}}><FInput label={requireDates?"Deadline *":"Deadline *"} value={f.deadline} onChange={v=>sf(p=>({...p,deadline:v}))} type="date" required/></div>
+        <div style={{flex:1}}><FInput label="Project Location *" value={f.location||""} onChange={v=>sf(p=>({...p,location:v}))} placeholder="e.g. Chennai, Site A" required/></div>
+      </div>
       <div style={{marginBottom:14}}>
         <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Color</label>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
@@ -675,51 +674,14 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
         </div>
         {(f.dept_type||[]).length===0&&<p style={{margin:"5px 0 0",fontSize:11,color:C.red}}>⚠ Select at least one department type</p>}
       </div>
-      <div style={{marginBottom:14}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-          <label style={{color:C.t2,fontSize:12,fontWeight:600}}>Assign Employees <span style={{color:C.red,fontWeight:700}}>*</span> <span style={{color:C.t3,fontWeight:400}}>(Narayana auto-assigned - select at least 1 more)</span></label>
-          <div style={{display:"flex",gap:8}}>
-            <button onClick={()=>sf(p=>({...p,assigned_users:users.filter(u=>u.role!=="Client"&&u.role!=="HR & Finance"&&u.username!=="srilalitha"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.username)}))} style={{...GBtn,padding:"3px 10px",fontSize:11}}>All</button>
-            <button onClick={()=>sf(p=>({...p,assigned_users:[]}))} style={{...GBtn,padding:"3px 10px",fontSize:11}}>Clear</button>
-          </div>
-        </div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,maxHeight:160,overflowY:"auto",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:10}}>
-          {users.filter(u=>u.role!=="Client"&&u.role!=="HR & Finance"&&u.username!=="srilalitha"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>{
-            const isLocked=u.username===narayanaUsername;
-            const checked=f.assigned_users.includes(u.username);
-            return(
-            <div key={u.id} onClick={()=>toggleUser(u.username)}
-              style={{display:"flex",alignItems:"center",gap:8,padding:"6px 8px",borderRadius:6,cursor:isLocked?"default":"pointer",background:checked?C.accent+"22":C.card,border:`1px solid ${checked?C.accent:C.border}`,transition:"all .15s",opacity:isLocked?0.85:1}}>
-              <div style={{width:16,height:16,borderRadius:4,background:checked?C.accent:C.border,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                {isLocked?<span style={{color:"#fff",fontSize:9}}>🔒</span>:checked&&<span style={{color:"#fff",fontSize:10,fontWeight:700}}>✓</span>}
-              </div>
-              <Av name={u.name} size={20}/>
-              <div style={{flex:1}}>
-                <div style={{fontSize:12,fontWeight:600,color:C.t1}}>{u.name}{isLocked&&<span style={{fontSize:9,color:C.t3,marginLeft:4}}>(auto)</span>}</div>
-                <div style={{fontSize:10,color:C.t3}}>{u.role}</div>
-              </div>
-              {checked&&!isLocked&&(
-                <span style={{fontSize:10,color:C.red,fontWeight:700,padding:"1px 4px",borderRadius:3,border:`1px solid ${C.red}44`,background:C.red+"11"}}>✕</span>
-              )}
-            </div>
-            );
-          })}
-        </div>
-        <p style={{margin:"6px 0 0",fontSize:11,color:C.t3}}>
-          {f.assigned_users.filter(u=>u!==narayanaUsername).length===0
-            ?<span style={{color:C.yellow}}>⚠ Select at least one more team member (besides Narayana)</span>
-            :`${f.assigned_users.length} user(s) assigned`}
-        </p>
-      </div>
     </>
   );
 }
 function ProjectForm({onSave,onClose,saving,users,clients,requireDates=false,initialClient=""}){
   const narayana=users.find(u=>(u.name||"").toLowerCase().includes("narayana"));
-  const [f,sf]=useState({name:"",deadline:"",description:"",client:initialClient,color:C.teal,assigned_users:narayana?[narayana.username]:[],dept_type:[]});
-  const otherUsers=f.assigned_users.filter(u=>u!==narayana?.username);
-  const canSave=f.name.trim()&&f.client&&otherUsers.length>0&&(!requireDates||f.deadline)&&(f.dept_type||[]).length>0;
-  const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":otherUsers.length===0?"Select at least one more team member.":requireDates&&!f.deadline?"Deadline is required.":(f.dept_type||[]).length===0?"Select at least one Department Type.":"";
+  const [f,sf]=useState({name:"",deadline:"",description:"",client:initialClient,color:C.teal,assigned_users:narayana?[narayana.username]:[],dept_type:[],location:""});
+  const canSave=f.name.trim()&&f.client&&f.deadline&&(f.location||"").trim()&&(f.dept_type||[]).length>0;
+  const missingMsg=!f.name.trim()?"Project Name is required.":!f.client?"Client is required.":!f.deadline?"Deadline is required.":!(f.location||"").trim()?"Project Location is required.":(f.dept_type||[]).length===0?"Select at least one Department Type.":"";
   return(
     <div>
       <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={requireDates} narayanaUsername={narayana?.username}/>
@@ -737,19 +699,16 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
     name:project.name||"",deadline:project.deadline||"",
     description:project.description||"",client:project.client||"",
     color:project.color||C.teal,assigned_users:project.assigned_users||[],
-    dept_type:project.dept_type||[],
+    dept_type:project.dept_type||[],location:project.location||"",
   });
   const isDirty=useMemo(()=>{
-    const keys=["name","deadline","description","client","color"];
+    const keys=["name","deadline","description","client","color","location"];
     if(keys.some(k=>(f[k]||"")!==(project[k]||"")))return true;
-    const au=JSON.stringify([...(f.assigned_users||[])].sort());
-    const po=JSON.stringify([...(project.assigned_users||[])].sort());
-    if(au!==po)return true;
     const dt=JSON.stringify([...(f.dept_type||[])].sort());
     const dp=JSON.stringify([...(project.dept_type||[])].sort());
     return dt!==dp;
   },[f,project]);// eslint-disable-line react-hooks/exhaustive-deps
-  const canSave=isDirty&&!saving&&!!f.name.trim();
+  const canSave=isDirty&&!saving&&!!f.name.trim()&&!!(f.location||"").trim()&&!!f.deadline;
   return(
     <div>
       <ProjectFormFields f={f} sf={sf} users={users} clients={clients} requireDates={false} narayanaUsername={narayana?.username}/>
@@ -15014,8 +14973,8 @@ export default function App(){
     }
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
-  async function saveProject(f){if(canEdit&&!f.deadline){showToast("Project Deadline is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[]}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
-  async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[]}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function saveProject(f){if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
     if(!projectId||!canEdit)return;
     const pt=currentTasks.filter(t=>t.project_id===projectId);
