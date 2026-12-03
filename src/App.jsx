@@ -971,7 +971,7 @@ function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}
     </Modal>
   );
 }
-function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,onClose}){
+function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDelete,onClose}){
   const [tab,st]=useState("list");
   const [editUser,seu]=useState(null);
   const [f,sf]=useState({name:"",username:"",password:"RDSTechserv@2026",role:"Rebar",client_name:"",email:"",date_of_birth:"",date_of_joining:"",shift:"general",assigned_projects:[],is_active:true});
@@ -1060,7 +1060,7 @@ function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,on
             {selUsers.size>0&&(
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,padding:"8px 14px",background:C.accent+"18",border:`1px solid ${C.accent}44`,borderRadius:8}}>
                 <span style={{fontSize:13,fontWeight:700,color:C.accent}}>{selUsers.size} selected</span>
-                <button onClick={async()=>{if(!window.confirm(`Delete ${selUsers.size} employee(s)? This cannot be undone.`))return;for(const id of selUsers)await onDelete(id);setSU(new Set());}} style={{background:C.red+"22",color:C.red,border:`1px solid ${C.red}44`,borderRadius:7,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🗑 Delete ({selUsers.size})</button>
+                {(()=>{const selArr=[...selUsers];const hasTaskIds=selArr.filter(id=>{const u=users.find(x=>x.id===id);if(!u)return false;return(tasks||[]).some(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);});const safeIds=selArr.filter(id=>!hasTaskIds.includes(id));return safeIds.length>0?<button onClick={async()=>{if(!window.confirm(`Delete ${safeIds.length} employee(s) with no tasks? This cannot be undone.`))return;for(const id of safeIds)await onDelete(id);setSU(new Set());}} style={{background:C.red+"22",color:C.red,border:`1px solid ${C.red}44`,borderRadius:7,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🗑 Delete ({safeIds.length}){hasTaskIds.length>0?` · ${hasTaskIds.length} skipped (have tasks)`:""}</button>:<span style={{fontSize:12,color:C.t3}}>Selected employees have tasks — cannot delete</span>;})()}
                 <button onClick={()=>setSU(new Set())} style={{background:"transparent",color:C.t2,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 10px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>✕ Clear</button>
               </div>
             )}
@@ -1085,10 +1085,12 @@ function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,on
                     ?<span style={{fontSize:18,opacity:0.3}} title="This is you">👤</span>
                     :<button onClick={e=>{e.stopPropagation();startEdit(u);}} style={{background:C.blue,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit",whiteSpace:"nowrap"}}>✏️ Edit</button>
                   }
-                  {u.id===currentUser.id||u.username===SUPER_ADMIN
-                    ?<span style={{fontSize:18,opacity:0.3}} title="Protected">🔒</span>
-                    :<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"?"))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>
-                  }
+                  {(()=>{
+                    if(u.id===currentUser.id||u.username===SUPER_ADMIN)return<span style={{fontSize:18,opacity:0.3}} title="Protected">🔒</span>;
+                    const uTasks=(tasks||[]).filter(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);
+                    if(uTasks.length>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) — cannot delete`}>🔒 {uTasks.length} tasks</span>;
+                    return<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"? This cannot be undone."))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>;
+                  })()}
                 </div>
               );})
             }
@@ -1121,7 +1123,7 @@ function UsersModal({users,currentUser,projects,clients,onAdd,onEdit,onDelete,on
                   </div>
                   <Bdg color={C.teal}>Client</Bdg>
                   <button onClick={e=>{e.stopPropagation();startEdit(u);}} style={{background:C.blue,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit",whiteSpace:"nowrap"}}>✏️ Edit</button>
-                  <button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"?"))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>
+                  {(()=>{const uTasks=(tasks||[]).filter(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);return uTasks.length>0?<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) — cannot delete`}>🔒 {uTasks.length} tasks</span>:<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"? This cannot be undone."))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>;})()}
                 </div>
               ))}
             </div>
@@ -16600,7 +16602,7 @@ export default function App(){
       {clientModal&&<ClientsModal clients={clients} users={users} onAdd={addClient} onEdit={editClient} onDelete={deleteClient} onSavePortal={savePortal} onClose={()=>scm(false)}/>}
       {pwModal&&<ChangePasswordModal me={me} onClose={()=>spwm(false)}/>}
 
-      {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
+      {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} tasks={tasks} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
       {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
       {clientReviewTask&&<ClientReviewModal task={clientReviewTask} project={projects.find(p=>p.id===clientReviewTask.project_id)} onSave={saveClientReview} onClose={()=>setCRT(null)} saving={clientReviewSaving}/>}
       {weeklyRptOpen&&(()=>{const wrProjIds=new Set(accessibleProjects.map(p=>p.id));const wrTasks=isTeamLeader?tasks.filter(t=>wrProjIds.has(t.project_id)):tasks;return<WeeklyReportModal tasks={wrTasks} projects={projects} clients={clients} users={users} allRevisions={allRevisions} today={today} onClose={()=>{setWeeklyRptOpen(false);setWeeklyRptAutoDownload(false);}} initialPeriod={weeklyRptPeriod} autoDownload={weeklyRptAutoDownload} department={weeklyRptDept}/>;})()}
