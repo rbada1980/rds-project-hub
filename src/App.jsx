@@ -443,7 +443,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const checkerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").map(u=>u.name).filter(Boolean).sort();
   // Role lookup for displaying name (Role) in dropdowns
   const roleByName=Object.fromEntries((users||[]).map(u=>[u.name,u.role]));
-  const withRole=name=>roleByName[name]?`${name} (${roleByName[name]})`:name;
+  const withRole=name=>{const r=roleByName[name];if(!r||r==="Out Source")return name;return`${name} (${r})`;}
   // Validation extras
   const assigneeEqualsDetailer=false;
   const isEdit=!!initial.id;// true when editing existing task; false for new task creation
