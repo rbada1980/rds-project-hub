@@ -646,7 +646,7 @@ function ProjectFormFields({f,sf,users,clients,requireDates=false,narayanaUserna
       </div>
       <div style={{display:"flex",gap:16,marginBottom:14}}>
         <div style={{flex:1}}><FInput label={requireDates?"Deadline *":"Deadline *"} value={f.deadline} onChange={v=>sf(p=>({...p,deadline:v}))} type="date" required/></div>
-        <div style={{flex:1}}><FInput label="Project Location *" value={f.location||""} onChange={v=>sf(p=>({...p,location:v}))} placeholder="e.g. Chennai, Site A" required/></div>
+        <div style={{flex:1}}><FInput label="Project Location *" value={f.location||""} onChange={v=>sf(p=>({...p,location:v}))} placeholder="e.g. USA location address type" required/></div>
       </div>
       <div style={{marginBottom:14}}>
         <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:8,fontWeight:600}}>Color</label>
