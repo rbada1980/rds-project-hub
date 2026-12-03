@@ -389,7 +389,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   // Track unsaved changes - button highlights only when dirty
   const isDirty=useMemo(()=>{
     if(!initial.id)return true;// new task always dirty
-    const keys=['project_id','title','client','status','priority','assignee','due_date','detailer','checker','detailer_status','checker_status','scope','client_sub_date','task_remark'];
+    const keys=['project_id','title','client','status','priority','assignee','due_date','detailer','checker','detailer_status','checker_status','scope','client_sub_date','task_remark','drawing_number'];
     const tagsCur=f.tags;
     const tagsOrig=(initial.tags||[]).join(", ");
     if(tagsCur!==tagsOrig)return true;
@@ -453,12 +453,13 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const oh=f.status==="On Hold";
     const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
-    function handleSave(){if(!canSave){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    const isHighlighted=isDirty&&!saving;
+    function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
-        style={{...SBtn,opacity:canSave?1:0.5,cursor:canSave?"pointer":"default",
-          boxShadow:canSave?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",
+        style={{...SBtn,opacity:isHighlighted?1:0.5,cursor:isHighlighted?"pointer":"default",
+          boxShadow:isHighlighted?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",
           transition:"opacity 0.2s,box-shadow 0.2s",
           ...(compact?{padding:"5px 14px",fontSize:12}:{})}}>
         {saving?"Saving…":"Save Task"}
