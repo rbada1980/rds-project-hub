@@ -15179,7 +15179,10 @@ export default function App(){
             <Av name={me.name} size={32}/>
             <div style={{textAlign:"left",flex:1,minWidth:0}}>
               <div style={{fontSize:12,fontWeight:700,color:C.sideT1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{me.name}{me.username===SUPER_ADMIN&&<span style={{color:C.accent,fontSize:9,marginLeft:4}}>★</span>}</div>
-              <div style={{fontSize:10,color:C.sideT3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{me.role}{me.client_name?` · ${me.client_name}`:""}</div>
+              <div style={{fontSize:10,color:C.sideT3}}>
+                <span>{me.role}</span>
+                {me.client_name&&(me.client_name.split(",").map(c=>c.trim()).filter(Boolean)).map(c=><span key={c} style={{display:"block",color:C.sideT3,fontSize:9,lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c}</span>)}
+              </div>
             </div>
             <span style={{color:C.t3,fontSize:12}}>⌄</span>
           </button>
