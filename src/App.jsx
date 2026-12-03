@@ -359,23 +359,32 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const [touched,setTouched]=useState(new Set());
   const touch=k=>setTouched(p=>{const n=new Set(p);n.add(k);return n;});
   function touchAll(){setTouched(new Set(['client','project_id','title','assignee','detailer','detailer_status','checker','checker_status','client_sub_date']));}
-  // Reset form whenever the task being edited changes (e.g. Prev/Next navigation)
+  // Reset form whenever the task being edited changes — fetch fresh data from DB if editing
   useEffect(()=>{
     setTouched(new Set());
-    const pid=initial.project_id||(initial.id?projects[0]?.id||"":"");
-    const assignee=initial.assignee||"";
-    sf({
-      project_id:pid,
-      custNo:"",custName:"",title:initial.title||"",
-      client:initial.client||(pid?(projects.find(p=>p.id===pid)?.client||""):""),
-      status:(()=>{const saved=initial.status||"Not Yet Started";if(saved==="On Hold")return saved;const ds=initial.detailer_status||(initial.id?"Not Yet Started":"");const cs=initial.checker_status||(initial.id?"Not Yet Started":"");const dDone=ds==="Done"||ds==="Completed";const cDone=cs==="Done"||cs==="Completed";if(dDone&&cDone)return"Completed";if(dDone||ds==="In Progress"||cs==="In Progress")return"In Progress";return saved;})(),priority:initial.priority||"Medium",
-      assignee,due_date:initial.due_date||"",
-      tags:(initial.tags||[]).join(", "),files:initial.files||[],
-      detailer:initial.detailer||assignee,checker:initial.checker||"",
-      detailer_status:initial.detailer_status||(initial.id?"Not Yet Started":""),checker_status:initial.checker_status||(initial.id?"Not Yet Started":""),
-      scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",
-      det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",
-    });
+    function applyTask(t){
+      const pid=t.project_id||(t.id?projects[0]?.id||"":"");
+      const assignee=t.assignee||"";
+      sf({
+        project_id:pid,custNo:"",custName:"",title:t.title||"",
+        client:t.client||(pid?(projects.find(p=>p.id===pid)?.client||""):""),
+        status:(()=>{const saved=t.status||"Not Yet Started";if(saved==="On Hold")return saved;const ds=t.detailer_status||(t.id?"Not Yet Started":"");const cs=t.checker_status||(t.id?"Not Yet Started":"");const dDone=ds==="Done"||ds==="Completed";const cDone=cs==="Done"||cs==="Completed";if(dDone&&cDone)return"Completed";if(dDone||ds==="In Progress"||cs==="In Progress")return"In Progress";return saved;})(),
+        priority:t.priority||"Medium",assignee,due_date:t.due_date||"",
+        tags:(t.tags||[]).join(", "),files:t.files||[],
+        detailer:t.detailer||assignee,checker:t.checker||"",
+        detailer_status:t.detailer_status||(t.id?"Not Yet Started":""),checker_status:t.checker_status||(t.id?"Not Yet Started":""),
+        scope:t.scope||"",client_sub_date:t.client_sub_date||"",
+        det_weight:t.det_weight!=null?String(t.det_weight):"",hours:t.hours!=null?String(t.hours):"",task_remark:t.task_remark||"",
+      });
+    }
+    if(initial.id){
+      // Fetch latest from Supabase to avoid stale cached data
+      supabase.from("tasks").select("*").eq("id",initial.id).single().then(({data})=>{
+        applyTask(data||initial);
+      }).catch(()=>applyTask(initial));
+    } else {
+      applyTask(initial);
+    }
   },[initial.id]);// eslint-disable-line react-hooks/exhaustive-deps
   // Track unsaved changes - button highlights only when dirty
   const isDirty=useMemo(()=>{
