@@ -338,7 +338,7 @@ function TaskFilesPanel({task,me,canEdit,onClose,onCountChange}){
   );
 }
 function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClose,saving,requireDates=false}){
-  const [custom,setCustom]=useState(false);
+  const custom=false;
   const initPid=initial.project_id||(initial.id?projects[0]?.id||"":"");
   const initClient=initial.client||(initPid?(projects.find(p=>p.id===initPid)?.client||""):"");
   const initAssignee=initial.assignee||"";
@@ -444,7 +444,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const oh=f.status==="On Hold";
     const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
-    function handleSave(){if(!canSave){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:custom?f.custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    function handleSave(){if(!canSave){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
@@ -476,29 +476,13 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         </select>
       </div>
       {/* Project below, filtered by client */}
-      <div style={{display:"flex",alignItems:"flex-end",gap:12,marginBottom:14}}>
-        <div style={{flex:1}}>
-          {custom?(
-            <div style={{display:"flex",gap:10}}>
-              <div style={{width:110}}><FInput label="Project No." value={f.custNo} onChange={s("custNo")}/></div>
-              <div style={{flex:1}}><FInput label="Project Name" value={f.custName} onChange={s("custName")}/></div>
-            </div>
-          ):(
-            <div>
-              <RLabel text="Project *"/>
-              <select value={f.project_id} onChange={e=>onProjectChange(e.target.value)} onBlur={()=>touch('project_id')}
-                style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('project_id')||f.project_id)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.project_id?C.t1:C.t3,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
-                <option value="">- Select Project -</option>
-                {filteredProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-        <div style={{paddingBottom:14}}>
-          <button onClick={()=>setCustom(v=>!v)} style={{...GBtn,padding:"9px 12px",fontSize:12,color:custom?C.accent:C.t2,borderColor:custom?C.accent:C.border}}>
-            {custom?"✓ Custom":"+ Custom"}
-          </button>
-        </div>
+      <div style={{marginBottom:14}}>
+        <RLabel text="Project *"/>
+        <select value={f.project_id} onChange={e=>onProjectChange(e.target.value)} onBlur={()=>touch('project_id')}
+          style={{width:"100%",background:C.surface,border:`1px solid ${(!touched.has('project_id')||f.project_id)?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:f.project_id?C.t1:C.t3,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
+          <option value="">- Select Project -</option>
+          {filteredProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
       </div>
       <div className="rds-form-row" style={row}>
         <div style={col}><FInput label="Task Title *" value={f.title} onChange={s("title")} placeholder="Enter task title"/></div>
@@ -16822,7 +16806,6 @@ export default function App(){
                 </button>}
                 {taskNavList.length>1&&<span style={{fontSize:11,color:C.t3,fontWeight:500,whiteSpace:"nowrap"}}>{taskNavIdx+1} / {taskNavList.length}</span>}
                 <div style={{display:"flex",gap:8,alignItems:"center",marginLeft:"auto"}}>
-                  {canEdit&&<button onClick={async()=>{if(!window.confirm("Delete this task? This cannot be undone."))return;const tid=editTask.id;closeTask();await supabase.from("tasks").delete().eq("id",tid);st(ts=>ts.filter(t=>t.id!==tid));showToast("Task deleted ✓");}} style={{background:C.red+"18",border:`1px solid ${C.red}55`,color:C.red,borderRadius:7,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all .15s",flexShrink:0}}>🗑 Delete Task</button>}
                   {taskNavList.length>1&&<button onClick={()=>{if(canNextTask){set(taskNavList[taskNavIdx+1]);setTFK(k=>k+1);}}} disabled={!canNextTask}
                     style={{background:canNextTask?C.accent+"18":"transparent",border:`1px solid ${canNextTask?C.accent+"55":C.border}`,color:canNextTask?C.accent:C.t3,borderRadius:7,padding:"5px 14px",fontSize:12,fontWeight:700,cursor:canNextTask?"pointer":"not-allowed",fontFamily:"inherit",transition:"all .15s",flexShrink:0,opacity:canNextTask?1:0.45}}>
                     Next Task →
