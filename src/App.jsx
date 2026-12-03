@@ -1000,7 +1000,6 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
     if(!f.name.trim()){se("Full Name is required.");return;}
     if(!f.role){se("Role is required.");return;}
     if(f.role==="Client"&&!f.client_name){se("Client Name is required.");return;}
-    if(f.role!=="Client"&&!f.email.trim()){se("Email is required.");return;}
     if(!f.username.trim()){se("Username is required.");return;}
     if(!f.password.trim()){se("Password is required.");return;}
     if(users.find(u=>u.username===f.username.trim().toLowerCase())){se("Username already exists.");return;}
