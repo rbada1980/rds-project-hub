@@ -5824,8 +5824,8 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   // (Workers from any team can work on any project type)
   const dTasks=useMemo(()=>{
     if(activeDept==="All")return tasks;
-    // Projects tagged with this dept
-    const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).includes(activeDept)).map(p=>p.id));
+    // Projects tagged with this dept OR projects with no dept_type set (untagged = show in all depts)
+    const deptProjectIds=new Set(projects.filter(p=>{const dt=p.dept_type||[];return dt.length===0||dt.includes(activeDept);}).map(p=>p.id));
     return tasks.filter(t=>deptProjectIds.has(t.project_id));
   },[tasks,projects,activeDept]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
