@@ -13871,6 +13871,7 @@ export default function App(){
   const [allRevisions,setAllRevisions] = useState([]);
   const [workflows,swf]     = useState([]);
   const [clients,scl]       = useState([]);
+  const [allInvoices,setAllInvoices]   = useState([]);
   const [loading,sl]        = useState(false);
   const [view,sv]           = useState(()=>{try{const p=new URLSearchParams(window.location.search).get("view");if(p)return p;const path=window.location.pathname;if(path.match(/^\/clients\/.+/))return"clientprojects";if(path.match(/^\/projects\/.+/))return"list";if(path==="/kanban")return"kanban";if(path==="/analytics")return"analytics";if(path==="/submissions")return"submissions";if(path==="/clientfeedback")return"clientfeedback";if(path==="/backup")return"backup";if(path==="/workflows")return"workflows";if(path==="/auditlog")return"auditlog";if(path==="/recycle")return"recycle";if(path==="/timings")return"timings";if(path==="/billing")return"billing";if(path==="/projects")return"projects";if(path==="/announcements")return"announcements";return sessionStorage.getItem("rds_view")||"dashboard";}catch(e){return"dashboard";}});
   useEffect(()=>{try{sessionStorage.setItem("rds_view",view);}catch(e){}},[view]);
@@ -14458,6 +14459,15 @@ export default function App(){
         su(u||[]);sp(p||[]);st(t||[]);scl(cl||[]);swf(wf||[]);
         // Load revisions using the fresh task list (pass task IDs to avoid RLS issues)
         await loadAllRevisions(t||[]);
+        // Load invoices for admin/manager/finance dashboard widget
+        if(me?.role==="Admin"||me?.role==="Manager"||me?.role==="HR & Finance"){
+          try{
+            const ir=await fetch(SUPA_URL+"/rest/v1/settings?key=eq.billing_invoices",{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
+            const ij=await ir.json();
+            const iv=ij[0]?.value;
+            setAllInvoices(Array.isArray(iv)?iv:(typeof iv==="string"?JSON.parse(iv):[]) );
+          }catch(e){setAllInvoices([]);}
+        }
       }
     }catch(e){showToast("Failed to load: "+e.message,false);}
     sl(false);
@@ -15104,7 +15114,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"]]:isFinance?[["dashboard","🏠","Dashboard"],["billing","💰","Billing"],["timings","⏱","Timings"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"]]:isFinance?[["dashboard","🏠","Dashboard"],["billing","💰","Billing"],["timings","⏱","Timings"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -15482,7 +15492,7 @@ export default function App(){
             </span>
           </div>
         )}
-        {view==="billing"&&(isAdmin||isFinance||isClient)&&<BillingSummaryPage tasks={tasks} projects={accessibleProjects} clients={clients} me={me} isClient={isClient} isFinance={isFinance}/>
+        {view==="billing"&&(isAdmin||isManager||isFinance||isClient)&&<BillingSummaryPage tasks={tasks} projects={accessibleProjects} clients={clients} me={me} isClient={isClient} isFinance={isFinance}/>
 }{view==="auditlog"&&(isAdmin||isManager)&&<AuditLogPage users={users} projects={accessibleProjects} me={me}/>
         }{view==="recycle"&&(isAdmin||isManager)&&<RecycleBin me={me} projects={accessibleProjects} showToast={showToast}
             onTaskRestored={data=>st(ts=>[...ts,data])}
@@ -15579,6 +15589,39 @@ export default function App(){
                 </div>
               </div>
             )}
+            {/* ── Invoice Summary Widget (Admin/Manager/Finance only) ── */}
+            {(isAdmin||isManager)&&(()=>{
+              const allInv=allInvoices||[];
+              const draft=allInv.filter(i=>i.status==="draft").length;
+              const sent=allInv.filter(i=>i.status==="sent"||i.status==="viewed").length;
+              const overdue=allInv.filter(i=>i.status==="overdue").length;
+              const paid=allInv.filter(i=>i.status==="paid").length;
+              const totalAmt=allInv.filter(i=>i.status!=="draft").reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+              const paidAmt=allInv.filter(i=>i.status==="paid").reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+              const pendingAmt=allInv.filter(i=>["sent","viewed","overdue"].includes(i.status)).reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+              return(
+                <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,padding:"18px 20px",marginBottom:20,borderLeft:"4px solid #7c3aed"}}>
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+                    <h3 style={{margin:0,fontSize:15,fontWeight:800,color:C.t1}}>💰 Invoice Overview</h3>
+                    <button onClick={()=>sv("billing")} style={{...SBtn,padding:"5px 16px",fontSize:12}}>Manage Invoices →</button>
+                  </div>
+                  <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                    {[{l:"Draft",v:draft,c:"#6b7280"},{l:"Sent/Viewed",v:sent,c:"#3b82f6"},{l:"Overdue",v:overdue,c:"#ef4444"},{l:"Paid",v:paid,c:"#22c55e"}].map(s=>(
+                      <div key={s.l} style={{flex:1,minWidth:90,background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 14px",textAlign:"center"}}>
+                        <div style={{fontSize:22,fontWeight:800,color:s.c}}>{s.v}</div>
+                        <div style={{fontSize:10,color:C.t2,marginTop:2,fontWeight:600,textTransform:"uppercase",letterSpacing:".04em"}}>{s.l}</div>
+                      </div>
+                    ))}
+                    <div style={{flex:1,minWidth:120,background:"#7c3aed15",border:"1px solid #7c3aed33",borderRadius:10,padding:"10px 14px",textAlign:"center"}}>
+                      <div style={{fontSize:14,fontWeight:800,color:"#7c3aed"}}>₹{paidAmt.toLocaleString("en-IN")}</div>
+                      <div style={{fontSize:10,color:C.t2,marginTop:2,fontWeight:600,textTransform:"uppercase",letterSpacing:".04em"}}>Paid</div>
+                      {pendingAmt>0&&<div style={{fontSize:10,color:"#ef4444",marginTop:2}}>₹{pendingAmt.toLocaleString("en-IN")} pending</div>}
+                    </div>
+                  </div>
+                  {overdue>0&&<div style={{marginTop:10,background:"#ef444412",border:"1px solid #ef444430",borderRadius:8,padding:"7px 12px",fontSize:12,color:"#ef4444",fontWeight:600}}>⚠ {overdue} overdue invoice{overdue!==1?"s":""} — please follow up</div>}
+                </div>
+              );
+            })()}
             {/* ── Quick Navigation Panel ── */}
         {view==="dashboard"&&(isAdmin||isManager||isTeamLeader)&&(()=>{
               const isAdminOrMgr=isAdmin||isManager||isTeamLeader;
