@@ -4751,7 +4751,6 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
   });
 
   const QUICK=[
-    {id:"all",label:"All Tasks",icon:"📋",color:C.accent},
     {id:"overdue",label:"Overdue",icon:"⚠️",color:"#ef4444"},
     {id:"today",label:"Today",icon:"📅",color:"#f97316"},
     {id:"tomorrow",label:"Tomorrow",icon:"🌅",color:C.green},
