@@ -1,26 +1,26 @@
 {
-  "timestamp": "2026-12-03T09:03:30.448Z",
-  "ist_time": "2026-12-03 14:33:30 IST",
-  "duration_sec": 12,
-  "total_synced": 3713,
-  "total_pushed": 1184,
-  "total_pulled": 2529,
+  "timestamp": "2026-12-03T10:17:31.038Z",
+  "ist_time": "2026-12-03 15:47:31 IST",
+  "duration_sec": 11.2,
+  "total_synced": 3917,
+  "total_pushed": 1385,
+  "total_pulled": 2532,
   "total_failed": 6,
   "status": "partial",
   "tables": [
     {
       "table": "users",
-      "synced": 49,
+      "synced": 50,
       "failed": 0,
-      "total": 49,
-      "pulled": 49
+      "total": 50,
+      "pulled": 50
     },
     {
       "table": "clients",
       "synced": 0,
       "failed": 0,
-      "total": 11,
-      "pulled": 11
+      "total": 12,
+      "pulled": 12
     },
     {
       "table": "projects",
@@ -31,7 +31,7 @@
     },
     {
       "table": "tasks",
-      "synced": 1028,
+      "synced": 1228,
       "failed": 0,
       "total": 1228,
       "pulled": 1228
@@ -146,8 +146,8 @@
       "table": "task_revisions",
       "synced": 0,
       "failed": 0,
-      "total": 5,
-      "pulled": 5
+      "total": 6,
+      "pulled": 6
     }
   ]
 }

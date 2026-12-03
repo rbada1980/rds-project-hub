@@ -55,7 +55,7 @@ const LIGHT_C={
   shadow:"0 2px 8px rgba(0,0,0,0.10),0 0 0 1px rgba(0,0,0,0.06)",
 };
 const C=(()=>{try{return localStorage.getItem("rds_theme")==="light"?{...LIGHT_C}:{...DARK_C};}catch{return{...DARK_C};}})();
-const ROLES=["Rebar","Tekla","Precast","Cobiox","MEP","Team Leader","Manager","Admin","Client","HR & Finance"];
+const ROLES=["Rebar","Tekla","Precast","Cobiox","MEP","Team Leader","Manager","Admin","Client","HR & Finance","Out Source"];
 const ALL_STATUSES=["Not Yet Started","In Progress","Completed","On Hold"];
 let STATUS_CLR={"To Do":C.t3,"Not Yet Started":C.t3,"In Progress":C.blue,"Done":C.green,"To Be Started":C.t3,"Completed":C.green,"On Hold":C.red};
 let PRI_CLR={High:C.red,Medium:C.yellow,Low:C.green};
