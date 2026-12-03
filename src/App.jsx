@@ -15115,7 +15115,8 @@ export default function App(){
   }
   async function deleteClient(id){
     const cl=clients.find(c=>c.id===id);
-    await supabase.from("clients").delete().eq("id",id);
+    const{error}=await supabase.from("clients").delete().eq("id",id);
+    if(error){alert("Delete failed: "+error.message+"\n\nThis may be a database permission issue. Please contact your Supabase admin to allow DELETE on the clients table.");return;}
     scl(cl=>cl.filter(c=>c.id!==id));
     // Also delete the portal user account so the client disappears from Messages
     if(cl?.name){
