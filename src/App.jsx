@@ -5837,7 +5837,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   function doExcel(filteredBase=null,nameSuffix="",filterLabel=""){
     const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     const dateStr=(()=>{const d=new Date();const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
-    const NC=14; // total columns
+    const NC=16; // total columns (S.No,Client,Project,DrawingNo,Title,Detailer,DetSt,Checker,ChkSt,Status,SubDate,Det.Wt/OldWt,RevWt,Hrs,Remark,DaysLeft)
     // Status / detailer-status coloring
     const stBg=st=>isDone(st)?"#DCFCE7":st==="In Progress"?"#DBEAFE":st==="On Hold"?"#FEF3C7":"#F3F4F6";
     const stClr=st=>isDone(st)?"#166534":st==="In Progress"?"#1D4ED8":st==="On Hold"?"#92400E":"#374151";
@@ -5855,12 +5855,12 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     // Days remaining helper
     const daysLeft=ds=>{if(!ds)return null;return Math.ceil((new Date(ds+"T12:00:00Z")-new Date(today+"T12:00:00Z"))/86400000);};
 
-    // Col layout: 1=S.No 2=Client 3=Project 4=Title 5=Detailer 6=DetStatus 7=Checker 8=ChkStatus 9=Status 10=SubDate 11=Det.Wt 12=Est.Hrs 13=Remark 14=DaysLeft
-    function buildSection(label,range,rows,isFirst,showRemaining=true,totalsOnly=false){
+    // Col layout: 1=S.No 2=Client 3=Project 4=DrawingNo 5=Title 6=Detailer 7=DetStatus 8=Checker 9=ChkStatus 10=Status(J) 11=SubDate(K) 12=Det.Wt/OldWt(L) 13=RevWt(M) 14=EstHrs/RevHrs(N) 15=Remark(O) 16=DaysLeft(P)
+    function buildSection(label,range,rows,isFirst,showRemaining=true,totalsOnly=false,isRevision=false){
       let s="";
       const br="";
       s+=TR(`<td colspan="${NC}" style="${br}background:#1E3A5F;color:#fff;font-weight:700;font-size:11pt;padding:9px 13px">${esc(label)}&nbsp;&nbsp;<span style="font-weight:400;font-size:9pt">${range}</span></td>`);
-      s+=TR(["S.No","Client","Project Name","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date","Det.Wt (T)","Est. Hrs","Remark","Days Left"].map(h=>TH(h)).join(""));
+      s+=TR(["S.No","Client","Project Name","Drawing No.","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date",isRevision?"Old Wt (T)":"Det.Wt (T)","Rev Wt (T)",isRevision?"Rev Det. Hrs":"Est. Hrs","Remark","Days Left"].map(h=>TH(h)).join(""));
       if(!rows.length){
         s+=TR(`<td colspan="${NC}" style="color:#888;font-style:italic;padding:10px;text-align:center;border:1px solid #E5E7EB">No tasks in this period.</td>`);
         s+=TR(`<td colspan="${NC}" style="height:14px"></td>`);
@@ -5885,37 +5885,44 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
           else if(dl<=3){dlDisp=`${dl}d left`;dlSty="color:#D97706;font-weight:700;background:#FEF3C7;text-align:center";}
           else{dlDisp=`${dl}d left`;dlSty="color:#166534;background:#DCFCE7;text-align:center";}
         }
-        // Est.Hrs is a separate independent value - NOT derived from Det.Wt (blank if no est_hrs column yet)
-        const hrs=parseFloat(t.est_hrs||0)||0;
+        // Col 12=Det.Wt(regular)/OldWt(revision), 13=RevWt, 14=EstHrs(regular)/RevHrs(revision)
+        const wt12=isRevision?(parseFloat(t._old_wt)||0):wt;
+        const wt13=isRevision?(parseFloat(t._rev_wt)||0):0;
+        const hrs14=isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0);
         s+=TR(
-          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt>0?NUM(wt.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs>0?NUM(hrs.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.task_remark||"").slice(0,200)),"font-size:8pt;color:#555;white-space:normal;word-wrap:break-word")}${TD(dlDisp,dlSty)}`,
+          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.drawing_number||""),"text-align:center;color:#0891B2;font-weight:600")}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt12>0?NUM(wt12.toFixed(2)):TD("-","text-align:center;color:#aaa")}${wt13>0?NUM(wt13.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs14>0?NUM(hrs14.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.task_remark||"").slice(0,200)),"font-size:8pt;color:#555;white-space:normal;word-wrap:break-word")}${TD(dlDisp,dlSty)}`,
           `background:${rowBg}`
         );
       });
       const dEnd=rn;
       // Pre-compute fallback values (shown if Excel formulas don't execute)
-      const totWt=rows.reduce((s,t)=>s+(parseFloat(t.det_weight)||0),0);
-      const totHrs=rows.reduce((s,t)=>s+(parseFloat(t.est_hrs||0)||0),0);
-      const doneWt=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(parseFloat(t.det_weight)||0),0);
-      const doneHrs=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(parseFloat(t.est_hrs||0)||0),0);
+      // Col J=Status, L=Det.Wt/OldWt, M=RevWt, N=EstHrs/RevHrs
+      const totWt=rows.reduce((s,t)=>s+(isRevision?(parseFloat(t._old_wt)||0):(parseFloat(t.det_weight)||0)),0);
+      const totRevWt=isRevision?rows.reduce((s,t)=>s+(parseFloat(t._rev_wt)||0),0):0;
+      const totHrs=rows.reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0)),0);
+      const doneWt=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(isRevision?(parseFloat(t._old_wt)||0):(parseFloat(t.det_weight)||0)),0);
+      const doneRevWt=isRevision?rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(parseFloat(t._rev_wt)||0),0):0;
+      const doneHrs=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0)),0);
       const remWt=totWt-doneWt;
+      const remRevWt=totRevWt-doneRevWt;
       const remHrs=totHrs-doneHrs;
       const SL="text-align:right;padding:5px 10px;font-weight:700;border:2px solid";
       const SN="text-align:center;font-weight:700;border:2px solid;font-size:10pt";
-      // Col I = Status (col 9), K = Det.Wt (col 11), L = Est.Hrs (col 12)
-      // Total - SUM formulas
-      s+=TR(`<td colspan="10" style="${SL} #1E3A5F;color:#1E3A5F;background:#DBEAFE">Total Det.Wt (Tons) / Est. Hours:</td>${NUM(totWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(K${dStart}:K${dEnd})`)}${NUM(totHrs.toFixed(1),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(L${dStart}:L${dEnd})`)}<td colspan="2" style="border:2px solid #1E3A5F;background:#DBEAFE"></td>`);
+      const totLbl=isRevision?"Total Old Wt / Rev Wt / Rev Hrs:":"Total Det.Wt (Tons) / Est. Hours:";
+      s+=TR(`<td colspan="11" style="${SL} #1E3A5F;color:#1E3A5F;background:#DBEAFE">${totLbl}</td>${NUM(totWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(L${dStart}:L${dEnd})`)}${isRevision?NUM(totRevWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(M${dStart}:M${dEnd})`):TD("-",`text-align:center;border:2px solid #1E3A5F;background:#DBEAFE;color:#aaa`)}${NUM(totHrs.toFixed(1),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(N${dStart}:N${dEnd})`)}<td colspan="2" style="border:2px solid #1E3A5F;background:#DBEAFE"></td>`);
       if(!totalsOnly){
-        // Completed - SUMIF on Status column I for "Completed" or "Done"
-        const cmpFmlaK=`=SUMIF(I${dStart}:I${dEnd},"Completed",K${dStart}:K${dEnd})+SUMIF(I${dStart}:I${dEnd},"Done",K${dStart}:K${dEnd})`;
-        const cmpFmlaL=`=SUMIF(I${dStart}:I${dEnd},"Completed",L${dStart}:L${dEnd})+SUMIF(I${dStart}:I${dEnd},"Done",L${dStart}:L${dEnd})`;
-        s+=TR(`<td colspan="10" style="${SL} #A7F3D0;color:#166534;background:#DCFCE7">Completed Det.Wt / Hours:</td>${NUM(doneWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaK)}${NUM(doneHrs.toFixed(1),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaL)}<td colspan="2" style="border:1px solid #A7F3D0;background:#DCFCE7"></td>`);
+        // Completed - SUMIF on Status column J for "Completed" or "Done"
+        const cmpFmlaL=`=SUMIF(J${dStart}:J${dEnd},"Completed",L${dStart}:L${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",L${dStart}:L${dEnd})`;
+        const cmpFmlaM=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Completed",M${dStart}:M${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",M${dStart}:M${dEnd})`:"";
+        const cmpFmlaK=`=SUMIF(J${dStart}:J${dEnd},"Completed",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",N${dStart}:N${dEnd})`;
+        s+=TR(`<td colspan="11" style="${SL} #A7F3D0;color:#166534;background:#DCFCE7">Completed Det.Wt / Hours:</td>${NUM(doneWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaL)}${isRevision?NUM(doneRevWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaM):TD("-",`text-align:center;border:1px solid #A7F3D0;background:#DCFCE7;color:#aaa`)}${NUM(doneHrs.toFixed(1),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaK)}<td colspan="2" style="border:1px solid #A7F3D0;background:#DCFCE7"></td>`);
         // Remaining - Total minus Completed (Not Yet Started + In Progress)
-        const remFmlaK=`=SUMIF(I${dStart}:I${dEnd},"Not Yet Started",K${dStart}:K${dEnd})+SUMIF(I${dStart}:I${dEnd},"In Progress",K${dStart}:K${dEnd})`;
-        const remFmlaL=`=SUMIF(I${dStart}:I${dEnd},"Not Yet Started",L${dStart}:L${dEnd})+SUMIF(I${dStart}:I${dEnd},"In Progress",L${dStart}:L${dEnd})`;
+        const remFmlaL=`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",L${dStart}:L${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",L${dStart}:L${dEnd})`;
+        const remFmlaM=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",M${dStart}:M${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",M${dStart}:M${dEnd})`:"";
+        const remFmlaK=`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",N${dStart}:N${dEnd})`;
         if(showRemaining){
           const remLbl=isMonthly?"Remaining Det.Wt / Hours (Move to Next Month):":"Remaining Det.Wt / Hours (Move to Next Week):";
-          s+=TR(`<td colspan="10" style="${SL} #FECACA;color:#991B1B;background:#FEE2E2">${remLbl}</td>${NUM(remWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaK)}${NUM(remHrs.toFixed(1),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaL)}<td colspan="2" style="border:1px solid #FECACA;background:#FEE2E2"></td>`);
+          s+=TR(`<td colspan="11" style="${SL} #FECACA;color:#991B1B;background:#FEE2E2">${remLbl}</td>${NUM(remWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaL)}${isRevision?NUM(remRevWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaM):TD("-",`text-align:center;border:1px solid #FECACA;background:#FEE2E2;color:#aaa`)}${NUM(remHrs.toFixed(1),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaK)}<td colspan="2" style="border:1px solid #FECACA;background:#FEE2E2"></td>`);
         }
       }
       s+=TR(`<td colspan="${NC}" style="height:14px"></td>`);
@@ -5936,7 +5943,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     // Overlay each task with its latest revision's data (date, detailer, checker, status)
     const _revThis=_revThisBase.map(t=>{
       const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
-      if(!taskRevs.length)return t;
+      if(!taskRevs.length)return{...t,_old_wt:t.det_weight,_rev_wt:null,_rev_hrs:null};
       const lat=taskRevs[taskRevs.length-1];
       return{...t,
         client_sub_date:lat.client_sub_date||t.client_sub_date,
@@ -5946,6 +5953,10 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
         checker_status:lat.checker_status||t.checker_status,
         status:lat.status||t.status,
         title:t.title+` (Rev ${lat.revision_number})`,
+        _old_wt:t.det_weight,
+        _rev_wt:lat.det_weight||null,
+        _rev_hrs:lat.hours||null,
+        _rev_num:lat.revision_number,
       };
     });
 
@@ -5973,13 +5984,13 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
         ?buildSection(s2lbl,`(${s2rng})`,noHold(_thisWk),true)
       :period==="last_week"
         ?(buildSection("LAST WEEK'S WORK",`(${s2rng})`,noHold(_thisWk),true,true,true)
-          +buildSection("REVISION TASKS",`(${fmtD2(prevStart)} to ${fmtD2(curEnd)})`,_revThis,false,true,true))
+          +buildSection("REVISION TASKS",`(${fmtD2(prevStart)} to ${fmtD2(curEnd)})`,_revThis,false,true,true,true))
       :period==="custom"
         ?buildSection("CUSTOM PERIOD WORK",`(${fmtD2(curStart)} to ${fmtD2(curEnd)})`,noHold(srt(_dTasks.filter(t=>inR(t,curStart,curEnd)&&t.status!=="On Hold"))),true,false)
       :(buildSection(s2lbl,`(${s2rng})`,noHold(_thisWk),true)
         +buildSection(s3lbl,`(${s3rng})`,noHold(_nextWk),false,true,true)
         +buildSection("IN-HAND WORK","(Ongoing - no specific deadline)",noHold(_inHand),false,true,true)
-        +buildSection("REVISION TASKS",`(${fmtD2(curStart)} to ${fmtD2(nextEnd)})`,_revThis,false,true,true));
+        +buildSection("REVISION TASKS",`(${fmtD2(curStart)} to ${fmtD2(nextEnd)})`,_revThis,false,true,true,true));
 
     const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
