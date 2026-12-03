@@ -4672,7 +4672,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
     return !!((d1&&d1>=f&&d1<=to)||(d2&&d2>=f&&d2<=to));
   };
 
-  const allTasks=tasks.filter(t=>scopedProjects.some(p=>p.id===t.project_id));
+  const allTasks=tasks.filter(t=>scopedProjects.some(p=>p.id===t.project_id)&&t.status!=="On Hold");
   // "all" bypasses date filter entirely - shows every task regardless of date
   const periodTasksRaw=(period==="all"
     ?[...allTasks]

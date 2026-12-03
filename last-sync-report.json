@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-03T07:10:29.667Z",
-  "ist_time": "2026-12-03 12:40:29 IST",
-  "duration_sec": 6.1,
-  "total_synced": 4076,
-  "total_pushed": 1547,
+  "timestamp": "2026-12-03T07:15:29.692Z",
+  "ist_time": "2026-12-03 12:45:29 IST",
+  "duration_sec": 9.3,
+  "total_synced": 3865,
+  "total_pushed": 1336,
   "total_pulled": 2529,
   "total_failed": 6,
   "status": "partial",
@@ -17,7 +17,7 @@
     },
     {
       "table": "clients",
-      "synced": 11,
+      "synced": 0,
       "failed": 0,
       "total": 11,
       "pulled": 11
@@ -31,7 +31,7 @@
     },
     {
       "table": "tasks",
-      "synced": 1228,
+      "synced": 1028,
       "failed": 0,
       "total": 1228,
       "pulled": 1228
