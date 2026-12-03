@@ -237,7 +237,7 @@ export default async function handler(req, res) {
     }
 
     const [allTasks, projects, users, allRevToday] = await Promise.all([
-      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&select=title,client,status,assignee,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
+      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&status=not.in.(Completed,On%20Hold,Done)&select=title,client,status,assignee,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
       supaFetch(`/rest/v1/projects?select=id,name,client`),
       supaFetch(`/rest/v1/users?select=name,email,role,client_name`),
       supaFetch(`/rest/v1/task_revisions?client_sub_date=eq.${today}&select=task_id,revision_number,status,detailer,client_sub_date&order=task_id.asc,revision_number.asc`)
