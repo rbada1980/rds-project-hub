@@ -344,8 +344,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const initAssignee=initial.assignee||"";
   const initDS=initial.detailer_status||(initial.id?"Not Yet Started":"");
   const initCS=initial.checker_status||(initial.id?"Not Yet Started":"");
-  // For new tasks: auto-compute; for existing tasks: preserve saved status
-  const initAutoStatus=initial.id?(initial.status||"Not Yet Started"):(initDS===initCS?initDS:"In Progress");
+  // Auto-compute status from detailer/checker unless On Hold
+  const initAutoStatus=(()=>{const saved=initial.status||"Not Yet Started";if(saved==="On Hold")return saved;const ds=initial.detailer_status||(initial.id?"Not Yet Started":"");const cs=initial.checker_status||(initial.id?"Not Yet Started":"");const dDone=ds==="Done"||ds==="Completed";const cDone=cs==="Done"||cs==="Completed";if(dDone&&cDone)return"Completed";if(dDone||ds==="In Progress"||cs==="In Progress")return"In Progress";return saved;})();
   const [f,sf]=useState({
     project_id:initPid,
     custNo:"",custName:"",title:initial.title||"",client:initClient,
@@ -368,7 +368,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       project_id:pid,
       custNo:"",custName:"",title:initial.title||"",
       client:initial.client||(pid?(projects.find(p=>p.id===pid)?.client||""):""),
-      status:initial.status||"Not Yet Started",priority:initial.priority||"Medium",
+      status:(()=>{const saved=initial.status||"Not Yet Started";if(saved==="On Hold")return saved;const ds=initial.detailer_status||(initial.id?"Not Yet Started":"");const cs=initial.checker_status||(initial.id?"Not Yet Started":"");const dDone=ds==="Done"||ds==="Completed";const cDone=cs==="Done"||cs==="Completed";if(dDone&&cDone)return"Completed";if(dDone||ds==="In Progress"||cs==="In Progress")return"In Progress";return saved;})(),priority:initial.priority||"Medium",
       assignee,due_date:initial.due_date||"",
       tags:(initial.tags||[]).join(", "),files:initial.files||[],
       detailer:initial.detailer||assignee,checker:initial.checker||"",
