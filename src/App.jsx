@@ -444,7 +444,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const oh=f.status==="On Hold";
     const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
-    function handleSave(){if(!canSave){touchAll();return;}onSave({...f,assignee:f.assignee||"",custName:custom?f.custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    function handleSave(){if(!canSave){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:custom?f.custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
