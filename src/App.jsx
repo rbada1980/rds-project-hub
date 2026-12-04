@@ -63,9 +63,11 @@ const PROJECT_COLORS=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b
 const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"},Cobiox:{color:"#06b6d4",icon:"🏢"},MEP:{color:"#ec4899",icon:"⚙️"}};
 const getStatusColor=s=>STATUS_CLR[s]||C.t3;
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
+// Task is effectively done if DB status is Done/Completed OR both detailer+checker are done (auto-computed Completed)
+const isTaskDone=t=>isDone(t.status)||(isDone(t.detailer_status)&&isDone(t.checker_status));
 // Due date urgency badge — returns {text, color, bg} or null (null = no badge needed)
-const getDueBadge=(due_date,today,status)=>{
-  if(!due_date||isDone(status)||status==="On Hold")return null;
+const getDueBadge=(due_date,today,status,t)=>{
+  if(!due_date||isDone(status)||status==="On Hold"||(t&&isTaskDone(t)))return null;
   const dd=String(due_date).slice(0,10);
   const diff=Math.ceil((new Date(dd+"T12:00:00Z")-new Date(today+"T12:00:00Z"))/86400000);
   if(diff<0)  return{text:"OVERDUE",   color:"#ef4444",bg:"#ef444420",border:"#ef444455"};
@@ -1366,7 +1368,7 @@ function TRow({task,project,onEdit,onDelete,onDuplicate,onMove,onDragTask,onMove
   const [dragOver,setDragOver]=useState(false);
   const td={padding:"7px 7px",borderBottom:`1px solid ${C.border}`,verticalAlign:"middle",textAlign:"center"};
   const today=localDateStr();
-  const overdue=task.due_date&&task.due_date<today&&!isDone(task.status)&&task.status!=="On Hold";
+  const overdue=task.due_date&&task.due_date<today&&!isTaskDone(task)&&task.status!=="On Hold";
   const showCb=!!onSelect;
   const apv=task.client_approval||"Pending Review";
   const apvClr=APPROVAL_CLR[apv]||C.t3;
@@ -2359,7 +2361,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
             :<div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:"60vh",overflowY:"auto"}}>
               {filteredTasks.map(t=>{
                 const proj=projectById.get(t.project_id);
-                const isOv=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 return(
                   <div key={t.id} onClick={()=>{ssf(null);onEditTask(t);}}
                     style={{background:C.surface,border:`1px solid ${isOv?C.red+"66":C.border}`,borderRadius:10,padding:"12px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12,transition:"background .12s"}}
@@ -2797,7 +2799,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
           :<div style={{padding:"16px",display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(270px,1fr))",gap:14}}>
             {shown.map(t=>{
               const proj=projectById.get(t.project_id);
-              const isOv=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+              const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
               const iAmDetailer=matchesMe(t.detailer);
               const iAmChecker=matchesMe(t.checker);
               const myRole=iAmDetailer&&iAmChecker?"Detailer · QC":iAmDetailer?"Detailer":iAmChecker?"QC Check":"-";
@@ -3326,7 +3328,7 @@ function ClientReviewModal({task,project,onSave,onClose,saving}){
   const [approval,setApproval]=useState(task.client_approval||"Pending Review");
   const [comment,setComment]=useState(task.client_comment||"");
   const tdy=localDateStr();
-  const isOv=task.due_date&&task.due_date<tdy&&!isDone(task.status)&&task.status!=="On Hold";
+  const isOv=task.due_date&&task.due_date<tdy&&!isTaskDone(task)&&task.status!=="On Hold";
   return(
     <div style={{position:"fixed",inset:0,background:"#00000088",zIndex:3000,display:"flex",alignItems:"center",justifyContent:"center",backdropFilter:"blur(6px)",padding:20}}>
       <div style={{background:C.card,borderRadius:18,width:"100%",maxWidth:520,display:"flex",flexDirection:"column",boxShadow:"0 32px 80px #00000090",border:`1px solid ${C.teal}33`}}>
@@ -4552,7 +4554,7 @@ function exportSubmissionListByPeriod(projects,tasks,period,today){
     const d1=ds(t.client_sub_date);const d2=ds(t.due_date);
     const inWindow=(d1&&d1>=cfg.from&&d1<=cfg.to)||(d2&&d2>=cfg.from&&d2<=cfg.to);
     if(!inWindow)return false;
-    if(period==="overdue"&&isDone(t.status))return false;
+    if(period==="overdue"&&isTaskDone(t))return false;
     return true;
   }).sort((a,b)=>(a.client_sub_date||a.due_date||"zzz").localeCompare(b.client_sub_date||b.due_date||"zzz"));
   let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>td,th{border:1px solid #ccc;padding:6px 10px;font-size:12px;font-family:Arial,sans-serif;white-space:nowrap;text-align:center;}.hdr{background:#1e2433;color:#f1f5f9;font-weight:bold;text-align:center;}.sec{background:#1d4ed8;color:#fff;font-weight:bold;font-size:13px;}.done{background:#d1fae5;color:#065f46;}.inprog{background:#dbeafe;color:#1e40af;}.notstarted{background:#f3f4f6;color:#374151;}.overdue{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head><body>`;
@@ -4623,7 +4625,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
     const d1=ds(t.client_sub_date);const d2=ds(t.due_date);
     // For overdue period: only use due_date (matches dashboard logic); skip completed/on-hold/client-reviewed tasks
     if(period==="overdue"){
-      if(isDone(t.status)||t.status==="On Hold") return false;
+      if(isTaskDone(t)||t.status==="On Hold") return false;
       // If client has already given feedback, track via Client Feedback page — not overdue submissions
       if(t.client_approval&&t.client_approval!=="Pending Review") return false;
       return !!(d2&&d2>=f&&d2<=to);
@@ -4717,7 +4719,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
 
   const TaskRow=({t})=>{
     const proj=scopedProjects.find(p=>p.id===t.project_id);
-    const isOverdue=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+    const isOverdue=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
     return(
       <tr style={{borderBottom:`1px solid ${C.border}`,transition:"background .12s"}}
         onMouseEnter={e=>e.currentTarget.style.background=C.surface}
@@ -4969,7 +4971,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
             <div style={{padding:"10px"}}>
               {periodTasks.map(t=>{
                 const proj=scopedProjects.find(p=>p.id===t.project_id);
-                const isOverdue=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                const isOverdue=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 return(
                   <div key={t.id} style={{background:C.surface,border:`1px solid ${isOverdue?C.red+"44":C.border}`,borderRadius:10,padding:"12px 14px",marginBottom:10,borderLeft:`3px solid ${statusColor(t.status)}`}}>
                     <div style={{fontWeight:700,fontSize:13,color:C.t1,marginBottom:4,lineHeight:1.3}}>{t.title}</div>
@@ -6190,7 +6192,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
   const priData=["Critical","High","Medium","Low"].map(p=>({label:p,value:periodTasks.filter(t=>t.priority===p).length,color:priColors[p],tasks:periodTasks.filter(t=>t.priority===p)})).filter(d=>d.value>0);
 
   // Overdue by assignee
-  const isOverdueFor=(t,name)=>{const d=ds(t.due_date);return(t.assignee===name||t.detailer===name||t.checker===name)&&d&&d<today&&!isDone(t.status);};
+  const isOverdueFor=(t,name)=>{const d=ds(t.due_date);return(t.assignee===name||t.detailer===name||t.checker===name)&&d&&d<today&&!isTaskDone(t);};
   const overdueByA=members.map(name=>({name,count:periodTasks.filter(t=>isOverdueFor(t,name)).length,tasks:periodTasks.filter(t=>isOverdueFor(t,name))})).filter(u=>u.count>0).sort((a,b)=>b.count-a.count).slice(0,8);
 
   // Rework rate
@@ -14818,7 +14820,7 @@ export default function App(){
   const members=users.filter(u=>isActiveUser(u)&&u.username!=="srilalitha"&&u.role!=="HR & Finance").map(u=>u.name);
   const visibleProjects=accessibleProjects.filter(p=>!searchProj||p.name.toLowerCase().includes(searchProj.toLowerCase())||(p.client||"").toLowerCase().includes(searchProj.toLowerCase()));
   const activeDashTasks=filteredDashTasks;
-  const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&!isDone(t.status)&&eff!=="On Hold"&&t.status!=="On Hold";});
+  const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&!isTaskDone(t)&&eff!=="On Hold"&&t.status!=="On Hold";});
   function prog(pid){const pts=tasks.filter(t=>t.project_id===pid);return pts.length?Math.round(pts.filter(t=>isDone(t.status)).length/pts.length*100):0;}
   function navTo(v,pid=null,client=null){
     // Access guard: clients can only access dashboard and list views (read-only)
@@ -16535,7 +16537,7 @@ export default function App(){
             <div style={{display:"flex",flexDirection:"column",gap:8}}>
               {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.flatMap(t=>{
                 const proj=projectById.get(t.project_id);
-                const isOv=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 const apv=t.client_approval||"Pending Review";
                 const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
                 const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
