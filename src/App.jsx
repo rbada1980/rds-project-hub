@@ -14666,9 +14666,9 @@ export default function App(){
   const tlClients=isTeamLeader&&me?.client_name?me.client_name.split(",").map(c=>c.trim().toLowerCase()).filter(Boolean):[];
   const accessibleProjects=useMemo(()=>isAdmin||isManager||isFinance?projects
     :isTeamLeader?projects.filter(p=>{
-        // Include client-assigned projects (only if TL has clients assigned)
-        if(tlClients.length>0&&tlClients.includes((p.client||"").toLowerCase()))return true;
-        // Always include any project where TL is personally assignee/detailer/checker
+        // If TL has assigned clients, ONLY show those clients' projects (strict scope, no cross-client bleed)
+        if(tlClients.length>0)return tlClients.includes((p.client||"").toLowerCase());
+        // TL with no assigned client: show only projects where they're personally assignee/detailer/checker
         return tasks.some(t=>t.project_id===p.id&&(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker)));
       })
     :isClient?projects.filter(p=>(p.client||"").toLowerCase()===(me?.client_name||"").toLowerCase())
