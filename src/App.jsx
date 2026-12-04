@@ -341,6 +341,8 @@ function TaskFilesPanel({task,me,canEdit,onClose,onCountChange}){
 }
 function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClose,saving,requireDates=false}){
   const custom=false;
+  // Lock status changes when client has given feedback
+  const clientLocked=!!(initial.client_approval&&initial.client_approval!=="Pending Review");
   const initPid=initial.project_id||(initial.id?projects[0]?.id||"":"");
   const initClient=initial.client||(initPid?(projects.find(p=>p.id===initPid)?.client||""):"");
   const initAssignee=initial.assignee||"";
@@ -454,13 +456,13 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   // Shared button renderer - used at top and bottom
   function SaveBtn({compact=false}){
     const oh=f.status==="On Hold";
-    const invalid=saving||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
+    const invalid=saving||clientLocked||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
     const isHighlighted=isDirty&&!saving;
     function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
-        title={!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
+        title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
         style={{...SBtn,opacity:isHighlighted?1:0.5,cursor:isHighlighted?"pointer":"default",
           boxShadow:isHighlighted?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",
           transition:"opacity 0.2s,box-shadow 0.2s",
@@ -518,10 +520,11 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
           <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Status <span style={{fontSize:10,color:C.t3,fontWeight:400}}>(auto)</span></label>
           <div style={{display:"flex",alignItems:"center",gap:8}}>
             <div style={{flex:1,background:C.surface,border:`2px solid ${STATUS_CLR[f.status]||C.border}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.status]||C.t1,fontSize:14,fontWeight:700,userSelect:"none"}}>{f.status||"Not Yet Started"}</div>
-            <button type="button" onClick={()=>sf(p=>({...p,status:p.status==="On Hold"?computeAutoStatus(p.detailer_status,p.checker_status):"On Hold"}))}
+            {!clientLocked&&<button type="button" onClick={()=>sf(p=>({...p,status:p.status==="On Hold"?computeAutoStatus(p.detailer_status,p.checker_status):"On Hold"}))}
               style={{flexShrink:0,background:f.status==="On Hold"?"#f9731622":"transparent",border:`1px solid ${f.status==="On Hold"?"#f97316":"#64748b"}`,borderRadius:8,padding:"8px 11px",color:f.status==="On Hold"?"#f97316":"#64748b",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
               {f.status==="On Hold"?"⏸ On Hold":"⏸ Hold"}
-            </button>
+            </button>}
+            {clientLocked&&<span style={{fontSize:11,color:"#f97316",fontWeight:700,background:"#f9731622",border:"1px solid #f9731644",borderRadius:8,padding:"8px 11px",whiteSpace:"nowrap"}}>🔒 Client Reviewed</span>}
           </div>
         </div>
       </div>
@@ -542,8 +545,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
           </div>
           <div style={{flex:1,minWidth:0}}>
             <label style={{display:"block",color:C.teal,fontSize:12,marginBottom:5,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>{f.status==="On Hold"?"Detailer Status":"Detailer Status *"}</label>
-            <select value={f.detailer_status} onChange={e=>s("detailer_status")(e.target.value)} onBlur={()=>touch('detailer_status')}
-              style={{width:"100%",background:C.surface,border:`2px solid ${f.detailer_status?STATUS_CLR[f.detailer_status]||C.border:(!touched.has('detailer_status')||f.status==="On Hold")?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.detailer_status]||C.t1,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>
+            <select value={f.detailer_status} onChange={e=>s("detailer_status")(e.target.value)} onBlur={()=>touch('detailer_status')} disabled={clientLocked}
+              style={{width:"100%",background:C.surface,border:`2px solid ${f.detailer_status?STATUS_CLR[f.detailer_status]||C.border:(!touched.has('detailer_status')||f.status==="On Hold")?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.detailer_status]||C.t1,fontSize:13,outline:"none",cursor:clientLocked?"not-allowed":"pointer",fontFamily:"inherit",fontWeight:700,opacity:clientLocked?0.7:1}}>
               <option value="">- Select -</option>
               {ALL_STATUSES.map(s2=><option key={s2} value={s2}>{s2}</option>)}
             </select>
@@ -561,8 +564,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
           </div>
           <div style={{flex:1,minWidth:0}}>
             <label style={{display:"block",color:"#8b5cf6",fontSize:12,marginBottom:5,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>{f.status==="On Hold"?"Checker Status":"Checker Status *"}</label>
-            <select value={f.checker_status} onChange={e=>s("checker_status")(e.target.value)} onBlur={()=>touch('checker_status')}
-              style={{width:"100%",background:C.surface,border:`2px solid ${f.checker_status?STATUS_CLR[f.checker_status]||C.border:(!touched.has('checker_status')||f.status==="On Hold")?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.checker_status]||C.t1,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>
+            <select value={f.checker_status} onChange={e=>s("checker_status")(e.target.value)} onBlur={()=>touch('checker_status')} disabled={clientLocked}
+              style={{width:"100%",background:C.surface,border:`2px solid ${f.checker_status?STATUS_CLR[f.checker_status]||C.border:(!touched.has('checker_status')||f.status==="On Hold")?C.border:C.red+"88"}`,borderRadius:8,padding:"9px 12px",color:STATUS_CLR[f.checker_status]||C.t1,fontSize:13,outline:"none",cursor:clientLocked?"not-allowed":"pointer",fontFamily:"inherit",fontWeight:700,opacity:clientLocked?0.7:1}}>
               <option value="">- Select -</option>
               {ALL_STATUSES.map(s2=><option key={s2} value={s2}>{s2}</option>)}
             </select>
@@ -3507,7 +3510,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
                           {t.due_date&&<div style={{fontSize:11,color:ov?C.red:C.t3,marginLeft:9,marginTop:2}}>{ov?"⚠ Overdue · ":""}{fmtD(t.due_date)}</div>}
                         </td>
                         <td style={{padding:"10px 12px"}}><span style={{fontSize:12,color:C.t2}}>{proj?.name||"-"}</span></td>
-                        <td style={{padding:"10px 12px"}}><Bdg color={getStatusColor(t.status)}>{t.status}</Bdg></td>
+                        <td style={{padding:"10px 12px"}}>{(()=>{const effS=isTaskDone(t)&&!isDone(t.status)?"Completed":t.status;return<Bdg color={getStatusColor(effS)}>{effS}</Bdg>;})()}</td>
                         <td style={{padding:"10px 12px"}}><span style={{fontSize:12,color:C.t2}}>{t.assignee||"-"}</span></td>
                         <td style={{padding:"10px 12px",whiteSpace:"nowrap"}}>
                           <span style={{fontSize:12,fontWeight:700,color:col,background:col+"18",padding:"4px 10px",borderRadius:20}}>{APPROVAL_ICON[apv]} {apv}</span>
