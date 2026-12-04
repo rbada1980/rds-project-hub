@@ -13687,7 +13687,7 @@ function BackupCenter({me}){
 function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,onEditTask,compact=false}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const isMobile=useMobile();
-  const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader;
+  const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isFinance;
   const priOrder={High:0,Medium:1,Low:2};
   const byPri=(a,b)=>(priOrder[a.priority]??3)-(priOrder[b.priority]??3);
   const d3=new Date();d3.setDate(d3.getDate()+3);const threeDaysStr=localDateStr(d3);
@@ -14754,7 +14754,7 @@ export default function App(){
     }else if(doSave){sToast({msg:"Timer stopped (< 1 min - not logged)",color:"#f59e0b"});}
     setActTmr(null);saveTmrLS(null);
   }
-  const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isClient;
+  const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&!isFinance;
   // O(1) revision lookup — rebuilt only when allRevisions changes
   const revByTaskId=useMemo(()=>{const m=new Map();allRevisions.forEach(rv=>{const k=String(rv.task_id);if(!m.has(k))m.set(k,[]);m.get(k).push(rv);});m.forEach(v=>v.sort((a,b)=>a.revision_number-b.revision_number));return m;},[allRevisions]);
   const filtered=useMemo(()=>tasks.filter(t=>{
