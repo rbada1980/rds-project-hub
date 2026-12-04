@@ -7405,7 +7405,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
   }
 
   async function saveRevision(){
-    if(!form.status||!form.client_sub_date||!form.detailer||!form.detailer_status||!form.checker||!form.checker_status||!form.hours){setSaveError("Please fill all required fields.");return;}
+    if(!form.status||!form.client_sub_date||!form.detailer||!form.detailer_status){setSaveError("Please fill all required fields.");return;}
     setSaving(true);setSaveError("");
     const cleanForm={...form,hours:form.hours!==""&&form.hours!=null?parseFloat(form.hours):null};
     try{
@@ -7472,7 +7472,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
               :`New Revision - Rev ${revisions.length+1}`}
           </div>
           {(()=>{
-            const reqFilled=form.status&&form.client_sub_date&&form.detailer&&form.detailer_status&&form.checker&&form.checker_status&&form.hours!=="";
+            const reqFilled=form.status&&form.client_sub_date&&form.detailer&&form.detailer_status;
             const isEditDirty=editId&&origRevForm.current?
               ["status","notes","client_sub_date","detailer","detailer_status","checker","checker_status","hours"].some(k=>(form[k]||"")!==(origRevForm.current[k]||""))
               :true;
@@ -7512,17 +7512,17 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
           </div>
           <div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:12}}>
             <div style={{flex:1,minWidth:140}}>
-              <div style={{fontSize:11,fontWeight:700,color:form.checker?C.accent:C.red+"cc",marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Checker <span style={{color:C.red}}>*</span></div>
+              <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Checker</div>
               <select value={form.checker} onChange={e=>setForm(p=>({...p,checker:e.target.value}))}
-                style={{width:"100%",background:C.bg,border:`1px solid ${form.checker?C.accent:C.red+"88"}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:form.checker?C.t1:C.t3,fontFamily:"inherit",cursor:"pointer",outline:"none"}}>
+                style={{width:"100%",background:C.bg,border:`1px solid ${C.border}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:form.checker?C.t1:C.t3,fontFamily:"inherit",cursor:"pointer",outline:"none"}}>
                 <option value="">- Select Checker -</option>
                 {staffNames.map(n=><option key={n} value={n}>{n}</option>)}
               </select>
             </div>
             <div style={{flex:1,minWidth:140}}>
-              <div style={{fontSize:11,fontWeight:700,color:form.checker_status?"#8b5cf6":C.red+"cc",marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Checker Status <span style={{color:C.red}}>*</span></div>
+              <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Checker Status</div>
               <select value={form.checker_status} onChange={e=>setForm(p=>({...p,checker_status:e.target.value}))}
-                style={{width:"100%",background:C.bg,border:`2px solid ${form.checker_status?STATUS_CLR[form.checker_status]||"#8b5cf6":C.red+"88"}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:STATUS_CLR[form.checker_status]||C.t3,fontFamily:"inherit",cursor:"pointer",outline:"none",fontWeight:700}}>
+                style={{width:"100%",background:C.bg,border:`2px solid ${form.checker_status?STATUS_CLR[form.checker_status]||"#8b5cf6":C.border}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:STATUS_CLR[form.checker_status]||C.t3,fontFamily:"inherit",cursor:"pointer",outline:"none",fontWeight:700}}>
                 <option value="">- Select -</option>
                 {ALL_STATUSES.map(s2=><option key={s2} value={s2}>{s2}</option>)}
               </select>
@@ -7530,10 +7530,10 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
           </div>
           <div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:12}}>
             <div style={{flex:1,minWidth:140}}>
-              <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Est. Hours <span style={{color:C.red}}>*</span></div>
+              <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:".06em"}}>Est. Hours</div>
               <input type="number" min="0" step="0.5" value={form.hours} onChange={e=>setForm(p=>({...p,hours:e.target.value}))}
                 placeholder="e.g. 8"
-                style={{width:"100%",background:C.bg,border:`1px solid ${form.hours===""?C.red+"88":C.border}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:C.t1,fontFamily:"inherit",outline:"none",boxSizing:"border-box"}}/>
+                style={{width:"100%",background:C.bg,border:`1px solid ${C.border}`,borderRadius:7,padding:"8px 10px",fontSize:13,color:C.t1,fontFamily:"inherit",outline:"none",boxSizing:"border-box"}}/>
             </div>
             <div style={{flex:1,minWidth:140}}/>
           </div>
