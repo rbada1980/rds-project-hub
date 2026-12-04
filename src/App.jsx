@@ -346,8 +346,10 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const initPid=initial.project_id||(initial.id?projects[0]?.id||"":"");
   const initClient=initial.client||(initPid?(projects.find(p=>p.id===initPid)?.client||""):"");
   const initAssignee=initial.assignee||"";
-  const initDS=initial.detailer_status||(initial.id?"Not Yet Started":"");
-  const initCS=initial.checker_status||(initial.id?"Not Yet Started":"");
+  // If sub-status is null but main status is Completed/Done, infer sub-status as Completed to avoid accidental downgrade on save
+  const _savedSt=initial.status||"";
+  const initDS=initial.detailer_status||(initial.id?(isDone(_savedSt)?"Completed":"Not Yet Started"):"");
+  const initCS=initial.checker_status||(initial.id?(isDone(_savedSt)?"Completed":"Not Yet Started"):"");
   // Auto-compute status from detailer/checker unless On Hold
   const initAutoStatus=(()=>{const saved=initial.status||"Not Yet Started";if(saved==="On Hold")return saved;const ds=initial.detailer_status||(initial.id?"Not Yet Started":"");const cs=initial.checker_status||(initial.id?"Not Yet Started":"");const dDone=ds==="Done"||ds==="Completed";const cDone=cs==="Done"||cs==="Completed";if(dDone&&cDone)return"Completed";if(dDone||ds==="In Progress"||cs==="In Progress")return"In Progress";return saved;})();
   const [f,sf]=useState({
@@ -459,7 +461,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const invalid=saving||clientLocked||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
     const isHighlighted=isDirty&&!saving;
-    function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;onSave({...f,status:autoSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;// Prevent downgrading Completed→lower when sub-statuses are null in DB (defaulted to "Not Yet Started" by form, not touched by user)
+    const subStatusUntouched=!touched.has('detailer_status')&&!touched.has('checker_status');const finalSt=(!isDone(autoSt)&&isDone(initAutoStatus)&&subStatusUntouched)?initAutoStatus:autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
