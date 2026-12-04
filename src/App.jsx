@@ -4650,7 +4650,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
 
   // Summary stats (always shown regardless of period)
   // Overdue: tasks with any past date that are NOT completed
-  const overdueCount=allTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+  const overdueCount=allTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"&&!(t.client_approval&&t.client_approval!=="Pending Review")).length;
   const todayCount=allTasks.filter(t=>{const d1=ds(t.client_sub_date);const d2=ds(t.due_date);return (d1&&d1===today)||(d2&&d2===today);}).length;
   const tomorrowCount=allTasks.filter(t=>{const tm=addDays(today,1);const d1=ds(t.client_sub_date);const d2=ds(t.due_date);return (d1&&d1===tm)||(d2&&d2===tm);}).length;
   const _twStart=tuesdayOf(today);const _twEnd=addDays(_twStart,6);
