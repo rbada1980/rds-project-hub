@@ -2180,7 +2180,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
   const total=myTasks.length;
   const done=myTasks.filter(t=>isDone(t.status)).length;
   const inprog=myTasks.filter(t=>t.status==="In Progress").length;
-  const overdueList=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold"&&t.status!=="On Hold");
+  const overdueList=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"&&t.status!=="On Hold");
   const overdue=overdueList.length;
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
   const filteredTasks=statusFilter===null?[]:statusFilter==="All"?myTasks:statusFilter==="Overdue"?overdueList:statusFilter==="Not Yet Started"?myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started"):myTasks.filter(t=>t.status===statusFilter);
@@ -2217,7 +2217,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
       {uStatModal&&(()=>{
         const completedTasks=myTasks.filter(t=>isDone(t.status));
         const ipTasks=myTasks.filter(t=>t.status==="In Progress");
-        const od=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold");
+        const od=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
         const uModalData={
           utotal:{title:"📋 All My Tasks",color:C.accent,items:myTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
           ucompleted:{title:"✅ Completed Tasks",color:C.green,items:completedTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Done`,dot:C.green};})},
@@ -2340,7 +2340,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
                 ))}</tr></thead>
                 <tbody>{ft.length===0
                   ?<tr><td colSpan={10} style={{padding:28,textAlign:"center",color:C.t3,fontSize:13}}>No tasks match filters</td></tr>
-                  :ft.map(t=>{const pj=projectById.get(t.project_id);const tdy=localDateStr();const ov=t.due_date&&t.due_date<tdy&&!isDone(t.status)&&t.status!=="On Hold";return(<tr key={t.id} style={{borderBottom:`1px solid ${C.border}`}}>
+                  :ft.map(t=>{const pj=projectById.get(t.project_id);const tdy=localDateStr();const ov=t.due_date&&t.due_date<tdy&&!isTaskDone(t)&&t.status!=="On Hold";return(<tr key={t.id} style={{borderBottom:`1px solid ${C.border}`}}>
                     <td style={{padding:"10px 14px"}}><span style={{color:C.t1,fontSize:13}}>{t.title}</span></td>
                     <td style={{padding:"10px 14px"}}><span style={{color:C.teal,fontSize:12}}>{pj?.name||"-"}</span></td>
                     <td style={{padding:"10px 14px"}}><Bdg color={getStatusColor(t.status)}>{t.status}</Bdg></td>
@@ -2397,7 +2397,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
           const pd=pt.filter(t=>isDone(t.status)).length;
           const pip=pt.filter(t=>t.status==="In Progress").length;
           const pnd=pt.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
-          const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+          const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
           // Overall project %
           const allDone=allPt.filter(t=>isDone(t.status)).length;
           const overallPct=allPt.length?Math.round(allDone/allPt.length*100):0;
@@ -2502,14 +2502,14 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
   const allTasks=tasks.filter(t=>projects.some(p=>p.id===t.project_id));
 
   const baseTasks=tab==="detailer"?detailerTasks:tab==="checker"?checkerTasks:allTasks;
-  const shown=statusF==="All"?baseTasks:statusF==="Overdue"?baseTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold"):baseTasks.filter(t=>t.status===statusF);
+  const shown=statusF==="All"?baseTasks:statusF==="Overdue"?baseTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"):baseTasks.filter(t=>t.status===statusF);
 
   // Unique assignees in my scope (for team overview)
   const teamMembers=[...new Set(allTasks.map(t=>t.assignee).filter(Boolean))].sort();
 
   const totalAll=allTasks.length;
   const doneAll=allTasks.filter(t=>isDone(t.status)).length;
-  const overdueAll=allTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+  const overdueAll=allTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
   const pct=totalAll?Math.round(doneAll/totalAll*100):0;
 
   const tabStyle=(id)=>({
@@ -2554,7 +2554,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
           tlalltasks:{title:"📋 Total Tasks",color:"#8b5cf6",items:allTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.assignee||"-"} · ${t.status}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
           tlmydetail:{title:"✏️ My Detailing",color:C.blue,items:detailerTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status} · Due: ${fmtD(t.due_date)}`,dot:isDone(t.status)?C.green:C.blue};})},
           tlmycheck:{title:"✅ My QC/Checking",color:C.teal,items:checkerTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.assignee||"-"} · ${t.status}`,dot:isDone(t.status)?C.green:C.teal};})},
-          tloverdue:{title:"⚠️ Overdue Tasks",color:C.red,items:allTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.assignee||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.red};})},
+          tloverdue:{title:"⚠️ Overdue Tasks",color:C.red,items:allTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.assignee||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.red};})},
         };
         const md=tlModalData[tlStatModal];if(!md)return null;
         return(<div onClick={()=>setTSM(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
@@ -2585,7 +2585,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
         <Stat label="Total Tasks" value={totalAll} sub="all projects" color={"#8b5cf6"} onClick={()=>onOpenTaskModal("📋 Total Tasks",allTasks)}/>
         <Stat label="My Detailing" value={detailerTasks.length} sub="I'm detailer" color={C.blue} onClick={()=>onOpenTaskModal("✏️ My Detailing",detailerTasks)}/>
         <Stat label="My QC/Checking" value={checkerTasks.length} sub="I'm checker" color={C.teal} onClick={()=>onOpenTaskModal("✅ My QC/Checking",checkerTasks)}/>
-        <Stat label="Overdue" value={overdueAll} sub="need attention" color={C.red} onClick={()=>onOpenTaskModal("⚠️ Overdue Tasks",allTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold"))}/>
+        <Stat label="Overdue" value={overdueAll} sub="need attention" color={C.red} onClick={()=>onOpenTaskModal("⚠️ Overdue Tasks",allTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"))}/>
       </div>
 
       {/* TL Client QuickNav Popup */}
@@ -2621,7 +2621,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
                       const pct=pt.length?Math.round(pt.filter(t=>isDone(t.status)).length/pt.length*100):0;
                       const pc=p.color||C.blue;
                       const isAct=actP?.id===p.id;
-                      const od=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                      const od=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                       return(
                         <div key={p.id} onClick={()=>setTLCP(p)} style={{padding:"10px 12px",borderRadius:10,marginBottom:4,cursor:"pointer",background:isAct?pc+"25":C.card,border:`1px solid ${isAct?pc:C.border}`,borderLeft:`3px solid ${pc}`,transition:"all .12s"}}>
                           <div style={{fontSize:12,fontWeight:isAct?800:600,color:isAct?C.t1:C.t2,marginBottom:5,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
@@ -2646,7 +2646,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
                     {actP&&actT.length===0&&<div style={{color:C.t3,fontSize:14,textAlign:"center",padding:"60px 0",opacity:.6}}>No tasks match</div>}
                     {actT.map((t,i)=>{
                       const sc=getStatusColor(t.status);
-                      const od=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                      const od=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                       return(
                         <div key={t.id} style={{display:"flex",alignItems:"center",gap:12,padding:"11px 16px",background:C.card,borderRadius:10,border:`1px solid ${od?C.red+"55":C.border}`,borderLeft:`3px solid ${sc}`,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.background=C.surface;}} onMouseLeave={e=>{e.currentTarget.style.background=C.card;}}>
                           <div style={{width:24,height:24,borderRadius:"50%",background:sc+"20",border:`1px solid ${sc}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800,color:sc,flexShrink:0}}>{i+1}</div>
@@ -2690,7 +2690,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
                 const cc=clColors[i%clColors.length];
                 const cP=tlClientProjects.filter(p=>(p.client||"")===cl);
                 const cT=tasks.filter(t=>cP.some(p=>p.id===t.project_id));
-                const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                 const pct=totalTasks>0?Math.round((cT.length/totalTasks)*100):0;
                 return(
                   <div key={cl} onClick={()=>{setTLCM(cl);setTLCP(null);setTLCS("");}}
@@ -2764,7 +2764,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
                 ))}</tr></thead>
                 <tbody>{ft.length===0
                   ?<tr><td colSpan={11} style={{padding:28,textAlign:"center",color:C.t3,fontSize:13}}>No tasks match filters</td></tr>
-                  :ft.map(t=>{const pj=projectById.get(t.project_id);const tdy=localDateStr();const ov=t.due_date&&t.due_date<tdy&&!isDone(t.status)&&t.status!=="On Hold";return(<tr key={t.id} style={{borderBottom:`1px solid ${C.border}`}}>
+                  :ft.map(t=>{const pj=projectById.get(t.project_id);const tdy=localDateStr();const ov=t.due_date&&t.due_date<tdy&&!isTaskDone(t)&&t.status!=="On Hold";return(<tr key={t.id} style={{borderBottom:`1px solid ${C.border}`}}>
                     <td style={{padding:"10px 14px"}}><span style={{color:C.t1,fontSize:13}}>{t.title}</span></td>
                     <td style={{padding:"10px 14px"}}><span style={{color:C.teal,fontSize:12}}>{pj?.name||"-"}</span></td>
                     <td style={{padding:"10px 14px"}}><Bdg color={getStatusColor(t.status)}>{t.status}</Bdg></td>
@@ -2888,7 +2888,7 @@ function ClientOverview({projects,tasks,onSelectClient,clients}){
             const cTasks=tasks.filter(t=>cProjects.some(p=>p.id===t.project_id));
             const cDone=cTasks.filter(t=>isDone(t.status)).length;
             const cIP=cTasks.filter(t=>t.status==="In Progress").length;
-            const cOv=cTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+            const cOv=cTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
             const pct=cTasks.length?Math.round(cDone/cTasks.length*100):0;
             const hue=client.charCodeAt(0)*23%360;
             const clr=`hsl(${hue},60%,50%)`;
@@ -2921,7 +2921,7 @@ function ClientOverview({projects,tasks,onSelectClient,clients}){
           const cDone=cTasks.filter(t=>isDone(t.status)).length;
           const cIP=cTasks.filter(t=>t.status==="In Progress").length;
           const cTodo=cTasks.filter(t=>t.status==="To Be Started"||t.status==="Not Yet Started").length;
-          const cOv=cTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+          const cOv=cTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
           const pct=cTasks.length?Math.round(cDone/cTasks.length*100):0;
           const hue=client.charCodeAt(0)*23%360;
           const clr=`hsl(${hue},60%,50%)`;
@@ -2993,7 +2993,7 @@ function exportExcel(projects,tasks,label="Report"){
   const review=tasks.filter(t=>t.status==="Review").length;
   const notStart=tasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
   const cancl=tasks.filter(t=>t.status==="job canceled").length;
-  const overdue=tasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+  const overdue=tasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
 
   // ── build styled HTML workbook ─────────────────────────────────────────────
   const css=`
@@ -3078,7 +3078,7 @@ function exportExcel(projects,tasks,label="Report"){
     ${tasks.map((t,i)=>{
       const proj=projectById.get(t.project_id);
       const sc=statusClass(t.status,t.due_date);
-      const ovd=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+      const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       return`<tr>
         <td class="${sc} center">${i+1}</td>
         <td class="${sc}">${proj?.name||""}</td>
@@ -3103,7 +3103,7 @@ function exportExcel(projects,tasks,label="Report"){
       if(!pt.length)return"";
       const pd=pt.filter(t=>isDone(t.status)).length;
       const pip=pt.filter(t=>t.status==="In Progress").length;
-      const povd=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+      const povd=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
       const cp=pt.length?Math.round((pd/pt.length)*100):0;
       return`<tr class="${i%2===0?"row1":"row2"}">
         <td class="bold">${(p.name||"").replace(/&/g,"&amp;")}</td>
@@ -3127,7 +3127,7 @@ function exportExcel(projects,tasks,label="Report"){
     ut.forEach((t,i)=>{
       const proj=projectById.get(t.project_id);
       const sc=statusClass(t.status,t.due_date);
-      const ovd=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+      const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       html+=`<tr class="${i%2===0?"row1":"row2"}">
         <td class="center">${i+1}</td>
         <td>${proj?.name||""}</td>
@@ -3152,7 +3152,7 @@ function exportExcel(projects,tasks,label="Report"){
     cp.forEach(p=>{
       tasks.filter(t=>t.project_id===p.id).forEach((t,i)=>{
         const sc=statusClass(t.status,t.due_date);
-        const ovd=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+        const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
         html+=`<tr class="${i%2===0?"row1":"row2"}">
           <td>${(p.name||"").replace(/&/g,"&amp;")}</td>
           <td class="bold">${(t.title||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td>
@@ -3687,7 +3687,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
   const total=myTasks.length;
   const done=myTasks.filter(t=>isDone(t.status)).length;
   const inprog=myTasks.filter(t=>t.status==="In Progress").length;
-  const overdue=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+  const overdue=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
   const pct=total?Math.round(done/total*100):0;
   const allAssignees=[...new Set(myTasks.map(t=>t.assignee).filter(Boolean))].sort();
@@ -3794,7 +3794,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
           const pd=pt.filter(t=>isDone(t.status)).length;
           const pip=pt.filter(t=>t.status==="In Progress").length;
           const pnd=pt.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
-          const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+          const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
           const pp=pt.length?Math.round(pd/pt.length*100):0;
           const assignees=[...new Set(pt.map(t=>t.assignee).filter(Boolean))];
           return(
@@ -3923,7 +3923,7 @@ function ClientProjectSearch({projects,tasks,assignees,today,isAdmin,canEdit,onV
             const pip=allPt.filter(t=>t.status==="In Progress").length;
             const ptd=allPt.filter(t=>t.status==="To Be Started"||t.status==="Not Yet Started").length;
             const pv=allPt.length?Math.round(pd/allPt.length*100):0;
-            const overduePt=allPt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold");
+            const overduePt=allPt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
             const isExpanded=hasFilter||expanded[p.id];
             return(
               <div key={p.id} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,borderLeft:`5px solid ${p.color}`,overflow:"hidden"}}>
@@ -3970,7 +3970,7 @@ function ClientProjectSearch({projects,tasks,assignees,today,isAdmin,canEdit,onV
                           </tr>
                         </thead>
                         <tbody>{matchedPt.map(t=>{
-                          const ov=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                          const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                           return(
                             <tr key={t.id} style={{borderTop:`1px solid ${C.border}`}}>
                               <td style={{padding:"9px 16px"}}>
@@ -4185,7 +4185,7 @@ function StatTaskModal({title,tasks,projects,today,onEdit,onClose,canEdit=true,a
               </thead>
               <tbody>{shown.flatMap(t=>{
                 const pj=projectById.get(t.project_id);
-                const ov=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 const hi=q&&(t.title.toLowerCase().includes(q.toLowerCase())||(pj?.name||"").toLowerCase().includes(q.toLowerCase())||(t.assignee||"").toLowerCase().includes(q.toLowerCase()));
                 const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
                 const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
@@ -4380,7 +4380,7 @@ function exportAnalyticsReport(projects,tasks,users,clients,today){
   const compProj=projects.filter(p=>pct(p.id)>=100&&tasks.some(t=>t.project_id===p.id)).length;
   const openTasks=tasks.filter(t=>!isDone(t.status)).length;
   const compTasks=tasks.filter(t=>isDone(t.status)).length;
-  const overdue=tasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+  const overdue=tasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
   const inProg=tasks.filter(t=>t.status==="In Progress").length;
   const compRate=tasks.length?Math.round(compTasks/tasks.length*100):0;
   const statusBD=ALL_STATUSES.map(s=>({label:s,count:tasks.filter(t=>t.status===s).length})).filter(d=>d.count>0).sort((a,b)=>b.count-a.count);
@@ -4388,19 +4388,19 @@ function exportAnalyticsReport(projects,tasks,users,clients,today){
   const teamPerf=members.map(name=>{
     const mt=tasks.filter(t=>t.assignee===name||t.detailer===name||t.checker===name);
     const done=mt.filter(t=>isDone(t.status)).length;
-    const ov=mt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+    const ov=mt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
     return{name,total:mt.length,done,overdue:ov,pct:mt.length?Math.round(done/mt.length*100):0};
   }).filter(u=>u.total>0).sort((a,b)=>b.pct-a.pct);
   const clientPortfolio=clients.map(c=>{
     const cp=projects.filter(p=>p.client===c.name);
     const ct=tasks.filter(t=>cp.some(p=>p.id===t.project_id));
     const done=ct.filter(t=>isDone(t.status)).length;
-    const ov=ct.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+    const ov=ct.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
     return{name:c.name,projects:cp.length,tasks:ct.length,done,overdue:ov,pct:ct.length?Math.round(done/ct.length*100):0};
   }).filter(c=>c.projects>0).sort((a,b)=>b.tasks-a.tasks);
   const priColors={"Critical":"#dc2626","High":"#ea580c","Medium":"#ca8a04","Low":"#16a34a"};
   const priData=["Critical","High","Medium","Low"].map(p=>({label:p,count:tasks.filter(t=>t.priority===p).length,color:priColors[p]})).filter(d=>d.count>0);
-  const overdueList=tasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").sort((a,b)=>a.due_date>b.due_date?1:-1);
+  const overdueList=tasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").sort((a,b)=>a.due_date>b.due_date?1:-1);
 
   // Status color map
   const statusColors={"Done":"#16a34a","Completed":"#16a34a","In Progress":"#7c3aed","To Do":"#64748b","Not Yet Started":"#94a3b8","To Be Started":"#94a3b8","On Hold":"#dc2626"};
@@ -4513,7 +4513,7 @@ function exportSubmissionList(projects,tasks,today){
     html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
     list.forEach((t,i)=>{
       const proj=projectById.get(t.project_id);
-      const ov=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+      const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       const cls=ov?"overdue":isDone(t.status)?"done":t.status==="In Progress"?"inprog":"notstarted";
       html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
     });
@@ -4569,7 +4569,7 @@ function exportSubmissionListByPeriod(projects,tasks,period,today){
     html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
     filtered.forEach((t,i)=>{
       const proj=projectById.get(t.project_id);
-      const ov=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+      const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       const cls=ov?"overdue":isDone(t.status)?"done":t.status==="In Progress"?"inprog":"notstarted";
       html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
     });
@@ -5009,7 +5009,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
               <div>
                 {groupEntries.map(([grpName,grpTasks])=>{
                   const done=grpTasks.filter(t=>isDone(t.status)).length;
-                  const overdue=grpTasks.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                  const overdue=grpTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                   const pct=grpTasks.length?Math.round(done/grpTasks.length*100):0;
                   const isUng=grpName==="(Ungrouped)";
                   return(
@@ -5111,7 +5111,7 @@ function AnalyticsProjModal({title,projList,tasks,today,onClose}){
                 const pt=tasks.filter(t=>t.project_id===p.id);
                 const done=pt.filter(t=>isDone(t.status)).length;
                 const ip=pt.filter(t=>t.status==="In Progress").length;
-                const ov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                const ov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                 const pc=pctP(p.id);
                 const ovDL=p.deadline&&p.deadline<today&&pc<100;
                 return(
@@ -6177,7 +6177,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
   const teamPerf=members.map(name=>{
     const mt=periodTasks.filter(t=>t.assignee===name||t.detailer===name||t.checker===name);
     const done=mt.filter(t=>isDone(t.status)).length;
-    const ov=mt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold");
+    const ov=mt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
     return{name,total:mt.length,done,overdueTasks:ov,overdue:ov.length,allTasks:mt,pct:mt.length?Math.round(done/mt.length*100):0};
   }).filter(u=>u.total>0).sort((a,b)=>b.pct-a.pct);
 
@@ -6186,7 +6186,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
     const cp=projects.filter(p=>p.client===c.name);
     const ct=periodTasks.filter(t=>cp.some(p=>p.id===t.project_id));
     const doneTasks=ct.filter(t=>isDone(t.status));
-    const ovTasks=ct.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold");
+    const ovTasks=ct.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
     return{name:c.name,projects:cp.length,tasks:ct.length,done:doneTasks.length,doneTasks,overdue:ovTasks.length,ovTasks,allTasks:ct,pct:ct.length?Math.round(doneTasks.length/ct.length*100):0};
   }).filter(c=>c.projects>0).sort((a,b)=>b.tasks-a.tasks);
 
@@ -15244,7 +15244,7 @@ export default function App(){
                 const today2=localDateStr();
                 const closeExport=()=>{setExportOpen(false);setExportSec(null);};
                 const allProjTasks=tasks.filter(t=>accessibleProjects.some(p=>p.id===t.project_id));
-                const overdueTsk=allProjTasks.filter(t=>t.due_date&&t.due_date<today2&&!isDone(t.status)&&t.status!=="On Hold");
+                const overdueTsk=allProjTasks.filter(t=>t.due_date&&t.due_date<today2&&!isTaskDone(t)&&t.status!=="On Hold");
                 const UNKNOWN_NAMES=["tbd","tekla","siva kumar","unknown","nnj","rds user","rds","n/a","na","pdf check only","asap","high priority"];
                 const NAME_ALIAS={"danush":"Dhanush","lokesh":"Lokesh Reddy","allu sai":"Sai","allu sai/nanaji":"Sai","eswar/nanaji":"Eswar","lokesh reddy/nanaji":"Lokesh Reddy","balaram/jagadeesh":"Balaram","sridevi / vaishnavi":"Sridevi","siav kumar":"Siva Kumar","shiva":"Siva Kumar","shiva kumar":"Siva Kumar"};
                 function canonicalName(raw){
@@ -15689,7 +15689,7 @@ export default function App(){
                       const cP=tlScopeProjects.filter(p=>(p.client||"Unassigned")===cl);
                       const cT=tasks.filter(t=>cP.some(p=>p.id===t.project_id));
                       const pct=cT.length?Math.round(cT.filter(t=>isDone(t.status)).length/cT.length*100):0;
-                      const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                      const od=cT.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                       const cTLFromProjects=[...new Set(cP.flatMap(p=>(p.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean)))];
                       const cClientRec=clients.find(c=>c.name===cl);
                       const cTLNames=cTLFromProjects.length>0?cTLFromProjects:(cClientRec?.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -15830,7 +15830,7 @@ export default function App(){
                               const pct=pt.length?Math.round(pt.filter(t=>isDone(t.status)).length/pt.length*100):0;
                               const pc=p.color||C.blue;
                               const isAct=activeProj?.id===p.id;
-                              const od=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                              const od=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                               return(
                                 <div key={p.id} onClick={()=>setQnProject(p)}
                                   style={{padding:"10px 12px",borderRadius:10,marginBottom:4,cursor:"pointer",background:isAct?pc+"25":C.card,border:`1px solid ${isAct?pc:C.border}`,borderLeft:`3px solid ${pc}`,transition:"all .12s",position:"relative"}}>
@@ -15871,7 +15871,7 @@ export default function App(){
                             {activeTasks.map((t,i)=>{
                               const tDispStatus=qnNormStatus(t.status);
                               const sc=getStatusColor(tDispStatus);
-                              const od=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                              const od=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                               return(
                                 <div key={t.id} style={{display:"flex",alignItems:"center",gap:12,padding:isMobile?"9px 12px":"11px 16px",background:C.card,borderRadius:10,border:`1px solid ${od?C.red+"55":C.border}`,borderLeft:`3px solid ${sc}`,transition:"all .15s"}}
                                   onMouseEnter={e=>{e.currentTarget.style.background=C.surface;e.currentTarget.style.boxShadow=`0 2px 10px ${sc}20`;}}
@@ -16063,7 +16063,7 @@ export default function App(){
                   const pv=prog(p.id),pt=tasks.filter(t=>t.project_id===p.id);
                   const pd=pt.filter(t=>isDone(t.status)).length;
                   const pip=pt.filter(t=>t.status==="In Progress").length;
-                  const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                  const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                   const isCmp=p.status==="Completed"||pv===100;
                   const isAct=!isCmp&&pip>0;
                   const mobProjHref=stateToUrl('list',p.id,null,projects);
@@ -16116,7 +16116,7 @@ export default function App(){
                 const pd=pt.filter(t=>isDone(t.status)).length;
                 const pip=pt.filter(t=>t.status==="In Progress").length;
                 const ptd=pt.filter(t=>t.status==="To Be Started"||t.status==="Not Yet Started").length;
-                const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                 const assignees=[...new Set(pt.map(t=>t.assignee).filter(Boolean))];
                 const projSelected=selProjects.has(p.id);
                 const isComplete=p.status==="Completed"||pv===100;
@@ -16181,7 +16181,7 @@ export default function App(){
                 function ProjectGroupCard({gname,gprojs}){
                   const gt=tasks.filter(t=>gprojs.some(p=>p.id===t.project_id));
                   const gd=gt.filter(t=>isDone(t.status)).length;
-                  const gov=gt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                  const gov=gt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                   const gpct=gt.length?Math.round(gd/gt.length*100):0;
                   const [gopen,setGOpen]=useState(true);
                   return(
@@ -16267,7 +16267,7 @@ export default function App(){
                     <div style={{display:"flex",flexDirection:"column",gap:8}}>
                       {colTasks.map(t=>{
                         const proj=projectById.get(t.project_id);
-                        const isOv=t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+                        const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                         const canEditTask=canEdit||(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker));
                         return(
                           <div key={t.id} style={{background:C.card,border:`1px solid ${isOv?C.red+"55":C.border}`,borderRadius:10,padding:"12px 14px",borderLeft:`3px solid ${isOv?C.red:getStatusColor(t.status)}`}}>
@@ -16346,7 +16346,7 @@ export default function App(){
             if(filterClient!=="All"&&(p.client||"")!==filterClient)return false;
             if(projFEmp!=="All"&&!pt.some(t=>t.assignee===projFEmp))return false;
             if(projFStatus!=="All"){
-              if(projFStatus==="Overdue"&&!pt.some(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold"))return false;
+              if(projFStatus==="Overdue"&&!pt.some(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"))return false;
               if(projFStatus==="Completed"&&!pt.every(t=>isDone(t.status)))return false;
               if(projFStatus==="In Progress"&&!pt.some(t=>t.status==="In Progress"))return false;
               if(projFStatus==="Not Yet Started"&&!pt.some(t=>t.status==="Not Yet Started"||t.status==="To Be Started"))return false;
@@ -16430,7 +16430,7 @@ export default function App(){
                     const pd=pt.filter(t=>isDone(t.status)).length;
                     const pip=pt.filter(t=>t.status==="In Progress").length;
                     const ptd=pt.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
-                    const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold").length;
+                    const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
                     const assignees=[...new Set(pt.map(t=>t.assignee).filter(Boolean))];
                     const isComplete=p.status==="Completed"||pv===100;
                     const isActive=!isComplete&&pip>0;
@@ -16663,11 +16663,11 @@ export default function App(){
         const twS=tueFn(today);const twE=addDN(twS,6);
         const inDate=(t,s,e)=>{const d1=ds(t.client_sub_date);const d2=ds(t.due_date);return(d1&&d1>=s&&d1<=e)||(d2&&d2>=s&&d2<=e);};
         const cy=today.slice(0,4);
-        const isOvTask=t=>t.due_date&&t.due_date<today&&!isDone(t.status)&&t.status!=="On Hold";
+        const isOvTask=t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
         const isMine=t=>t.assignee===me?.name||t.detailer===me?.name||t.checker===me?.name;
         // Open tasks = current year only (by due_date or client_sub_date year, or no date = include)
         const openTasks=tasks.filter(t=>{
-          if(isDone(t.status)||t.status==="On Hold")return false;
+          if(isTaskDone(t)||t.status==="On Hold")return false;
           const yr=(t.due_date||t.client_sub_date||"").slice(0,4);
           return !yr||yr===cy;
         });
@@ -16677,8 +16677,8 @@ export default function App(){
         const myWeek=myOpen.filter(t=>inDate(t,twS,twE));
         const myInProg=myOpen.filter(t=>t.status==="In Progress");
         const myNS=myOpen.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started");
-        const myDetailing=tasks.filter(t=>t.detailer===me?.name&&!isDone(t.status)&&t.status!=="On Hold");
-        const myChecking=tasks.filter(t=>t.checker===me?.name&&!isDone(t.status)&&t.status!=="On Hold");
+        const myDetailing=tasks.filter(t=>t.detailer===me?.name&&!isTaskDone(t)&&t.status!=="On Hold");
+        const myChecking=tasks.filter(t=>t.checker===me?.name&&!isTaskDone(t)&&t.status!=="On Hold");
         const allOv=tasks.filter(isOvTask);
         const allToday=tasks.filter(t=>inDate(t,today,today));
         const allWeek=tasks.filter(t=>inDate(t,twS,twE));
