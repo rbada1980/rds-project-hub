@@ -3494,7 +3494,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
                     const apv=t.client_approval||"Pending Review";
                     const col=APPROVAL_CLR[apv]||C.t3;
                     const today2=localDateStr();
-                    const ov=t.due_date&&t.due_date<today2&&!isDone(t.status)&&t.status!=="On Hold";
+                    const ov=t.due_date&&t.due_date<today2&&!isTaskDone(t)&&t.status!=="On Hold";
                     return(
                       <tr key={t.id} onClick={()=>onEditTask(t)} style={{cursor:"pointer",borderBottom:`1px solid ${C.border}`}}
                         onMouseEnter={e=>e.currentTarget.style.background=C.surface}
