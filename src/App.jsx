@@ -3385,7 +3385,8 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
   const [search,ss]=useState("");
   const isMobile=useMobile();
   // Only tasks that have been actively reviewed (any approval OR have a comment)
-  const reviewed=tasks.filter(t=>t.client_approval&&t.client_approval!=="Pending Review"||t.client_comment);
+  // AND belong to projects in this user's accessible scope (so TLs only see their client's tasks)
+  const reviewed=tasks.filter(t=>projectById.has(t.project_id)&&(t.client_approval&&t.client_approval!=="Pending Review"||t.client_comment));
   const clients=[...new Set(reviewed.map(t=>projectById.get(t.project_id)?.client||"Unassigned").filter(c=>c!=="Unassigned"))].sort();
   const filtered=reviewed.filter(t=>{
     const proj=projectById.get(t.project_id);
@@ -14813,7 +14814,7 @@ export default function App(){
   const members=users.filter(u=>isActiveUser(u)&&u.username!=="srilalitha"&&u.role!=="HR & Finance").map(u=>u.name);
   const visibleProjects=accessibleProjects.filter(p=>!searchProj||p.name.toLowerCase().includes(searchProj.toLowerCase())||(p.client||"").toLowerCase().includes(searchProj.toLowerCase()));
   const activeDashTasks=filteredDashTasks;
-  const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&eff!=="On Hold"&&t.status!=="On Hold";});
+  const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&!isDone(t.status)&&eff!=="On Hold"&&t.status!=="On Hold";});
   function prog(pid){const pts=tasks.filter(t=>t.project_id===pid);return pts.length?Math.round(pts.filter(t=>isDone(t.status)).length/pts.length*100):0;}
   function navTo(v,pid=null,client=null){
     // Access guard: clients can only access dashboard and list views (read-only)
