@@ -15148,7 +15148,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"]]:isFinance?[["dashboard","🏠","Dashboard"],["billing","💰","Billing"],["timings","⏱","Timings"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -15367,8 +15367,8 @@ export default function App(){
 
                     {/* 7 - Weekly / Monthly Report (admin/manager/TL) */}
                     {(isAdmin||isManager||isTeamLeader)&&<div style={{height:1,background:C.border,margin:"4px 0"}}/>}
-                    {(isAdmin||isManager||isTeamLeader)&&<SHdr id="weekly_report" icon="🗓" label="Weekly Report"/>}
-                    {(isAdmin||isManager||isTeamLeader)&&exportSec==="weekly_report"&&(()=>{
+                    {(isAdmin||isManager||isTeamLeader||isFinance)&&<SHdr id="weekly_report" icon="🗓" label="Weekly Report"/>}
+                    {(isAdmin||isManager||isTeamLeader||isFinance)&&exportSec==="weekly_report"&&(()=>{
                       const depts=[
                         {key:"All",label:"All Departments",icon:"🏢",color:"#3b82f6"},
                         {key:"Rebar",label:"Rebar Department",icon:"🔩",color:"#f97316"},
@@ -16328,7 +16328,7 @@ export default function App(){
             </div>
           );
         })()}
-        {view==="projects"&&(isAdmin||isManager||isTeamLeader)&&(()=>{
+        {view==="projects"&&(isAdmin||isManager||isTeamLeader||isFinance)&&(()=>{
           // Build filter options
           const projClientList=[...new Set(accessibleProjects.map(p=>p.client||"").filter(Boolean))].sort();
           const activeEmpSet=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
