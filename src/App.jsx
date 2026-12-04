@@ -16138,7 +16138,7 @@ export default function App(){
                     {/* Header */}
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6,gap:6}}>
                       <div style={{display:"flex",alignItems:"flex-start",gap:8,flex:1,minWidth:0}}>
-                        {canEdit&&<div onClick={e=>{e.stopPropagation();toggleProject(p.id);}} title={projSelected?"Deselect":"Select"}
+                        {canEdit&&<div onClick={e=>{e.stopPropagation();e.preventDefault();toggleProject(p.id);}} title={projSelected?"Deselect":"Select"}
                           style={{marginTop:2,width:16,height:16,borderRadius:3,border:`2px solid ${projSelected?C.accent:C.t3}`,background:projSelected?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:10,cursor:"pointer",transition:"all .15s",flexShrink:0}}>{projSelected?"✓":""}</div>}
                         <h3 style={{margin:0,fontSize:13,fontWeight:700,color:isComplete?C.t3:C.t1,lineHeight:1.3,flex:1,minWidth:0}}>{p.name}</h3>
                       </div>
