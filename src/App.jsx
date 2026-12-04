@@ -9071,7 +9071,7 @@ function CapacityPlanner({timeLogs,tasks,projects,users,me,attendance,isAdmin,is
 // ─── AutomatedReports ────────────────────────────────────────────────────────
 function AutomatedReports({timeLogs,projects,users,tasks,me,attendance,isAdmin,isManager,month}){
   const [msg,setMsg]=useState(null);
-  const CURRENCY="₹";
+  const CURRENCY="$";
 
   function fmtH(m){const h=Math.floor(m/60),mm=m%60;return h>0?(mm>0?h+"h "+mm+"m":h+"h"):mm+"m";}
   function fmtMoney(v){return CURRENCY+v.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",maximumFractionDigits:0});}
@@ -9243,7 +9243,7 @@ function ProjectBudget({timeLogs,projects,users,me,isAdmin,isManager,isClient,mo
   const [showBilling,setShowBilling]=useState(false);
   const [msg,setMsg]=useState(null);
 
-  const CURRENCY="₹";
+  const CURRENCY="$";
 
   function rateKey(uName){return"emp_rate__"+uName.replace(/\s+/g," ");}
   function budgetKey(pid){return"budget__proj_"+pid;}
@@ -10565,7 +10565,7 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
   const typeColor={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6"};
 
   // ── Helpers ──
-  function fmtMoney(n){if(n>=1000000)return"₹"+(n/1000000).toFixed(1)+"M";if(n>=1000)return"₹"+(n/1000).toFixed(1)+"K";return"₹"+n.toFixed(0);}
+  function fmtMoney(n){if(n>=1000000)return"$"+(n/1000000).toFixed(1)+"M";if(n>=1000)return"$"+(n/1000).toFixed(1)+"K";return"$"+n.toFixed(0);}
   function fmtDate(d){return fmtDDMMYYYY(d);}
   function yearsAt(d){if(!d)return null;const y=Math.floor((Date.now()-new Date(d))/(365.25*24*3600*1000));return y>=0?y:null;}
   function LeaveBar({used,total}){
@@ -15657,9 +15657,9 @@ export default function App(){
                       </div>
                     ))}
                     <div style={{flex:1,minWidth:120,background:"#7c3aed15",border:"1px solid #7c3aed33",borderRadius:10,padding:"10px 14px",textAlign:"center"}}>
-                      <div style={{fontSize:14,fontWeight:800,color:"#7c3aed"}}>₹{paidAmt.toLocaleString("en-IN")}</div>
+                      <div style={{fontSize:14,fontWeight:800,color:"#7c3aed"}}>${paidAmt.toLocaleString("en-IN")}</div>
                       <div style={{fontSize:10,color:C.t2,marginTop:2,fontWeight:600,textTransform:"uppercase",letterSpacing:".04em"}}>Paid</div>
-                      {pendingAmt>0&&<div style={{fontSize:10,color:"#ef4444",marginTop:2}}>₹{pendingAmt.toLocaleString("en-IN")} pending</div>}
+                      {pendingAmt>0&&<div style={{fontSize:10,color:"#ef4444",marginTop:2}}>${pendingAmt.toLocaleString("en-IN")} pending</div>}
                     </div>
                   </div>
                   {overdue>0&&<div style={{marginTop:10,background:"#ef444412",border:"1px solid #ef444430",borderRadius:8,padding:"7px 12px",fontSize:12,color:"#ef4444",fontWeight:600}}>⚠ {overdue} overdue invoice{overdue!==1?"s":""} — please follow up</div>}
