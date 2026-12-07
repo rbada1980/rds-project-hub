@@ -752,7 +752,7 @@ function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}
     const keys=["name","email","phone","address","team_leader","portal_username"];
     return keys.some(k=>(f[k]||"")!==(o[k]||""));
   },[f,editId]);// eslint-disable-line react-hooks/exhaustive-deps
-  const teamLeaders=users.filter(u=>u.role==="Team Leader"&&u.is_active!==false);
+  const teamLeaders=users.filter(u=>(u.role==="Team Leader"||u.role==="Manager")&&u.is_active!==false).sort((a,b)=>(a.name||"").localeCompare(b.name||""));
   const promotableEmployees=users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Manager"&&u.role!=="Team Leader"&&u.role!=="Client"&&u.role!=="HR & Finance").sort((a,b)=>(a.name||"").localeCompare(b.name||""));
   const isAddingNewTL=false;// multi-select replaces __new__ flow
   const selTLs=(f.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -865,15 +865,16 @@ function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}
           </div>
           <div style={{display:"flex",gap:16}}>
             <div style={{flex:1}}>
-              <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Team Leader <span style={{color:C.red}}>*</span> {selTLs.length>0&&<span style={{color:C.accent,fontWeight:700}}>({selTLs.length} selected)</span>}</label>
+              <label style={{display:"block",color:C.t2,fontSize:12,marginBottom:5,fontWeight:600}}>Team Leader / Manager <span style={{color:C.red}}>*</span> {selTLs.length>0&&<span style={{color:C.accent,fontWeight:700}}>({selTLs.length} selected)</span>}</label>
               <div style={{background:C.surface,border:`1px solid ${(selTLs.length||newTLUser)?C.border:C.red+"88"}`,borderRadius:8,padding:"8px 10px",maxHeight:140,overflowY:"auto",display:"flex",flexDirection:"column",gap:4}}>
-                {teamLeaders.length===0&&<div style={{color:C.t3,fontSize:12,padding:"4px 0"}}>No team leaders yet - use "Add New" below.</div>}
+                {teamLeaders.length===0&&<div style={{color:C.t3,fontSize:12,padding:"4px 0"}}>No team leaders or managers yet - use "Add New" below.</div>}
                 {teamLeaders.map(u=>{
                   const checked=selTLs.includes(u.name);
                   return(
                     <label key={u.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",padding:"4px 6px",borderRadius:6,background:checked?C.accent+"18":"transparent",border:`1px solid ${checked?C.accent+"44":"transparent"}`,transition:"all .1s"}}>
                       <div style={{width:16,height:16,borderRadius:4,border:`2px solid ${checked?C.accent:C.t3}`,background:checked?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff",flexShrink:0,transition:"all .1s"}} onClick={()=>toggleTL(u.name)}>{checked?"✓":""}</div>
                       <span style={{fontSize:13,color:checked?C.t1:C.t2,fontWeight:checked?700:400}} onClick={()=>toggleTL(u.name)}>{u.name}</span>
+                      <span style={{fontSize:10,color:C.t3,marginLeft:"auto"}}>{u.role}</span>
                     </label>
                   );
                 })}
