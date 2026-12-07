@@ -13929,6 +13929,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   // Compute duration
   function calcDays(s,e){if(!s||!e)return 0;const d1=new Date(s),d2=new Date(e);const diff=Math.round((d2-d1)/86400000)+1;return diff>0?diff:0;}
   function calcHours(st,en){if(!st||!en)return 0;const[sh,sm]=st.split(':').map(Number);const[eh,em]=en.split(':').map(Number);const diff=((eh*60+em)-(sh*60+sm))/60;return diff>0?Math.round(diff*10)/10:0;}
+  function fmtDur(r){if(r.type==='Leave')return r.duration_days!=null?r.duration_days+(r.duration_days===1?' day':' days'):'-';if(r.duration_hours==null)return '-';const totalMins=Math.round(r.duration_hours*60);const h=Math.floor(totalMins/60);const m=totalMins%60;if(h===0)return m+' min';if(m===0)return h+(h===1?' hr':' hrs');return h+(h===1?' hr ':' hrs ')+m+' min';}
 
   async function handleSubmit(){
     if(!form.start_date){showToast('Start date required',false);return;}
@@ -14017,7 +14018,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     const headers=['S.No','Employee','Role','Type','Leave/Permission Type','Start Date','End Date','Start Time','End Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'];
     let rows=`<tr>${headers.map(TH).join('')}</tr>`;
     rowsToExport.forEach((r,i)=>{
-      const dur=r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-');
+      const dur=fmtDur(r);
       const bg=i%2===0?'':'background:#EFF6FF';
       rows+=`<tr style="${bg}">${TD(i+1,'text-align:center')}${TD(r.employee_name)}${TD(r.employee_role||'')}${TD(r.type)}${TD(r.type==='Leave'?(r.leave_type||''):( r.permission_reason_type||''))}${TD(fmtD(r.start_date),'text-align:center')}${TD(r.type==='Leave'?fmtD(r.end_date):'-','text-align:center')}${TD(r.type==='Permission'?(r.start_time||'-'):'-','text-align:center')}${TD(r.type==='Permission'?(r.end_time||'-'):'-','text-align:center')}${TD(dur,'text-align:center')}<td style="border:1px solid #E5E7EB;padding:5px 7px;font-size:9pt;white-space:normal">${esc(r.reason||'')}</td>${`<td style="border:1px solid #E5E7EB;padding:5px 7px;font-size:9pt;text-align:center;background:${stBg(r.status)};color:${stClr(r.status)};font-weight:700">${esc(r.status)}</td>`}${TD(r.approved_by||'-')}${TD(r.approved_at?fmtD(r.approved_at.slice(0,10)):'-','text-align:center')}${TD(r.rejection_reason||'-')}</tr>`;
     });
@@ -14179,7 +14180,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
@@ -14231,7 +14232,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:160,maxWidth:260,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,fontSize:11}}>{r.approved_by||'-'}</td>
@@ -14316,7 +14317,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:160,maxWidth:260,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
