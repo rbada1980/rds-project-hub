@@ -611,8 +611,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         <div style={col}><FInput label={f.status==="On Hold"?"Client Sub Date":"Client Sub Date *"} value={f.client_sub_date} onChange={s("client_sub_date")} type="date" required={f.status!=="On Hold"}/></div>
       </div>
       <div className="rds-form-row" style={row}>
-        <div style={{...col,maxWidth:200}}><FInput label="Det. Wt. (Tons)" value={f.det_weight} onChange={s("det_weight")} type="number" placeholder="e.g. 12.5"/></div>
-        <div style={{...col,maxWidth:200}}><FInput label="Estimated Weight (Tons)" value={f.est_weight} onChange={s("est_weight")} type="number" placeholder="e.g. 12.5"/></div>
+        <div style={{...col,maxWidth:200}}><FInput label="Detailed Weight (Tons)" value={f.det_weight} onChange={s("det_weight")} type="number" placeholder="e.g. 12.5"/></div>
+        <div style={{...col,maxWidth:200}}><FInput label="Estimation Weight (Tons)" value={f.est_weight} onChange={s("est_weight")} type="number" placeholder="e.g. 12.5"/></div>
         <div style={{...col,maxWidth:180}}><FInput label="Detailed Hours" value={f.hours} onChange={s("hours")} type="number" placeholder="e.g. 8"/></div>
       </div>
       <div className="rds-form-row" style={row}>
