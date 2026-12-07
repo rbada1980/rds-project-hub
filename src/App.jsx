@@ -360,7 +360,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     tags:(initial.tags||[]).join(", "),files:initial.files||[],
     detailer:initial.detailer||initAssignee,checker:initial.checker||"",
     detailer_status:initDS,checker_status:initCS,
-    scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",drawing_number:initial.drawing_number||"",
+    scope:initial.scope||"",client_sub_date:initial.client_sub_date||"",det_weight:initial.det_weight!==undefined&&initial.det_weight!==null?String(initial.det_weight):"",est_weight:initial.est_weight!==undefined&&initial.est_weight!==null?String(initial.est_weight):"",hours:initial.hours!==undefined&&initial.hours!==null?String(initial.hours):"",task_remark:initial.task_remark||"",drawing_number:initial.drawing_number||"",
   });
   const [touched,setTouched]=useState(new Set());
   const [saveErr,setSaveErr]=useState("");
@@ -381,7 +381,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         detailer:t.detailer||assignee,checker:t.checker||"",
         detailer_status:t.detailer_status||(t.id?"Not Yet Started":""),checker_status:t.checker_status||(t.id?"Not Yet Started":""),
         scope:t.scope||"",client_sub_date:t.client_sub_date||"",
-        det_weight:t.det_weight!=null?String(t.det_weight):"",hours:t.hours!=null?String(t.hours):"",task_remark:t.task_remark||"",drawing_number:t.drawing_number||"",
+        det_weight:t.det_weight!=null?String(t.det_weight):"",est_weight:t.est_weight!=null?String(t.est_weight):"",hours:t.hours!=null?String(t.hours):"",task_remark:t.task_remark||"",drawing_number:t.drawing_number||"",
       });
     }
     if(initial.id){
@@ -612,7 +612,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       </div>
       <div className="rds-form-row" style={row}>
         <div style={{...col,maxWidth:200}}><FInput label="Det. Wt. (Tons)" value={f.det_weight} onChange={s("det_weight")} type="number" placeholder="e.g. 12.5"/></div>
-        <div style={{...col,maxWidth:180}}><FInput label="Estimated Hours" value={f.hours} onChange={s("hours")} type="number" placeholder="e.g. 8"/></div>
+        <div style={{...col,maxWidth:200}}><FInput label="Estimated Weight (Tons)" value={f.est_weight} onChange={s("est_weight")} type="number" placeholder="e.g. 12.5"/></div>
+        <div style={{...col,maxWidth:180}}><FInput label="Detailed Hours" value={f.hours} onChange={s("hours")} type="number" placeholder="e.g. 8"/></div>
       </div>
       <div className="rds-form-row" style={row}>
         <div style={{...col,flex:1}}>
@@ -5848,7 +5849,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   function doExcel(filteredBase=null,nameSuffix="",filterLabel=""){
     const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     const dateStr=(()=>{const d=new Date();const s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
-    const NC=16; // total columns (S.No,Client,Project,DrawingNo,Title,Detailer,DetSt,Checker,ChkSt,Status,SubDate,Det.Wt/OldWt,RevWt,Hrs,Remark,DaysLeft)
+    const NC=17; // total columns (S.No,Client,Project,DrawingNo,Title,Detailer,DetSt,Checker,ChkSt,Status,SubDate,Det.Wt/OldWt,Est.Wt,RevWt,Det.Hrs,Remark,DaysLeft)
     // Status / detailer-status coloring
     const stBg=st=>isDone(st)?"#DCFCE7":st==="In Progress"?"#DBEAFE":st==="On Hold"?"#FEF3C7":"#F3F4F6";
     const stClr=st=>isDone(st)?"#166534":st==="In Progress"?"#1D4ED8":st==="On Hold"?"#92400E":"#374151";
@@ -5866,12 +5867,12 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     // Days remaining helper
     const daysLeft=ds=>{if(!ds)return null;return Math.ceil((new Date(ds+"T12:00:00Z")-new Date(today+"T12:00:00Z"))/86400000);};
 
-    // Col layout: 1=S.No 2=Client 3=Project 4=DrawingNo 5=Title 6=Detailer 7=DetStatus 8=Checker 9=ChkStatus 10=Status(J) 11=SubDate(K) 12=Det.Wt/OldWt(L) 13=RevWt(M) 14=EstHrs/RevHrs(N) 15=Remark(O) 16=DaysLeft(P)
+    // Col layout: 1=S.No 2=Client 3=Project 4=DrawingNo 5=Title 6=Detailer 7=DetStatus 8=Checker 9=ChkStatus 10=Status(J) 11=SubDate(K) 12=Det.Wt/OldWt(L) 13=Est.Wt(M) 14=RevWt(N) 15=Det.Hrs/RevHrs(O) 16=Remark(P) 17=DaysLeft(Q)
     function buildSection(label,range,rows,isFirst,showRemaining=true,totalsOnly=false,isRevision=false){
       let s="";
       const br="";
       s+=TR(`<td colspan="${NC}" style="${br}background:#1E3A5F;color:#fff;font-weight:700;font-size:11pt;padding:9px 13px">${esc(label)}&nbsp;&nbsp;<span style="font-weight:400;font-size:9pt">${range}</span></td>`);
-      s+=TR(["S.No","Client","Project Name","Drawing No.","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date",isRevision?"Old Wt (T)":"Det.Wt (T)","Rev Wt (T)",isRevision?"Rev Det. Hrs":"Est. Hrs","Remark","Days Left"].map(h=>TH(h)).join(""));
+      s+=TR(["S.No","Client","Project Name","Drawing No.","Task Title / Description","Detailer","Det. Status","Checker","Chk. Status","Status","Client Sub Date",isRevision?"Old Wt (T)":"Det.Wt (T)","Est. Wt (T)","Rev Wt (T)",isRevision?"Rev Det. Hrs":"Det. Hrs","Remark","Days Left"].map(h=>TH(h)).join(""));
       if(!rows.length){
         s+=TR(`<td colspan="${NC}" style="color:#888;font-style:italic;padding:10px;text-align:center;border:1px solid #E5E7EB">No tasks in this period.</td>`);
         s+=TR(`<td colspan="${NC}" style="height:14px"></td>`);
@@ -5896,44 +5897,46 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
           else if(dl<=3){dlDisp=`${dl}d left`;dlSty="color:#D97706;font-weight:700;background:#FEF3C7;text-align:center";}
           else{dlDisp=`${dl}d left`;dlSty="color:#166534;background:#DCFCE7;text-align:center";}
         }
-        // Col 12=Det.Wt(regular)/OldWt(revision), 13=RevWt, 14=EstHrs(regular)/RevHrs(revision)
+        // Col 12=Det.Wt(regular)/OldWt(revision), 13=Est.Wt, 14=RevWt, 15=Det.Hrs(regular)/RevHrs(revision)
         const wt12=isRevision?(parseFloat(t._old_wt)||0):wt;
-        const wt13=isRevision?(parseFloat(t._rev_wt)||0):0;
-        const hrs14=isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0);
+        const wtM=parseFloat(t.est_weight)||0;
+        const wt14=isRevision?(parseFloat(t._rev_wt)||0):0;
+        const hrs15=isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.hours)||0);
         s+=TR(
-          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.drawing_number||""),"text-align:center;color:#0891B2;font-weight:600")}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt12>0?NUM(wt12.toFixed(2)):TD("-","text-align:center;color:#aaa")}${wt13>0?NUM(wt13.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs14>0?NUM(hrs14.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.task_remark||"").slice(0,200)),"font-size:8pt;color:#555;white-space:normal;word-wrap:break-word")}${TD(dlDisp,dlSty)}`,
+          `${TD(i+1,"text-align:center;width:32px")}${TD(esc(t.client||pj?.client||""))}${TD(esc(pj?.name||t.custName||""))}${TD(esc(t.drawing_number||""),"text-align:center;color:#0891B2;font-weight:600")}${TD(esc(t.title||""),"font-weight:600")}${TD(esc(t.detailer||""))}${TD(esc(dsSt),`text-align:center;background:${dsBg(dsSt)};color:${dsClr(dsSt)};font-weight:700`)}${TD(esc(t.checker||""))}${TD(esc(chkSt),`text-align:center;background:${dsBg(chkSt)};color:${dsClr(chkSt)};font-weight:700`)}${TD(esc(t.status||""),`text-align:center;background:${stBg(t.status)};color:${stClr(t.status)};font-weight:700`)}${TD(fmtD2(t.client_sub_date||t.due_date),"text-align:center;color:#0891B2;font-weight:600")}${wt12>0?NUM(wt12.toFixed(2)):TD("-","text-align:center;color:#aaa")}${wtM>0?NUM(wtM.toFixed(2)):TD("-","text-align:center;color:#aaa")}${wt14>0?NUM(wt14.toFixed(2)):TD("-","text-align:center;color:#aaa")}${hrs15>0?NUM(hrs15.toFixed(1)):TD("-","text-align:center;color:#aaa")}${TD(esc((t.task_remark||"").slice(0,200)),"font-size:8pt;color:#555;white-space:normal;word-wrap:break-word")}${TD(dlDisp,dlSty)}`,
           `background:${rowBg}`
         );
       });
       const dEnd=rn;
       // Pre-compute fallback values (shown if Excel formulas don't execute)
-      // Col J=Status, L=Det.Wt/OldWt, M=RevWt, N=EstHrs/RevHrs
+      // Col J=Status, L=Det.Wt/OldWt, M=Est.Wt, N=RevWt, O=Det.Hrs/RevHrs
       const totWt=rows.reduce((s,t)=>s+(isRevision?(parseFloat(t._old_wt)||0):(parseFloat(t.det_weight)||0)),0);
+      const totEstWt=rows.reduce((s,t)=>s+(parseFloat(t.est_weight)||0),0);
       const totRevWt=isRevision?rows.reduce((s,t)=>s+(parseFloat(t._rev_wt)||0),0):0;
-      const totHrs=rows.reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0)),0);
+      const totHrs=rows.reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.hours)||0)),0);
       const doneWt=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(isRevision?(parseFloat(t._old_wt)||0):(parseFloat(t.det_weight)||0)),0);
       const doneRevWt=isRevision?rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(parseFloat(t._rev_wt)||0),0):0;
-      const doneHrs=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.est_hrs||0)||0)),0);
+      const doneHrs=rows.filter(t=>isDone(t.status)).reduce((s,t)=>s+(isRevision?(parseFloat(t._rev_hrs)||0):(parseFloat(t.hours)||0)),0);
       const remWt=totWt-doneWt;
       const remRevWt=totRevWt-doneRevWt;
       const remHrs=totHrs-doneHrs;
       const SL="text-align:right;padding:5px 10px;font-weight:700;border:2px solid";
       const SN="text-align:center;font-weight:700;border:2px solid;font-size:10pt";
-      const totLbl=isRevision?"Total Old Wt / Rev Wt / Rev Hrs:":"Total Det.Wt (Tons) / Est. Hours:";
-      s+=TR(`<td colspan="11" style="${SL} #1E3A5F;color:#1E3A5F;background:#DBEAFE">${totLbl}</td>${NUM(totWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(L${dStart}:L${dEnd})`)}${isRevision?NUM(totRevWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(M${dStart}:M${dEnd})`):TD("-",`text-align:center;border:2px solid #1E3A5F;background:#DBEAFE;color:#aaa`)}${NUM(totHrs.toFixed(1),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(N${dStart}:N${dEnd})`)}<td colspan="2" style="border:2px solid #1E3A5F;background:#DBEAFE"></td>`);
+      const totLbl=isRevision?"Total Old Wt / Est.Wt / Rev Wt / Det. Hrs:":"Total Det.Wt (Tons) / Est.Wt / Det. Hours:";
+      s+=TR(`<td colspan="11" style="${SL} #1E3A5F;color:#1E3A5F;background:#DBEAFE">${totLbl}</td>${NUM(totWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(L${dStart}:L${dEnd})`)}${NUM(totEstWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(M${dStart}:M${dEnd})`)}${isRevision?NUM(totRevWt.toFixed(2),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(N${dStart}:N${dEnd})`):TD("-",`text-align:center;border:2px solid #1E3A5F;background:#DBEAFE;color:#aaa`)}${NUM(totHrs.toFixed(1),`${SN} #1E3A5F;color:#1E3A5F;background:#DBEAFE`,`=SUM(O${dStart}:O${dEnd})`)}<td colspan="2" style="border:2px solid #1E3A5F;background:#DBEAFE"></td>`);
       if(!totalsOnly){
         // Completed - SUMIF on Status column J for "Completed" or "Done"
         const cmpFmlaL=`=SUMIF(J${dStart}:J${dEnd},"Completed",L${dStart}:L${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",L${dStart}:L${dEnd})`;
-        const cmpFmlaM=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Completed",M${dStart}:M${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",M${dStart}:M${dEnd})`:"";
-        const cmpFmlaK=`=SUMIF(J${dStart}:J${dEnd},"Completed",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",N${dStart}:N${dEnd})`;
-        s+=TR(`<td colspan="11" style="${SL} #A7F3D0;color:#166534;background:#DCFCE7">Completed Det.Wt / Hours:</td>${NUM(doneWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaL)}${isRevision?NUM(doneRevWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaM):TD("-",`text-align:center;border:1px solid #A7F3D0;background:#DCFCE7;color:#aaa`)}${NUM(doneHrs.toFixed(1),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaK)}<td colspan="2" style="border:1px solid #A7F3D0;background:#DCFCE7"></td>`);
+        const cmpFmlaN=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Completed",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",N${dStart}:N${dEnd})`:"";
+        const cmpFmlaO=`=SUMIF(J${dStart}:J${dEnd},"Completed",O${dStart}:O${dEnd})+SUMIF(J${dStart}:J${dEnd},"Done",O${dStart}:O${dEnd})`;
+        s+=TR(`<td colspan="11" style="${SL} #A7F3D0;color:#166534;background:#DCFCE7">Completed Det.Wt / Det. Hours:</td>${NUM(doneWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaL)}${TD("-",`text-align:center;border:1px solid #A7F3D0;background:#DCFCE7;color:#aaa`)}${isRevision?NUM(doneRevWt.toFixed(2),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaN):TD("-",`text-align:center;border:1px solid #A7F3D0;background:#DCFCE7;color:#aaa`)}${NUM(doneHrs.toFixed(1),`${SN} #A7F3D0;color:#166534;background:#DCFCE7`,cmpFmlaO)}<td colspan="2" style="border:1px solid #A7F3D0;background:#DCFCE7"></td>`);
         // Remaining - Total minus Completed (Not Yet Started + In Progress)
         const remFmlaL=`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",L${dStart}:L${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",L${dStart}:L${dEnd})`;
-        const remFmlaM=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",M${dStart}:M${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",M${dStart}:M${dEnd})`:"";
-        const remFmlaK=`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",N${dStart}:N${dEnd})`;
+        const remFmlaN=isRevision?`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",N${dStart}:N${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",N${dStart}:N${dEnd})`:"";
+        const remFmlaO=`=SUMIF(J${dStart}:J${dEnd},"Not Yet Started",O${dStart}:O${dEnd})+SUMIF(J${dStart}:J${dEnd},"In Progress",O${dStart}:O${dEnd})`;
         if(showRemaining){
           const remLbl=isMonthly?"Remaining Det.Wt / Hours (Move to Next Month):":"Remaining Det.Wt / Hours (Move to Next Week):";
-          s+=TR(`<td colspan="11" style="${SL} #FECACA;color:#991B1B;background:#FEE2E2">${remLbl}</td>${NUM(remWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaL)}${isRevision?NUM(remRevWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaM):TD("-",`text-align:center;border:1px solid #FECACA;background:#FEE2E2;color:#aaa`)}${NUM(remHrs.toFixed(1),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaK)}<td colspan="2" style="border:1px solid #FECACA;background:#FEE2E2"></td>`);
+          s+=TR(`<td colspan="11" style="${SL} #FECACA;color:#991B1B;background:#FEE2E2">${remLbl}</td>${NUM(remWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaL)}${TD("-",`text-align:center;border:1px solid #FECACA;background:#FEE2E2;color:#aaa`)}${isRevision?NUM(remRevWt.toFixed(2),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaN):TD("-",`text-align:center;border:1px solid #FECACA;background:#FEE2E2;color:#aaa`)}${NUM(remHrs.toFixed(1),`${SN} #FECACA;color:#991B1B;background:#FEE2E2`,remFmlaO)}<td colspan="2" style="border:1px solid #FECACA;background:#FEE2E2"></td>`);
         }
       }
       s+=TR(`<td colspan="${NC}" style="height:14px"></td>`);
@@ -14436,7 +14439,7 @@ export default function App(){
     let from=0;
     const PAGE=1000;
     while(true){
-      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number").order("created_at").range(from,from+PAGE-1);
+      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,est_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number").order("created_at").range(from,from+PAGE-1);
       if(error||!data||data.length===0)break;
       all=all.concat(data);
       if(data.length<PAGE)break;
@@ -14913,7 +14916,7 @@ export default function App(){
         }
         else{pid=exists.id;}
       }
-      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
+      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,est_weight:f.est_weight!==''&&f.est_weight!==null&&f.est_weight!==undefined?parseFloat(f.est_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
       const proj=projects.find(p=>p.id===pid);
       const assigneeUser=users.find(u=>u.username===f.assignee||u.name===f.assignee);
       const checkerUser=f.checker?users.find(u=>u.name===f.checker.split("/")[0].trim()):null;
@@ -14990,6 +14993,7 @@ export default function App(){
       scope:task.scope||"",
       client_sub_date:task.client_sub_date||null,
       det_weight:task.det_weight!=null?String(task.det_weight):"",
+      est_weight:task.est_weight!=null?String(task.est_weight):"",
       hours:task.hours!=null?String(task.hours):"",
       task_remark:task.task_remark||"",
       drawing_number:task.drawing_number||"",
