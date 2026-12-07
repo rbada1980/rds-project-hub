@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-07T09:10:03.040Z",
-  "ist_time": "2026-12-07 14:40:03 IST",
-  "duration_sec": 7.5,
-  "total_synced": 3725,
-  "total_pushed": 1188,
+  "timestamp": "2026-12-07T09:18:03.102Z",
+  "ist_time": "2026-12-07 14:48:03 IST",
+  "duration_sec": 14.5,
+  "total_synced": 3925,
+  "total_pushed": 1388,
   "total_pulled": 2537,
   "total_failed": 6,
   "status": "partial",
@@ -31,7 +31,7 @@
     },
     {
       "table": "tasks",
-      "synced": 1032,
+      "synced": 1232,
       "failed": 0,
       "total": 1232,
       "pulled": 1232
