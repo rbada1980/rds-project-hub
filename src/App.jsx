@@ -15587,7 +15587,7 @@ export default function App(){
   async function editUserFn(id,f){try{const oldUser=users.find(u=>u.id===id)||null;const updates={name:f.name,username:(f.username||"").trim().toLowerCase(),role:f.role,client_name:f.client_name||"",email:f.email||"",is_active:f.is_active!==false,date_of_birth:f.date_of_birth||null,date_of_joining:f.date_of_joining||null};if(f.password&&f.password.trim())updates.password=f.password.trim();const {error}=await supabase.from("users").update(updates).eq("id",id);if(error)throw new Error(error.message);const merged={...(oldUser||{}),id,...updates};await logAudit(me,"user",id,merged.name,null,"update",oldUser,merged);const {data:fresh}=await supabase.from("users").select("*").order("name").limit(2000);if(fresh&&fresh.length>0)su(fresh);else su(us=>us.map(u=>u.id===id?merged:u));showToast("User updated ✓");}catch(e){showToast("Error: "+e.message,false);throw e;}}
   async function delUser(id){const delU=users.find(u=>u.id===id)||null;await logAudit(me,"user",id,delU?.name||id,null,"delete",delU,null);const{data:delRes,error:delErr}=await supabaseAdmin.from("users").delete().eq("id",id).select();if(delErr){showToast("Delete failed: "+delErr.message,false);return;}if(!delRes||delRes.length===0){showToast("Delete failed: record not found.",false);return;}su(us=>us.filter(u=>u.id!==id));showToast("Employee removed ✓");}
   async function addClient(f){
-    const {data,error:insErr}=await supabase.from("clients").insert({name:f.name,email:f.email||"",phone:f.phone||"",address:f.address||"",team_leader:f.team_leader||""}).select().single();
+    const {data,error:insErr}=await supabaseAdmin.from("clients").insert({name:f.name,email:f.email||"",phone:f.phone||"",address:f.address||"",team_leader:f.team_leader||""}).select().single();
     if(insErr)throw new Error(insErr.message);
     if(data)scl(cl=>[...cl,data]);
     // Append this client to each selected team leader's client_name (comma-separated multi-TL)
@@ -15598,7 +15598,7 @@ export default function App(){
         const existing=(tlUser.client_name||"").split(",").map(x=>x.trim()).filter(Boolean);
         if(!existing.map(x=>x.toLowerCase()).includes(f.name.toLowerCase())){
           const updated=[...existing,f.name].join(",");
-          await supabase.from("users").update({client_name:updated,role:"Team Leader"}).eq("id",tlUser.id);
+          await supabaseAdmin.from("users").update({client_name:updated,role:"Team Leader"}).eq("id",tlUser.id);
           su(us=>us.map(u=>u.id===tlUser.id?{...u,client_name:updated,role:"Team Leader"}:u));
         }
       }
@@ -15607,7 +15607,7 @@ export default function App(){
   }
   async function editClient(id,f){
     const oldClient=clients.find(c=>c.id===id);
-    const {data}=await supabase.from("clients").update({name:f.name,email:f.email||"",phone:f.phone||"",address:f.address||"",team_leader:f.team_leader||""}).eq("id",id).select().single();
+    const {data}=await supabaseAdmin.from("clients").update({name:f.name,email:f.email||"",phone:f.phone||"",address:f.address||"",team_leader:f.team_leader||""}).eq("id",id).select().single();
     if(data)scl(cl=>cl.map(c=>c.id===id?data:c));
     // Compute old and new TL name sets
     const oldTLNames=(oldClient?.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean);
@@ -15619,7 +15619,7 @@ export default function App(){
       const oldTL=users.find(u=>u.name===tlName&&u.role==="Team Leader");
       if(oldTL){
         const updated=(oldTL.client_name||"").split(",").map(x=>x.trim()).filter(x=>x.toLowerCase()!==oldClient.name.toLowerCase()).join(",");
-        await supabase.from("users").update({client_name:updated}).eq("id",oldTL.id);
+        await supabaseAdmin.from("users").update({client_name:updated}).eq("id",oldTL.id);
         su(us=>us.map(u=>u.id===oldTL.id?{...u,client_name:updated}:u));
       }
     }
@@ -15630,7 +15630,7 @@ export default function App(){
         const existing=(tlUser.client_name||"").split(",").map(x=>x.trim()).filter(Boolean);
         if(!existing.map(x=>x.toLowerCase()).includes(f.name.toLowerCase())){
           const updated=[...existing,f.name].join(",");
-          await supabase.from("users").update({client_name:updated}).eq("id",tlUser.id);
+          await supabaseAdmin.from("users").update({client_name:updated}).eq("id",tlUser.id);
           su(us=>us.map(u=>u.id===tlUser.id?{...u,client_name:updated}:u));
         }
       }
@@ -15655,12 +15655,12 @@ export default function App(){
     if(existing){
       const updates={username:username.toLowerCase(),client_name:clientName};
       if(password&&password.trim())updates.password=password.trim();
-      const {data,error:upErr}=await supabase.from("users").update(updates).eq("id",existing.id).select().single();
+      const {data,error:upErr}=await supabaseAdmin.from("users").update(updates).eq("id",existing.id).select().single();
       if(upErr)throw new Error(upErr.message);
       if(data)su(us=>us.map(u=>u.id===existing.id?data:u));
       showToast("Portal access updated ✓");
     }else{
-      const {data,error:insErr}=await supabase.from("users").insert({name:clientName,username:username.toLowerCase(),password:password||"Client@RDS2026",role:"Client",client_name:clientName,email:""}).select().single();
+      const {data,error:insErr}=await supabaseAdmin.from("users").insert({name:clientName,username:username.toLowerCase(),password:password||"Client@RDS2026",role:"Client",client_name:clientName,email:""}).select().single();
       if(insErr)throw new Error(insErr.message);
       if(data)su(us=>[...us,data]);
       showToast("Portal account created ✓");
