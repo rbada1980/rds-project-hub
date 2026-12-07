@@ -13882,6 +13882,430 @@ function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,onEdi
   );
 }
 
+// ─── LeavePermissionPage ──────────────────────────────────────────────────────
+function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,today}){
+  const canApprove=isAdmin||isManager||isTeamLeader||isFinance;
+  const initTab=isAdmin?'overview':'apply';
+  const [tab,setTab]=useState(initTab);
+  const [records,setRecords]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [toast,setToast]=useState(null);
+  // Apply form
+  const [fType,setFType]=useState('Leave');
+  const emptyForm={leave_type:'Sick Leave',permission_reason_type:'Late Arrival',start_date:'',end_date:'',start_time:'',end_time:'',reason:''};
+  const [form,setForm]=useState(emptyForm);
+  // Approvals / overview filters
+  const [filterStatus,setFilterStatus]=useState('All');
+  const [filterEmp,setFilterEmp]=useState('All');
+  const [filterType,setFilterType]=useState('All');
+  // Export period
+  const [expPeriod,setExpPeriod]=useState('this_week');
+  const [expStart,setExpStart]=useState(today);
+  const [expEnd,setExpEnd]=useState(today);
+  // Reject modal
+  const [rejectId,setRejectId]=useState(null);
+  const [rejectReason,setRejectReason]=useState('');
+
+  const showToast=(msg,ok=true)=>{setToast({msg,ok});setTimeout(()=>setToast(null),3000);};
+
+  useEffect(()=>{load();},[]);
+
+  async function load(){
+    setLoading(true);
+    try{
+      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?select=*&order=created_at.desc&limit=2000',{headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
+      const d=await r.json();
+      setRecords(Array.isArray(d)?d:[]);
+    }catch(e){console.error(e);}
+    setLoading(false);
+  }
+
+  // Compute duration
+  function calcDays(s,e){if(!s||!e)return 0;const d1=new Date(s),d2=new Date(e);const diff=Math.round((d2-d1)/86400000)+1;return diff>0?diff:0;}
+  function calcHours(st,en){if(!st||!en)return 0;const[sh,sm]=st.split(':').map(Number);const[eh,em]=en.split(':').map(Number);const diff=((eh*60+em)-(sh*60+sm))/60;return diff>0?Math.round(diff*10)/10:0;}
+
+  async function handleSubmit(){
+    if(!form.start_date){showToast('Start date required',false);return;}
+    if(fType==='Leave'&&!form.end_date){showToast('End date required',false);return;}
+    if(fType==='Permission'&&(!form.start_time||!form.end_time)){showToast('Start & end time required',false);return;}
+    setSaving(true);
+    const dur_days=fType==='Leave'?calcDays(form.start_date,form.end_date):null;
+    const dur_hrs=fType==='Permission'?calcHours(form.start_time,form.end_time):null;
+    const payload={employee_name:me.name||me.username||'Unknown',employee_role:me.role||'',type:fType,leave_type:fType==='Leave'?form.leave_type:null,permission_reason_type:fType==='Permission'?form.permission_reason_type:null,start_date:form.start_date,end_date:fType==='Leave'?form.end_date:form.start_date,start_time:fType==='Permission'?form.start_time:null,end_time:fType==='Permission'?form.end_time:null,duration_days:dur_days,duration_hours:dur_hrs,reason:form.reason||'',status:'Pending'};
+    try{
+      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests',{method:'POST',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+      if(r.ok){showToast('Request submitted successfully!');setForm(emptyForm);await load();}
+      else{const e=await r.json();showToast('Error: '+(e.message||'Failed'),false);}
+    }catch(e){showToast('Network error',false);}
+    setSaving(false);
+  }
+
+  async function handleApprove(id){
+    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({status:'Approved',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString()})});
+    if(r.ok){showToast('Approved ✓');await load();}else showToast('Error approving',false);
+  }
+
+  async function handleReject(){
+    if(!rejectReason.trim()){showToast('Please enter rejection reason',false);return;}
+    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+rejectId,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({status:'Rejected',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString(),rejection_reason:rejectReason})});
+    if(r.ok){showToast('Rejected');setRejectId(null);setRejectReason('');await load();}else showToast('Error rejecting',false);
+  }
+
+  async function handleCancel(id){
+    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'DELETE',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
+    if(r.ok){showToast('Request cancelled');await load();}else showToast('Error cancelling',false);
+  }
+
+  // Date range helper for export
+  function getExportRange(){
+    const addD=(ds,n)=>{const[yr,mo,dy]=ds.split('-').map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+    const tue=(ds)=>{const[yr,mo,dy]=ds.split('-').map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));const dow=d.getUTCDay();const back=dow===0?5:dow===1?6:dow-2;d.setUTCDate(d.getUTCDate()-back);return d.toISOString().slice(0,10);};
+    const yr=parseInt(today.slice(0,4)),mo=parseInt(today.slice(5,7));
+    const moStr=today.slice(0,7);
+    const lastDay=new Date(Date.UTC(yr,mo,0)).toISOString().slice(0,10);
+    if(expPeriod==='this_week'){const t=tue(today);return[t,addD(t,6)];}
+    if(expPeriod==='this_month')return[moStr+'-01',lastDay];
+    if(expPeriod==='last_month'){const pd=new Date(Date.UTC(yr,mo-2,1));const ps=pd.toISOString().slice(0,7)+'-01';const pe=new Date(Date.UTC(pd.getUTCFullYear(),pd.getUTCMonth()+1,0)).toISOString().slice(0,10);return[ps,pe];}
+    if(expPeriod==='custom')return[expStart||today,expEnd||today];
+    return[moStr+'-01',lastDay];
+  }
+
+  function exportExcel(rowsToExport,title='Leave & Permission Report'){
+    const fmtD=d=>{if(!d)return'';const s=String(d).slice(0,10);return s.slice(5,7)+'/'+s.slice(8)+'/'+s.slice(0,4);};
+    const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const stBg=s=>s==='Approved'?'#DCFCE7':s==='Rejected'?'#FEE2E2':'#FEF3C7';
+    const stClr=s=>s==='Approved'?'#166534':s==='Rejected'?'#991B1B':'#92400E';
+    const TH=v=>`<th style="background:#1E40AF;color:#fff;border:1px solid #3B82F6;padding:6px 8px;font-size:9pt;text-align:center;white-space:nowrap">${v}</th>`;
+    const TD=(v,sty='')=>`<td style="border:1px solid #E5E7EB;padding:5px 7px;font-size:9pt;vertical-align:top;${sty}">${esc(v)}</td>`;
+    const headers=['S.No','Employee','Role','Type','Leave/Permission Type','Start Date','End Date','Start Time','End Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'];
+    let rows=`<tr>${headers.map(TH).join('')}</tr>`;
+    rowsToExport.forEach((r,i)=>{
+      const dur=r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-');
+      const bg=i%2===0?'':'background:#EFF6FF';
+      rows+=`<tr style="${bg}">${TD(i+1,'text-align:center')}${TD(r.employee_name)}${TD(r.employee_role||'')}${TD(r.type)}${TD(r.type==='Leave'?(r.leave_type||''):( r.permission_reason_type||''))}${TD(fmtD(r.start_date),'text-align:center')}${TD(r.type==='Leave'?fmtD(r.end_date):'-','text-align:center')}${TD(r.type==='Permission'?(r.start_time||'-'):'-','text-align:center')}${TD(r.type==='Permission'?(r.end_time||'-'):'-','text-align:center')}${TD(dur,'text-align:center')}<td style="border:1px solid #E5E7EB;padding:5px 7px;font-size:9pt;white-space:normal">${esc(r.reason||'')}</td>${`<td style="border:1px solid #E5E7EB;padding:5px 7px;font-size:9pt;text-align:center;background:${stBg(r.status)};color:${stClr(r.status)};font-weight:700">${esc(r.status)}</td>`}${TD(r.approved_by||'-')}${TD(r.approved_at?fmtD(r.approved_at.slice(0,10)):'-','text-align:center')}${TD(r.rejection_reason||'-')}</tr>`;
+    });
+    const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"><style>body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}</style></head><body><h2 style="color:#1E3A5F">${esc(title)}</h2><p style="color:#555;font-size:11pt">Generated: ${fmtD(today)} &nbsp;·&nbsp; RDS TechServ</p><table>${rows}</table></body></html>`;
+    const blob=new Blob([html],{type:'application/vnd.ms-excel;charset=utf-8'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`RDS_Leave_Report_${today}.xls`;a.click();URL.revokeObjectURL(url);
+  }
+
+  // Filtered views
+  const myName=me?.name||me?.username||'';
+  const myRecords=records.filter(r=>r.employee_name===myName);
+
+  function applyFilters(arr){
+    let r=[...arr];
+    if(filterStatus!=='All')r=r.filter(x=>x.status===filterStatus);
+    if(filterEmp!=='All')r=r.filter(x=>x.employee_name===filterEmp);
+    if(filterType!=='All')r=r.filter(x=>x.type===filterType);
+    return r;
+  }
+
+  const allEmployeeNames=[...new Set(records.map(r=>r.employee_name))].sort();
+  const approvalRows=canApprove?applyFilters(records):[];
+  const overviewRows=applyFilters(records);
+
+  // Status badge
+  const StBadge=({s})=>{
+    const bg=s==='Approved'?C.green+'22':s==='Rejected'?C.red+'22':'#f59e0b22';
+    const cl=s==='Approved'?C.green:s==='Rejected'?C.red:'#f59e0b';
+    return<span style={{background:bg,color:cl,borderRadius:6,padding:'2px 10px',fontSize:11,fontWeight:700}}>{s}</span>;
+  };
+
+  const inp={width:'100%',background:C.bg,border:`1px solid ${C.border}`,borderRadius:7,padding:'8px 10px',fontSize:13,color:C.t1,fontFamily:'inherit',outline:'none',boxSizing:'border-box'};
+  const sel={...inp,cursor:'pointer'};
+  const lbl={fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:'uppercase',letterSpacing:'.06em',display:'block'};
+
+  const tabs=isAdmin
+    ?[['overview','📋','Overview']]
+    :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals'],['overview','📋','Overview']]:[])] ;
+
+  return(
+    <div style={{padding:'18px 20px',maxWidth:1100,margin:'0 auto'}}>
+      {/* Toast */}
+      {toast&&<div style={{position:'fixed',top:18,right:18,zIndex:9999,background:toast.ok?C.green:C.red,color:'#fff',padding:'10px 20px',borderRadius:10,fontWeight:700,fontSize:13,boxShadow:'0 4px 18px #0005'}}>{toast.msg}</div>}
+      {/* Reject modal */}
+      {rejectId&&<div style={{position:'fixed',inset:0,background:'#0008',zIndex:9000,display:'flex',alignItems:'center',justifyContent:'center'}}>
+        <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:12,padding:24,width:380}}>
+          <div style={{fontWeight:700,fontSize:15,color:C.t1,marginBottom:12}}>Reject Request</div>
+          <label style={lbl}>Rejection Reason *</label>
+          <textarea value={rejectReason} onChange={e=>setRejectReason(e.target.value)} rows={3} placeholder="Enter reason for rejection…" style={{...inp,resize:'vertical',marginBottom:14}}/>
+          <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
+            <button onClick={()=>{setRejectId(null);setRejectReason('');}} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:7,padding:'7px 14px',cursor:'pointer',color:C.t2,fontFamily:'inherit',fontSize:13}}>Cancel</button>
+            <button onClick={handleReject} style={{background:C.red,color:'#fff',border:'none',borderRadius:7,padding:'7px 16px',cursor:'pointer',fontWeight:700,fontFamily:'inherit',fontSize:13}}>Confirm Reject</button>
+          </div>
+        </div>
+      </div>}
+
+      <div style={{display:'flex',gap:6,marginBottom:20,borderBottom:`1px solid ${C.border}`,paddingBottom:0}}>
+        {tabs.map(([k,ic,lb])=>(
+          <button key={k} onClick={()=>setTab(k)} style={{background:'none',border:'none',borderBottom:`2px solid ${tab===k?C.accent:'transparent'}`,padding:'8px 14px',cursor:'pointer',fontWeight:700,fontSize:13,color:tab===k?C.accent:C.t3,fontFamily:'inherit',transition:'all .15s'}}>{ic} {lb}</button>
+        ))}
+      </div>
+
+      {/* ── APPLY TAB ── */}
+      {tab==='apply'&&!isAdmin&&(
+        <div style={{maxWidth:600}}>
+          <div style={{display:'flex',gap:0,marginBottom:20,background:C.surface,borderRadius:8,padding:4,width:'fit-content'}}>
+            {['Leave','Permission'].map(t=>(
+              <button key={t} onClick={()=>setFType(t)} style={{background:fType===t?C.accent:'none',color:fType===t?'#fff':C.t2,border:'none',borderRadius:6,padding:'7px 22px',cursor:'pointer',fontWeight:700,fontSize:13,fontFamily:'inherit',transition:'all .15s'}}>{t}</button>
+            ))}
+          </div>
+          <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:12,padding:20,display:'flex',flexDirection:'column',gap:14}}>
+            {fType==='Leave'?(
+              <>
+                <div>
+                  <label style={lbl}>Leave Type *</label>
+                  <select value={form.leave_type} onChange={e=>setForm(p=>({...p,leave_type:e.target.value}))} style={sel}>
+                    {['Sick Leave','Casual Leave','Earned Leave','Emergency Leave','Other'].map(o=><option key={o}>{o}</option>)}
+                  </select>
+                </div>
+                <div style={{display:'flex',gap:12}}>
+                  <div style={{flex:1}}>
+                    <label style={lbl}>Start Date *</label>
+                    <input type="date" value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
+                  </div>
+                  <div style={{flex:1}}>
+                    <label style={lbl}>End Date *</label>
+                    <input type="date" value={form.end_date} onChange={e=>setForm(p=>({...p,end_date:e.target.value}))} style={inp}/>
+                  </div>
+                </div>
+                {form.start_date&&form.end_date&&<div style={{background:C.accent+'18',border:`1px solid ${C.accent}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.accent,fontWeight:700}}>Duration: {calcDays(form.start_date,form.end_date)} day(s)</div>}
+              </>
+            ):(
+              <>
+                <div>
+                  <label style={lbl}>Reason Type *</label>
+                  <select value={form.permission_reason_type} onChange={e=>setForm(p=>({...p,permission_reason_type:e.target.value}))} style={sel}>
+                    {['Late Arrival','Early Departure','Going Out','Medical','Other'].map(o=><option key={o}>{o}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={lbl}>Date *</label>
+                  <input type="date" value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
+                </div>
+                <div style={{display:'flex',gap:12}}>
+                  <div style={{flex:1}}>
+                    <label style={lbl}>Start Time *</label>
+                    <input type="time" value={form.start_time} onChange={e=>setForm(p=>({...p,start_time:e.target.value}))} style={inp}/>
+                  </div>
+                  <div style={{flex:1}}>
+                    <label style={lbl}>End Time *</label>
+                    <input type="time" value={form.end_time} onChange={e=>setForm(p=>({...p,end_time:e.target.value}))} style={inp}/>
+                  </div>
+                </div>
+                {form.start_time&&form.end_time&&<div style={{background:C.teal+'18',border:`1px solid ${C.teal}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.teal,fontWeight:700}}>Duration: {calcHours(form.start_time,form.end_time)} hour(s)</div>}
+              </>
+            )}
+            <div>
+              <label style={lbl}>Reason / Notes</label>
+              <textarea value={form.reason} onChange={e=>setForm(p=>({...p,reason:e.target.value}))} rows={3} placeholder="Brief description of your request…" style={{...inp,resize:'vertical'}}/>
+            </div>
+            <button onClick={handleSubmit} disabled={saving} style={{background:C.accent,color:'#fff',border:'none',borderRadius:8,padding:'10px 24px',fontWeight:700,fontSize:14,cursor:saving?'not-allowed':'pointer',fontFamily:'inherit',opacity:saving?0.6:1,alignSelf:'flex-start'}}>
+              {saving?'Submitting…':'Submit Request'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── MY REQUESTS TAB ── */}
+      {tab==='my_requests'&&!isAdmin&&(
+        <div>
+          <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:14,flexWrap:'wrap'}}>
+            <span style={{fontWeight:700,color:C.t1,fontSize:14}}>My Leave & Permission History</span>
+            <span style={{background:C.accent+'22',color:C.accent,borderRadius:6,padding:'2px 10px',fontSize:12,fontWeight:700}}>{myRecords.length} total</span>
+            <div style={{marginLeft:'auto',display:'flex',gap:8}}>
+              {/* Export my records */}
+              <select value={expPeriod} onChange={e=>setExpPeriod(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+                <option value="this_week">This Week</option>
+                <option value="this_month">This Month</option>
+                <option value="last_month">Last Month</option>
+                <option value="custom">Custom</option>
+              </select>
+              {expPeriod==='custom'&&<><input type="date" value={expStart} onChange={e=>setExpStart(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/><input type="date" value={expEnd} onChange={e=>setExpEnd(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/></>}
+              <button onClick={()=>{const[s,e]=getExportRange();const filtered=myRecords.filter(r=>(r.start_date||'')>=s&&(r.start_date||'')<=e);exportExcel(filtered,`My Leave Report - ${myName}`);}} style={{background:C.green,color:'#fff',border:'none',borderRadius:7,padding:'5px 14px',cursor:'pointer',fontWeight:700,fontSize:12,fontFamily:'inherit'}}>⬇ Export Excel</button>
+            </div>
+          </div>
+          {loading?<div style={{color:C.t3,padding:20}}>Loading…</div>:myRecords.length===0?<div style={{color:C.t3,padding:20,textAlign:'center'}}>No requests yet.</div>:(
+            <div style={{overflowX:'auto'}}>
+              <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+                <thead>
+                  <tr style={{background:C.surface}}>
+                    {['Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Rejection Reason'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
+                    <th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {myRecords.map((r,i)=>(
+                    <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                        {r.status==='Pending'&&<button onClick={()=>handleCancel(r.id)} style={{background:C.red+'22',color:C.red,border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>Cancel</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── APPROVALS TAB ── */}
+      {tab==='approvals'&&canApprove&&!isAdmin&&(
+        <div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:14,alignItems:'center'}}>
+            <span style={{fontWeight:700,color:C.t1,fontSize:14}}>Pending Approvals</span>
+            {['All','Pending','Approved','Rejected'].map(s=>(
+              <button key={s} onClick={()=>setFilterStatus(s)} style={{background:filterStatus===s?C.accent:C.surface,color:filterStatus===s?'#fff':C.t2,border:`1px solid ${filterStatus===s?C.accent:C.border}`,borderRadius:6,padding:'4px 12px',cursor:'pointer',fontSize:12,fontWeight:600,fontFamily:'inherit'}}>{s}</button>
+            ))}
+            <select value={filterEmp} onChange={e=>setFilterEmp(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+              <option value="All">All Employees</option>
+              {allEmployeeNames.map(n=><option key={n}>{n}</option>)}
+            </select>
+            <select value={filterType} onChange={e=>setFilterType(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+              <option value="All">All Types</option>
+              <option>Leave</option>
+              <option>Permission</option>
+            </select>
+          </div>
+          {loading?<div style={{color:C.t3,padding:20}}>Loading…</div>:approvalRows.length===0?<div style={{color:C.t3,padding:20,textAlign:'center'}}>No requests found.</div>:(
+            <div style={{overflowX:'auto'}}>
+              <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+                <thead>
+                  <tr style={{background:C.surface}}>
+                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Action'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {approvalRows.map((r,i)=>(
+                    <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:160,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,fontSize:11}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                        {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
+                          <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓ Approve</button>
+                          <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗ Reject</button>
+                        </div>}
+                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>—</span>}
+                        {r.status==='Pending'&&r.employee_name===myName&&<span style={{color:C.t3,fontSize:11}}>Own request</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── OVERVIEW TAB (admin read-only + manager/HR/TL) ── */}
+      {tab==='overview'&&(isAdmin||canApprove)&&(
+        <div>
+          {/* Summary cards */}
+          {(()=>{
+            const all=records;
+            const pend=all.filter(r=>r.status==='Pending').length;
+            const appr=all.filter(r=>r.status==='Approved').length;
+            const rej=all.filter(r=>r.status==='Rejected').length;
+            const todayOn=all.filter(r=>r.status==='Approved'&&r.type==='Leave'&&r.start_date<=today&&(r.end_date||r.start_date)>=today);
+            return(
+              <div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:18}}>
+                {[['Total Requests',all.length,C.accent],['Pending',pend,'#f59e0b'],['Approved',appr,C.green],['Rejected',rej,C.red],['On Leave Today',todayOn.length,'#8b5cf6']].map(([lb,v,cl])=>(
+                  <div key={lb} style={{background:C.surface,border:`1px solid ${cl}44`,borderRadius:10,padding:'12px 18px',minWidth:120,flex:1}}>
+                    <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:4}}>{lb}</div>
+                    <div style={{fontSize:24,fontWeight:800,color:cl}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+          {/* Filters + Export */}
+          <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:14,alignItems:'center'}}>
+            {['All','Pending','Approved','Rejected'].map(s=>(
+              <button key={s} onClick={()=>setFilterStatus(s)} style={{background:filterStatus===s?C.accent:C.surface,color:filterStatus===s?'#fff':C.t2,border:`1px solid ${filterStatus===s?C.accent:C.border}`,borderRadius:6,padding:'4px 12px',cursor:'pointer',fontSize:12,fontWeight:600,fontFamily:'inherit'}}>{s}</button>
+            ))}
+            <select value={filterEmp} onChange={e=>setFilterEmp(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+              <option value="All">All Employees</option>
+              {allEmployeeNames.map(n=><option key={n}>{n}</option>)}
+            </select>
+            <select value={filterType} onChange={e=>setFilterType(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+              <option value="All">All Types</option>
+              <option>Leave</option>
+              <option>Permission</option>
+            </select>
+            <div style={{marginLeft:'auto',display:'flex',gap:8,alignItems:'center'}}>
+              <select value={expPeriod} onChange={e=>setExpPeriod(e.target.value)} style={{...sel,width:'auto',fontSize:12,padding:'5px 8px'}}>
+                <option value="this_week">This Week</option>
+                <option value="this_month">This Month</option>
+                <option value="last_month">Last Month</option>
+                <option value="custom">Custom</option>
+              </select>
+              {expPeriod==='custom'&&<><input type="date" value={expStart} onChange={e=>setExpStart(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/><input type="date" value={expEnd} onChange={e=>setExpEnd(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/></>}
+              <button onClick={()=>{const[s,e]=getExportRange();const filtered=overviewRows.filter(r=>(r.start_date||'')>=s&&(r.start_date||'')<=e);exportExcel(filtered,'Leave & Permission Overview');}} style={{background:C.green,color:'#fff',border:'none',borderRadius:7,padding:'5px 14px',cursor:'pointer',fontWeight:700,fontSize:12,fontFamily:'inherit'}}>⬇ Export Excel</button>
+            </div>
+          </div>
+          {loading?<div style={{color:C.t3,padding:20}}>Loading…</div>:overviewRows.length===0?<div style={{color:C.t3,padding:20,textAlign:'center'}}>No records found.</div>:(
+            <div style={{overflowX:'auto'}}>
+              <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+                <thead>
+                  <tr style={{background:C.surface}}>
+                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
+                    {!isAdmin&&<th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {overviewRows.map((r,i)=>(
+                    <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{r.type==='Leave'?(r.duration_days!=null?r.duration_days+'d':'-'):(r.duration_hours!=null?r.duration_hours+'h':'-')}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:160,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11,whiteSpace:'nowrap'}}>{r.approved_at?r.approved_at.slice(0,10):'-'}</td>
+                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
+                      {!isAdmin&&<td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                        {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
+                          <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓</button>
+                          <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗</button>
+                        </div>}
+                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>—</span>}
+                        {r.status==='Pending'&&r.employee_name===myName&&<span style={{color:C.t3,fontSize:11}}>Own</span>}
+                      </td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App(){
   useEffect(()=>{
     document.body.style.margin="0";
@@ -14439,7 +14863,7 @@ export default function App(){
     let from=0;
     const PAGE=1000;
     while(true){
-      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,est_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number").order("created_at").range(from,from+PAGE-1);
+      const {data,error}=await supabase.from("tasks").select("id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number").order("created_at").range(from,from+PAGE-1);
       if(error||!data||data.length===0)break;
       all=all.concat(data);
       if(data.length<PAGE)break;
@@ -14916,7 +15340,7 @@ export default function App(){
         }
         else{pid=exists.id;}
       }
-      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,est_weight:f.est_weight!==''&&f.est_weight!==null&&f.est_weight!==undefined?parseFloat(f.est_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
+      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
       const proj=projects.find(p=>p.id===pid);
       const assigneeUser=users.find(u=>u.username===f.assignee||u.name===f.assignee);
       const checkerUser=f.checker?users.find(u=>u.name===f.checker.split("/")[0].trim()):null;
@@ -15160,7 +15584,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leave & Perm"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leave & Perm"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leave & Perm"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leave & Perm"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leave & Perm"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -15231,7 +15655,7 @@ export default function App(){
               const hr=new Date().getHours();
               const greet=hr<12?"Good Morning":hr<17?"Good Afternoon":"Good Evening";
               const dateStr=(()=>{const s=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return new Date().toLocaleDateString("en-US",{timeZone:"Asia/Kolkata",weekday:"long"})+", "+s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
-              const pageLabel=view==="dashboard"?`Welcome back to the RDS TechServ ${portalName} Portal.`:view==="kanban"?"Kanban Board":view==="analytics"?"Analytics & Reporting":view==="clientfeedback"?"🏢 Client Feedback":view==="backup"?"Backup, Disaster Recovery & Business Continuity":view==="submissions"?"📬 Submission List":view==="clientprojects"?`${activeClient} - Projects`:activePid?`Project: ${projects.find(p=>p.id===activePid)?.name||""}`: "Task List";
+              const pageLabel=view==="dashboard"?`Welcome back to the RDS TechServ ${portalName} Portal.`:view==="kanban"?"Kanban Board":view==="analytics"?"Analytics & Reporting":view==="clientfeedback"?"🏢 Client Feedback":view==="backup"?"Backup, Disaster Recovery & Business Continuity":view==="submissions"?"📬 Submission List":view==="leaves"?"🗓 Leave & Permission":view==="clientprojects"?`${activeClient} - Projects`:activePid?`Project: ${projects.find(p=>p.id===activePid)?.name||""}`: "Task List";
               return(<>
                 <h1 className="rds-greeting" style={{margin:0,fontSize:24,fontWeight:800,color:C.t1}}>{greet}, {displayName} 👋</h1>
                 <p className="rds-page-sub" style={{margin:"3px 0 0",color:C.t2,fontSize:13,fontWeight:500}}>{pageLabel}</p>
@@ -16219,6 +16643,9 @@ export default function App(){
         )}
         {view==="timings"&&!isClient&&(
           <TimingsPage me={me} tasks={tasks} projects={accessibleProjects} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isClient={isClient} isFinance={isFinance}/>
+        )}
+        {view==="leaves"&&!isClient&&(
+          <LeavePermissionPage me={me} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} today={today}/>
         )}
         {view==="clientfeedback"&&(isAdmin||isManager||isTeamLeader)&&(
           <ClientFeedbackPage tasks={tasks} projects={accessibleProjects} users={users} onEditTask={t=>{set(t);stm(true);}}/>
