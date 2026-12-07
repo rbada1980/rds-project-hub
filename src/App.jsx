@@ -5809,24 +5809,19 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   const [period,setPeriod]=useState(initialPeriod);
   const [customStart,setCustomStart]=useState(initialCustomStart||today);
   const [customEnd,setCustomEnd]=useState(initialCustomEnd||today);
-  const [activeDept,setActiveDept]=useState(department);
-  const [customDepts,setCustomDepts]=useState([]); // multi-select dept keys when activeDept==="Custom"
+  const [selDepts,setSelDepts]=useState(department==="All"?[]:department?[department]:[]); // [] = All
   const [filterMode,setFilterMode]=useState(null); // null | "client" | "project"
   const [filterSel,setFilterSel]=useState(null); // selected client name or project id
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const ALL_DEPTS=[{key:"Rebar",icon:"🔩",color:"#f97316"},{key:"Rebar Estimation",icon:"📐",color:"#e11d48"},{key:"Tekla",icon:"🖥",color:"#8b5cf6"},{key:"Precast",icon:"🏗",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",color:"#06b6d4"},{key:"MEP",icon:"⚙️",color:"#ec4899"}];
-  function toggleCustomDept(key){setCustomDepts(prev=>prev.includes(key)?prev.filter(k=>k!==key):[...prev,key]);}
+  function toggleDept(key){setSelDepts(prev=>prev.includes(key)?prev.filter(k=>k!==key):[...prev,key]);}
+  const activeDept=selDepts.length===0?"All":selDepts.length===1?selDepts[0]:"Multi"; // compat alias
   // Filter tasks by department — based on PROJECT's dept_type field, not user roles
   const dTasks=useMemo(()=>{
-    if(activeDept==="All")return tasks;
-    if(activeDept==="Custom"){
-      if(customDepts.length===0)return tasks;
-      const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).some(d=>customDepts.includes(d))).map(p=>p.id));
-      return tasks.filter(t=>deptProjectIds.has(t.project_id));
-    }
-    const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).includes(activeDept)).map(p=>p.id));
+    if(selDepts.length===0)return tasks;
+    const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).some(d=>selDepts.includes(d))).map(p=>p.id));
     return tasks.filter(t=>deptProjectIds.has(t.project_id));
-  },[tasks,projects,activeDept,customDepts]);
+  },[tasks,projects,selDepts]);
   // UTC-safe helpers - avoids timezone shift in .toISOString() (critical for IST/UTC+5:30)
   const addD=(ds,n)=>{const[yr,mo,dy]=ds.split("-").map(Number);const d=new Date(Date.UTC(yr,mo-1,dy));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const fmtD2=d=>{if(!d)return"";const s=String(d).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
@@ -6001,7 +5996,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     });
 
     // Build main HTML (expressions evaluated left-to-right, so rn stays sequential)
-    const deptLabel=activeDept==="All"?"All Departments":activeDept==="Custom"?(customDepts.length>0?customDepts.join(" + ")+" Departments":"Custom Departments"):activeDept+" Department";
+    const deptLabel=selDepts.length===0?"All Departments":selDepts.length===1?selDepts[0]+" Department":selDepts.join(" + ")+" Departments";
     const rptTitle=isMonthly
       ?`RDS TechServ - ${deptLabel} Monthly Project Status Report`
       :`RDS TechServ - ${deptLabel} Weekly Project Status Report`;
@@ -6072,35 +6067,30 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   );};
   const periodLabel=period==="last_week"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:period==="custom"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:`${fmtD2(curStart)} (Tue) → ${fmtD2(curEnd)} (Mon)`;
   return(
-    <Modal title={`🗓 Weekly Report${activeDept==="All"?"":" - "+(activeDept==="Custom"?customDepts.length>0?customDepts.join(" + ")+" Dept":"Custom":activeDept+" Dept")}`} onClose={onClose} wide>
-      {/* Department tabs */}
-      <div style={{display:"flex",gap:6,marginBottom:activeDept==="Custom"?10:16,borderBottom:`1px solid ${C.border}`,paddingBottom:10,flexWrap:"wrap"}}>
-        {[{key:"All",icon:"🏢",label:"All",color:"#3b82f6"},{key:"Rebar",icon:"🔩",label:"Rebar",color:"#f97316"},{key:"Rebar Estimation",icon:"📐",label:"Rebar Est.",color:"#e11d48"},{key:"Tekla",icon:"🖥",label:"Tekla",color:"#8b5cf6"},{key:"Precast",icon:"🏗",label:"Precast",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",label:"Cobiox",color:"#06b6d4"},{key:"MEP",icon:"⚙️",label:"MEP",color:"#ec4899"},{key:"Custom",icon:"🎛",label:"Custom",color:"#6366f1"}].map(d=>(
-          <button key={d.key} onClick={()=>{setActiveDept(d.key);if(d.key!=="Custom")setCustomDepts([]);}} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${activeDept===d.key?d.color:C.border}`,background:activeDept===d.key?d.color+"18":C.surface,color:activeDept===d.key?d.color:C.t2,display:"flex",alignItems:"center",gap:5,transition:"all .15s",whiteSpace:"nowrap"}}>
-            <span>{d.icon}</span><span>{d.label}</span>
+    <Modal title={`🗓 Weekly Report${selDepts.length===0?"":" — "+selDepts.join(" + ")}`} onClose={onClose} wide>
+      {/* Department multi-select tabs */}
+      <div style={{marginBottom:14}}>
+        <div style={{fontSize:11,fontWeight:700,color:C.t3,letterSpacing:".06em",textTransform:"uppercase",marginBottom:8}}>Select Department(s) — tick one or more</div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6,borderBottom:`1px solid ${C.border}`,paddingBottom:12}}>
+          {/* All button — clears selection */}
+          <button onClick={()=>setSelDepts([])} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${selDepts.length===0?"#3b82f6":C.border}`,background:selDepts.length===0?"#3b82f618":C.surface,color:selDepts.length===0?"#3b82f6":C.t2,display:"flex",alignItems:"center",gap:5,transition:"all .15s",whiteSpace:"nowrap"}}>
+            <span>🏢</span><span>All</span>
           </button>
-        ))}
-      </div>
-      {/* Custom dept multi-select panel */}
-      {activeDept==="Custom"&&(
-        <div style={{background:C.surface,border:`1px solid #6366f155`,borderRadius:10,padding:"12px 16px",marginBottom:14}}>
-          <div style={{fontSize:11,fontWeight:700,color:"#6366f1",letterSpacing:".06em",textTransform:"uppercase",marginBottom:10}}>🎛 Select Departments to Combine</div>
-          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
-            {ALL_DEPTS.map(d=>{
-              const sel=customDepts.includes(d.key);
-              return(
-                <div key={d.key} onClick={()=>toggleCustomDept(d.key)} style={{display:"flex",alignItems:"center",gap:7,padding:"7px 14px",borderRadius:8,cursor:"pointer",border:`2px solid ${sel?d.color:C.border}`,background:sel?d.color+"18":C.bg,color:sel?d.color:C.t2,fontWeight:sel?700:500,fontSize:13,transition:"all .15s",userSelect:"none"}}>
-                  <span style={{fontSize:16,width:20,height:20,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:4,background:sel?d.color:"transparent",border:`1px solid ${sel?d.color:C.border}`,color:sel?"#fff":"transparent",fontSize:12,fontWeight:900}}>{sel?"✓":""}</span>
-                  <span>{d.icon}</span>
-                  <span>{d.key}</span>
-                </div>
-              );
-            })}
-          </div>
-          {customDepts.length<2&&<div style={{fontSize:11,color:"#f59e0b",marginTop:8,fontWeight:600}}>⚠ Select at least 2 departments to generate a combined report</div>}
-          {customDepts.length>=2&&<div style={{fontSize:11,color:"#22c55e",marginTop:8,fontWeight:600}}>✓ Will combine: {customDepts.join(" + ")}</div>}
+          {ALL_DEPTS.map(d=>{
+            const ticked=selDepts.includes(d.key);
+            return(
+              <button key={d.key} onClick={()=>toggleDept(d.key)} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${ticked?d.color:C.border}`,background:ticked?d.color+"18":C.surface,color:ticked?d.color:C.t2,display:"flex",alignItems:"center",gap:6,transition:"all .15s",whiteSpace:"nowrap",position:"relative"}}>
+                {/* checkbox tick */}
+                <span style={{width:15,height:15,borderRadius:3,border:`2px solid ${ticked?d.color:C.t3}`,background:ticked?d.color:"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,transition:"all .15s"}}>
+                  {ticked&&<span style={{color:"#fff",fontSize:10,fontWeight:900,lineHeight:1}}>✓</span>}
+                </span>
+                <span>{d.icon}</span><span>{d.key}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
+        {selDepts.length>1&&<div style={{fontSize:11,color:"#22c55e",marginTop:6,fontWeight:600}}>✓ Combined: {selDepts.join(" + ")} ({selDepts.length} departments)</div>}
+      </div>
       <div style={{marginBottom:14}}>
         <div style={{fontSize:12,fontWeight:700,color:C.t3,marginBottom:6,textTransform:"uppercase",letterSpacing:".06em"}}>Select Period</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
@@ -6173,8 +6163,8 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
             </button>
           );
         })()}
-        <button onClick={()=>doExcel()} disabled={activeDept==="Custom"&&customDepts.length<2} style={{...SBtn,display:"flex",alignItems:"center",gap:7,opacity:activeDept==="Custom"&&customDepts.length<2?0.4:1,cursor:activeDept==="Custom"&&customDepts.length<2?"not-allowed":"pointer"}}>
-          {activeDept==="Custom"?`⬇ Download Combined (${customDepts.length} Depts)`:"⬇ Download All"}
+        <button onClick={()=>doExcel()} style={{...SBtn,display:"flex",alignItems:"center",gap:7}}>
+          {selDepts.length>1?`⬇ Download Combined (${selDepts.length} Depts)`:selDepts.length===1?`⬇ Download ${selDepts[0]}`:"⬇ Download All"}
         </button>
       </div>
     </Modal>
