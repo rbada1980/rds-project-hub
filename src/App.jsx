@@ -62,7 +62,7 @@ const ALL_STATUSES=["Not Yet Started","In Progress","Completed","On Hold"];
 let STATUS_CLR={"To Do":C.t3,"Not Yet Started":C.t3,"In Progress":C.blue,"Done":C.green,"To Be Started":C.t3,"Completed":C.green,"On Hold":C.red};
 let PRI_CLR={High:C.red,Medium:C.yellow,Low:C.green};
 const PROJECT_COLORS=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b"];
-const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"},Cobiox:{color:"#06b6d4",icon:"🏢"},MEP:{color:"#ec4899",icon:"⚙️"}};
+const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"},Cobiox:{color:"#06b6d4",icon:"🏢"},MEP:{color:"#ec4899",icon:"⚙️"},"Rebar Estimation":{color:"#e11d48",icon:"📐"}};
 const getStatusColor=s=>STATUS_CLR[s]||C.t3;
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
 // Task is effectively done if DB status is Done/Completed OR both detailer+checker are done (auto-computed Completed)
@@ -6069,7 +6069,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
     <Modal title={`🗓 Weekly Report${activeDept==="All"?"":" - "+activeDept+" Dept"}`} onClose={onClose} wide>
       {/* Department tabs */}
       <div style={{display:"flex",gap:6,marginBottom:16,borderBottom:`1px solid ${C.border}`,paddingBottom:12}}>
-        {[{key:"All",icon:"🏢",label:"All Departments",color:"#3b82f6"},{key:"Rebar",icon:"🔩",label:"Rebar",color:"#f97316"},{key:"Tekla",icon:"🖥",label:"Tekla",color:"#8b5cf6"},{key:"Precast",icon:"🏗",label:"Precast",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",label:"Cobiox",color:"#06b6d4"},{key:"MEP",icon:"⚙️",label:"MEP",color:"#ec4899"}].map(d=>(
+        {[{key:"All",icon:"🏢",label:"All Departments",color:"#3b82f6"},{key:"Rebar",icon:"🔩",label:"Rebar",color:"#f97316"},{key:"Rebar Estimation",icon:"📐",label:"Rebar Estimation",color:"#e11d48"},{key:"Tekla",icon:"🖥",label:"Tekla",color:"#8b5cf6"},{key:"Precast",icon:"🏗",label:"Precast",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",label:"Cobiox",color:"#06b6d4"},{key:"MEP",icon:"⚙️",label:"MEP",color:"#ec4899"}].map(d=>(
           <button key={d.key} onClick={()=>setActiveDept(d.key)} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${activeDept===d.key?d.color:C.border}`,background:activeDept===d.key?d.color+"18":C.surface,color:activeDept===d.key?d.color:C.t2,display:"flex",alignItems:"center",gap:5,transition:"all .15s",whiteSpace:"nowrap"}}>
             <span>{d.icon}</span><span>{d.label}</span>
           </button>
@@ -15906,6 +15906,7 @@ export default function App(){
                       const depts=[
                         {key:"All",label:"All Departments",icon:"🏢",color:"#3b82f6"},
                         {key:"Rebar",label:"Rebar Department",icon:"🔩",color:"#f97316"},
+                        {key:"Rebar Estimation",label:"Rebar Estimation Department",icon:"📐",color:"#e11d48"},
                         {key:"Tekla",label:"Tekla Department",icon:"🖥",color:"#8b5cf6"},
                         {key:"Precast",label:"Precast Department",icon:"🏗",color:"#14b8a6"},
                         {key:"Cobiox",label:"Cobiox Department",icon:"🏢",color:"#06b6d4"},
