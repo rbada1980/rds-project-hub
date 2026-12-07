@@ -2170,6 +2170,7 @@ function WorkAnniversaryBanner({me,users,today}){
     </div>
   );
 }
+class ErrBound extends React.Component{constructor(p){super(p);this.state={err:null};}static getDerivedStateFromError(e){return{err:e};}componentDidCatch(e,i){console.error("Dashboard error:",e,i);}render(){if(this.state.err)return(<div style={{padding:40,textAlign:"center",color:"#ef4444",fontFamily:"inherit"}}><div style={{fontSize:28,marginBottom:8}}>⚠️</div><div style={{fontSize:16,fontWeight:700,marginBottom:4}}>Something went wrong</div><div style={{fontSize:12,color:"#b0bfcc",marginBottom:16}}>{this.state.err.message}</div><button onClick={()=>this.setState({err:null})} style={{padding:"8px 24px",background:"#6366f1",color:"#fff",border:"none",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:700,fontSize:14}}>Retry</button></div>);return this.props.children;}}
 function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject,users}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const isMobile=useMobile();
@@ -2198,10 +2199,10 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
     <div>
       {/* Header */}
       <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${C.accent}11 100%)`,border:`1px solid ${C.accent}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",borderLeft:`4px solid ${C.accent}`}}>
-        <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.accent+"22",border:`2px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:800,color:C.accent}}>{me.name[0]}</div>
+        <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.accent+"22",border:`2px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:800,color:C.accent}}>{(me.name||"?")[0]}</div>
         <div style={{flex:1,minWidth:0}}>
           <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>My Dashboard</h2>
-          <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · {me.role} · {total} task{total!==1?"s":""} assigned</p>
+          <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name||me.username} · {me.role} · {total} task{total!==1?"s":""} assigned</p>
         </div>
         <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap",alignItems:"center"}}>
           <div style={{background:"#f97316"+"15",border:`1px solid ${"#f97316"}33`,borderRadius:10,padding:"10px 16px",minWidth:64,textAlign:"center"}}>
@@ -16063,12 +16064,14 @@ export default function App(){
           </>
         )}
         {view==="dashboard"&&!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&!isFinance&&(
+          <ErrBound>
           <UserDashboard
             me={me} tasks={tasks} projects={accessibleProjects} clients={clients} today={today}
             users={users}
             onEditTask={()=>{}}
             onViewProject={pid=>navTo('list',pid)}
           />
+          </ErrBound>
         )}
         {view==="dashboard"&&isClient&&(
           <ClientDashboard
