@@ -14094,7 +14094,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div>
                   <label style={lbl}>Leave Type *</label>
                   <select value={form.leave_type} onChange={e=>setForm(p=>({...p,leave_type:e.target.value}))} style={sel}>
-                    {['Sick Leave','Casual Leave','Earned Leave','Emergency Leave','Other'].map(o=><option key={o}>{o}</option>)}
+                    {['Sick Leave','Casual Leave','Earned Leave','Emergency Leave'].map(o=><option key={o}>{o}</option>)}
                   </select>
                 </div>
                 <div style={{display:'flex',gap:12}}>
@@ -14114,7 +14114,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div>
                   <label style={lbl}>Reason Type *</label>
                   <select value={form.permission_reason_type} onChange={e=>setForm(p=>({...p,permission_reason_type:e.target.value}))} style={sel}>
-                    {['Late Arrival','Early Departure','Going Out','Medical','Other'].map(o=><option key={o}>{o}</option>)}
+                    {['Late Arrival','Early Departure','Going Out','Medical'].map(o=><option key={o}>{o}</option>)}
                   </select>
                 </div>
                 <div>
