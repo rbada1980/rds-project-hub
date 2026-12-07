@@ -8142,29 +8142,57 @@ function CommandPalette({projects,tasks,users,clients,onNav,onClose,starredTasks
 // ─── AttendanceBar ───────────────────────────────────────────────────────────
 function AttendanceBar({attRec,attBreak,onStartBreak,onEndBreak,onClockOut,onClockIn,canClockInOnline=false}){
   const [tick,setTick]=useState(0);
+  const [syncing,setSyncing]=useState(false);
+  const [syncMsg,setSyncMsg]=useState('');
   useEffect(()=>{
     if(!attRec||attRec.logout_at)return;
     const id=setInterval(()=>setTick(t=>t+1),1000);
     return()=>clearInterval(id);
   },[attRec]);
+  async function doSync(){
+    setSyncing(true);setSyncMsg('');
+    try{
+      const r=await fetch(LOCAL_BASE+'/api/sync-now',{method:'POST'});
+      const j=await r.json();
+      setSyncMsg(j.ok?'✅ Synced':'❌ Failed');
+    }catch(e){setSyncMsg('❌ Error');}
+    setSyncing(false);
+    setTimeout(()=>setSyncMsg(''),3000);
+  }
+  const SyncBtn=()=>IS_LOCAL?(
+    <button onClick={doSync} disabled={syncing} title="Sync attendance to online"
+      style={{background:"transparent",color:"#6366f1",border:"1px solid #6366f166",borderRadius:8,padding:"5px 10px",fontSize:12,cursor:syncing?"not-allowed":"pointer",fontFamily:"inherit",fontWeight:600,opacity:syncing?0.6:1}}>
+      {syncing?"⏳":"🔄"} {syncMsg||"Sync"}
+    </button>
+  ):null;
   // Employees: block clock-in on online site. Manager/TL/HR: allow online clock-in.
   const blockOnline=!IS_LOCAL&&!canClockInOnline;
   if(!attRec){
-    if(blockOnline)return null;
+    if(blockOnline)return(
+      <span style={{fontSize:12,color:"#6366f1",background:"#6366f118",border:"1px solid #6366f144",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Office network only</span>
+    );
     return(
-      <button onClick={onClockIn}
-        style={{background:"#22c55e22",color:"#22c55e",border:"1px solid #22c55e55",borderRadius:8,padding:"6px 16px",fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:700,display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
-        🟢 Login
-      </button>
+      <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+        <button onClick={onClockIn}
+          style={{background:"#22c55e22",color:"#22c55e",border:"1px solid #22c55e55",borderRadius:8,padding:"6px 16px",fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:700,display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+          🟢 Login
+        </button>
+        <SyncBtn/>
+      </div>
     );
   }
   if(attRec.logout_at){
-    if(blockOnline)return null;
+    if(blockOnline)return(
+      <span style={{fontSize:12,color:"#6366f1",background:"#6366f118",border:"1px solid #6366f144",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Office network only</span>
+    );
     return(
-      <button onClick={onClockIn}
-        style={{background:"#22c55e22",color:"#22c55e",border:"1px solid #22c55e55",borderRadius:8,padding:"6px 16px",fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:700,display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
-        🟢 Login
-      </button>
+      <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+        <button onClick={onClockIn}
+          style={{background:"#22c55e22",color:"#22c55e",border:"1px solid #22c55e55",borderRadius:8,padding:"6px 16px",fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:700,display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+          🟢 Login
+        </button>
+        <SyncBtn/>
+      </div>
     );
   }
   const now=Date.now();
@@ -8184,6 +8212,7 @@ function AttendanceBar({attRec,attBreak,onStartBreak,onEndBreak,onClockOut,onClo
         :<button onClick={onEndBreak} style={{background:"transparent",color:"#22c55e",border:"1px solid #22c55e66",borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>▶ Resume</button>
       }
       <button onClick={()=>{if(window.confirm("Clock out for today?"))onClockOut();}} style={{background:"transparent",color:"#ef4444",border:"1px solid #ef444466",borderRadius:8,padding:"5px 10px",fontSize:12,cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>⏹ Out</button>
+      <SyncBtn/>
     </div>
   );
 }
