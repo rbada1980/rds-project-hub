@@ -14056,7 +14056,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
 
   const tabs=isAdmin
     ?[['overview','📋','Overview']]
-    :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals'],['overview','📋','Overview']]:[])] ;
+    :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals']]:[]),(isTeamLeader||canApprove)?['overview','📋','Overview']:null].filter(Boolean);
 
   return(
     <div style={{padding:'18px 20px',maxWidth:1100,margin:'0 auto'}}>
@@ -14254,7 +14254,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
       )}
 
       {/* ── OVERVIEW TAB (admin read-only + manager/HR/TL) ── */}
-      {tab==='overview'&&(isAdmin||canApprove)&&(
+      {tab==='overview'&&(isAdmin||canApprove||isTeamLeader)&&(
         <div>
           {/* Summary cards */}
           {(()=>{
@@ -14305,7 +14305,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <thead>
                   <tr style={{background:C.surface}}>
                     {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
-                    {!isAdmin&&<th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
+                    {(!isAdmin&&!isTeamLeader)&&<th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -14323,7 +14323,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11,whiteSpace:'nowrap'}}>{r.approved_at?r.approved_at.slice(0,10):'-'}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
-                      {!isAdmin&&<td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                      {(!isAdmin&&!isTeamLeader)&&<td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
                         {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗</button>
