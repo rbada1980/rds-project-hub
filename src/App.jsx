@@ -2528,7 +2528,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
     <div>
       {/* Header */}
       <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${"#8b5cf6"}11 100%)`,border:`1px solid ${"#8b5cf6"}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",borderLeft:`4px solid #8b5cf6`}}>
-        <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:"#8b5cf622",border:`2px solid #8b5cf644`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:700,color:"#8b5cf6"}}>{(me.name[0]||"T").toUpperCase()}</div>
+        <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:"#8b5cf622",border:`2px solid #8b5cf644`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:700,color:"#8b5cf6"}}>{((me.name||"T")[0]).toUpperCase()}</div>
         <div style={{flex:1,minWidth:0}}>
           <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>Team Leader Dashboard</h2>
           <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Monitoring {teamMembers.length} team member{teamMembers.length!==1?"s":""}</p>
@@ -8851,7 +8851,7 @@ function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
           return(
             <div key={e.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",borderBottom:i<leaderboard.length-1?"1px solid "+C.border+"44":"none",background:isMe?C.accent+"08":"transparent"}}>
               <div style={{width:28,textAlign:"center",fontSize:i<3?18:12,color:i<3?"":"#64748b",fontWeight:700,flexShrink:0}}>{rankIcon}</div>
-              <div style={{width:28,height:28,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,color:C.accent,fontSize:12,flexShrink:0}}>{e.name[0]}</div>
+              <div style={{width:28,height:28,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,color:C.accent,fontSize:12,flexShrink:0}}>{(e.name||"?")[0]}</div>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontWeight:600,color:C.t1,fontSize:13}}>{e.name}{isMe&&<span style={{marginLeft:5,fontSize:10,background:C.accent+"22",color:C.accent,borderRadius:10,padding:"1px 6px"}}>You</span>}</div>
                 <div style={{height:4,background:C.surface,borderRadius:2,marginTop:4,overflow:"hidden"}}>
@@ -9380,7 +9380,7 @@ function ProjectBudget({timeLogs,projects,users,me,isAdmin,isManager,isClient,mo
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:8}}>
             {empList.map(u=>(
               <div key={u.id} style={{display:"flex",alignItems:"center",gap:8,background:C.surface,borderRadius:8,padding:"8px 10px"}}>
-                <div style={{width:24,height:24,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:C.accent,flexShrink:0}}>{u.name[0]}</div>
+                <div style={{width:24,height:24,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:C.accent,flexShrink:0}}>{(u.name||"?")[0]}</div>
                 <div style={{flex:1,fontSize:12,color:C.t1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.name}</div>
                 {editingRate===u.name?(
                   <div style={{display:"flex",gap:4}}>
@@ -16085,7 +16085,7 @@ export default function App(){
             {/* ── Role Banner ── */}
             {isAdmin&&(
               <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${C.accent}11 100%)`,border:`1px solid ${C.accent}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,borderLeft:`4px solid ${C.accent}`}}>
-                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.accent+"22",border:`2px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:C.accent,fontWeight:800}}>{(me.name[0]||"A").toUpperCase()}</div>
+                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.accent+"22",border:`2px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:C.accent,fontWeight:800}}>{((me.name||"A")[0]).toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>System Administration Dashboard</h2>
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t2}}>Welcome back, {me.name} · Full access to all projects, users, and clients</p>
@@ -16104,7 +16104,7 @@ export default function App(){
             )}
             {!isAdmin&&isManager&&(
               <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${"#f59e0b"}11 100%)`,border:`1px solid ${"#f59e0b"}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,borderLeft:`4px solid #f59e0b`}}>
-                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:"#f59e0b22",border:"2px solid #f59e0b44",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:"#f59e0b",fontWeight:800}}>{(me.name[0]||"M").toUpperCase()}</div>
+                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:"#f59e0b22",border:"2px solid #f59e0b44",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:"#f59e0b",fontWeight:800}}>{((me.name||"M")[0]).toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>Project Management Dashboard</h2>
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Managing {accessibleProjects.length} active project{accessibleProjects.length!==1?"s":""}</p>
@@ -16123,7 +16123,7 @@ export default function App(){
             )}
             {isTeamLeader&&(
               <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${C.teal}11 100%)`,border:`1px solid ${C.teal}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,borderLeft:`4px solid ${C.teal}`}}>
-                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.teal+"22",border:`2px solid ${C.teal}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:C.teal,fontWeight:800}}>{(me.name[0]||"T").toUpperCase()}</div>
+                <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.teal+"22",border:`2px solid ${C.teal}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,color:C.teal,fontWeight:800}}>{((me.name||"T")[0]).toUpperCase()}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>Team Leader Dashboard</h2>
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Overseeing {accessibleProjects.length} project{accessibleProjects.length!==1?"s":""}</p>
