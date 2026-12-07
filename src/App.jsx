@@ -355,7 +355,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const [f,sf]=useState({
     project_id:initPid,
     custNo:"",custName:"",title:initial.title||"",client:initClient,
-    status:initAutoStatus,priority:initial.priority||"Medium",
+    status:initial.status||initAutoStatus,priority:initial.priority||"Medium",
     assignee:initAssignee,due_date:initial.due_date||"",
     tags:(initial.tags||[]).join(", "),files:initial.files||[],
     detailer:initial.detailer||initAssignee,checker:initial.checker||"",
@@ -462,7 +462,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const canSave=isDirty&&!invalid;
     const isHighlighted=isDirty&&!saving;
     function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;// Prevent downgrading Completed→lower when sub-statuses are null in DB (defaulted to "Not Yet Started" by form, not touched by user)
-    const subStatusUntouched=!touched.has('detailer_status')&&!touched.has('checker_status');const finalSt=(!isDone(autoSt)&&isDone(initAutoStatus)&&subStatusUntouched)?initAutoStatus:autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    const subStatusUntouched=!touched.has('detailer_status')&&!touched.has('checker_status');const finalSt=(!isDone(autoSt)&&isDone(initial.status)&&subStatusUntouched)?initial.status:autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
