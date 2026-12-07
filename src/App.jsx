@@ -13716,7 +13716,7 @@ function BackupCenter({me}){
 }
 
 
-function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,onEditTask,compact=false}){
+function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,isFinance=false,onEditTask,compact=false}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const isMobile=useMobile();
   const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isFinance;
@@ -16480,7 +16480,7 @@ export default function App(){
               <MonthBirthdayWidget users={users} today={today}/>
               <MonthHolidayWidget today={today}/>
             </div>
-            {!isAdmin&&<MyDayView me={me} tasks={activeDashTasks} projects={accessibleProjects} today={today} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} onEditTask={t=>{set(t);stm(true);}} compact/>}
+            {!isAdmin&&<MyDayView me={me} tasks={activeDashTasks} projects={accessibleProjects} today={today} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} onEditTask={t=>{set(t);stm(true);}} compact/>}
             {/* ── Clean Filter Bar ── */}
             <div style={{background:C.card,border:`1px solid ${hasDashFilter?C.accent:C.border}`,borderRadius:12,padding:isMobile?"10px 12px":"12px 16px",marginBottom:20}}>
               {/* Search - full width on mobile */}
