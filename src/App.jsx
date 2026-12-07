@@ -15637,8 +15637,9 @@ export default function App(){
   }
   async function deleteClient(id){
     const cl=clients.find(c=>c.id===id);
-    const{error}=await supabase.from("clients").delete().eq("id",id);
+    const{data:deleted,error}=await supabase.from("clients").delete().eq("id",id).select();
     if(error){alert("Delete failed: "+error.message+"\n\nThis may be a database permission issue. Please contact your Supabase admin to allow DELETE on the clients table.");return;}
+    if(!deleted||deleted.length===0){alert("Delete failed: Supabase did not remove the record.\n\nThis is usually a Row Level Security (RLS) policy blocking DELETE on the clients table. Ask your Supabase admin to allow DELETE for authenticated users.");return;}
     scl(cl=>cl.filter(c=>c.id!==id));
     // Also delete the portal user account so the client disappears from Messages
     if(cl?.name){
