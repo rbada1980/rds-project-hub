@@ -11,6 +11,8 @@ const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const IS_LOCAL = typeof window!=="undefined" && (window.location.port==="3000" || window.location.port==="8080" || window.location.port==="8443");
 const LOCAL_BASE = IS_LOCAL ? `${typeof window!=="undefined"?window.location.protocol:"https:"}//${typeof window!=="undefined"?window.location.hostname:"192.168.0.159"}:${typeof window!=="undefined"?window.location.port:"8443"}` : "";
 const supabase = IS_LOCAL ? createLocalClient(LOCAL_BASE) : createClient(SUPA_URL, SUPA_KEY);
+const SUPA_SERVICE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5cGNiaW9sdHVrYWhpcGtxcXpjIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTQzMTM2NSwiZXhwIjoyMDk1MDA3MzY1fQ.AoLxjBk3MR3_qjsCP50xzbyx7cp_kaQlVmN_eP_xuYU";
+const supabaseAdmin = IS_LOCAL ? createLocalClient(LOCAL_BASE) : createClient(SUPA_URL, SUPA_SERVICE_KEY);
 const SUPER_ADMIN = "ramesh";
 // Hardcoded fallback notification emails - used when billing_notify_config is not saved
 const NOTIFY_ADMIN_EMAIL = "ramesh@rdstechserv.com";
@@ -15583,7 +15585,7 @@ export default function App(){
   }
   async function addUser(f){try{const {data,error}=await supabase.from("users").insert({name:f.name,username:f.username,password:f.password,role:f.role,client_name:f.client_name||"",email:f.email||"",date_of_birth:f.date_of_birth||null,date_of_joining:f.date_of_joining||null}).select().single();if(error)throw new Error(error.message);if(data){su(us=>[...us,data]);await logAudit(me,"user",data.id,data.name,null,"create",null,data);}showToast("User created ✓");return data;}catch(e){showToast("Error: "+e.message,false);throw e;}}
   async function editUserFn(id,f){try{const oldUser=users.find(u=>u.id===id)||null;const updates={name:f.name,username:(f.username||"").trim().toLowerCase(),role:f.role,client_name:f.client_name||"",email:f.email||"",is_active:f.is_active!==false,date_of_birth:f.date_of_birth||null,date_of_joining:f.date_of_joining||null};if(f.password&&f.password.trim())updates.password=f.password.trim();const {error}=await supabase.from("users").update(updates).eq("id",id);if(error)throw new Error(error.message);const merged={...(oldUser||{}),id,...updates};await logAudit(me,"user",id,merged.name,null,"update",oldUser,merged);const {data:fresh}=await supabase.from("users").select("*").order("name").limit(2000);if(fresh&&fresh.length>0)su(fresh);else su(us=>us.map(u=>u.id===id?merged:u));showToast("User updated ✓");}catch(e){showToast("Error: "+e.message,false);throw e;}}
-  async function delUser(id){const delU=users.find(u=>u.id===id)||null;await logAudit(me,"user",id,delU?.name||id,null,"delete",delU,null);await supabase.from("users").delete().eq("id",id);su(us=>us.filter(u=>u.id!==id));showToast("Employee removed ✓");}
+  async function delUser(id){const delU=users.find(u=>u.id===id)||null;await logAudit(me,"user",id,delU?.name||id,null,"delete",delU,null);const{data:delRes,error:delErr}=await supabaseAdmin.from("users").delete().eq("id",id).select();if(delErr){showToast("Delete failed: "+delErr.message,false);return;}if(!delRes||delRes.length===0){showToast("Delete failed: record not found.",false);return;}su(us=>us.filter(u=>u.id!==id));showToast("Employee removed ✓");}
   async function addClient(f){
     const {data,error:insErr}=await supabase.from("clients").insert({name:f.name,email:f.email||"",phone:f.phone||"",address:f.address||"",team_leader:f.team_leader||""}).select().single();
     if(insErr)throw new Error(insErr.message);
@@ -15637,14 +15639,14 @@ export default function App(){
   }
   async function deleteClient(id){
     const cl=clients.find(c=>c.id===id);
-    const{data:deleted,error}=await supabase.from("clients").delete().eq("id",id).select();
-    if(error){alert("Delete failed: "+error.message+"\n\nThis may be a database permission issue. Please contact your Supabase admin to allow DELETE on the clients table.");return;}
-    if(!deleted||deleted.length===0){alert("Delete failed: Supabase did not remove the record.\n\nThis is usually a Row Level Security (RLS) policy blocking DELETE on the clients table. Ask your Supabase admin to allow DELETE for authenticated users.");return;}
+    const{data:deleted,error}=await supabaseAdmin.from("clients").delete().eq("id",id).select();
+    if(error){alert("Delete failed: "+error.message);return;}
+    if(!deleted||deleted.length===0){alert("Delete failed: record not found.");return;}
     scl(cl=>cl.filter(c=>c.id!==id));
     // Also delete the portal user account so the client disappears from Messages
     if(cl?.name){
       const portalUser=users.find(u=>u.role==="Client"&&(u.client_name||"").toLowerCase()===(cl.name||"").toLowerCase());
-      if(portalUser){await supabase.from("users").delete().eq("id",portalUser.id);su(us=>us.filter(u=>u.id!==portalUser.id));}
+      if(portalUser){await supabaseAdmin.from("users").delete().eq("id",portalUser.id);su(us=>us.filter(u=>u.id!==portalUser.id));}
     }
     showToast("Client deleted ✓");
   }

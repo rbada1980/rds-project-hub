@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-07T11:13:03.872Z",
-  "ist_time": "2026-12-07 16:43:03 IST",
-  "duration_sec": 18.4,
-  "total_synced": 3731,
-  "total_pushed": 1189,
-  "total_pulled": 2542,
+  "timestamp": "2026-12-07T12:04:04.260Z",
+  "ist_time": "2026-12-07 17:34:04 IST",
+  "duration_sec": 11.7,
+  "total_synced": 3929,
+  "total_pushed": 1389,
+  "total_pulled": 2540,
   "total_failed": 6,
   "status": "partial",
   "tables": [
@@ -19,8 +19,8 @@
       "table": "clients",
       "synced": 0,
       "failed": 0,
-      "total": 13,
-      "pulled": 13
+      "total": 11,
+      "pulled": 11
     },
     {
       "table": "projects",
@@ -31,7 +31,7 @@
     },
     {
       "table": "tasks",
-      "synced": 1032,
+      "synced": 1232,
       "failed": 0,
       "total": 1232,
       "pulled": 1232
