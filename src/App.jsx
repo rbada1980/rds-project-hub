@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext, Fragment } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext, Fragment, Component } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
@@ -2170,7 +2170,7 @@ function WorkAnniversaryBanner({me,users,today}){
     </div>
   );
 }
-class ErrBound extends React.Component{constructor(p){super(p);this.state={err:null};}static getDerivedStateFromError(e){return{err:e};}componentDidCatch(e,i){console.error("Dashboard error:",e,i);}render(){if(this.state.err)return(<div style={{padding:40,textAlign:"center",color:"#ef4444",fontFamily:"inherit"}}><div style={{fontSize:28,marginBottom:8}}>⚠️</div><div style={{fontSize:16,fontWeight:700,marginBottom:4}}>Something went wrong</div><div style={{fontSize:12,color:"#b0bfcc",marginBottom:16}}>{this.state.err.message}</div><button onClick={()=>this.setState({err:null})} style={{padding:"8px 24px",background:"#6366f1",color:"#fff",border:"none",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:700,fontSize:14}}>Retry</button></div>);return this.props.children;}}
+class ErrBound extends Component{constructor(p){super(p);this.state={err:null};}static getDerivedStateFromError(e){return{err:e};}componentDidCatch(e,i){console.error("Dashboard error:",e,i);}render(){if(this.state.err)return(<div style={{padding:40,textAlign:"center",color:"#ef4444",fontFamily:"inherit"}}><div style={{fontSize:28,marginBottom:8}}>⚠️</div><div style={{fontSize:16,fontWeight:700,marginBottom:4}}>Something went wrong</div><div style={{fontSize:12,color:"#b0bfcc",marginBottom:16}}>{this.state.err.message}</div><button onClick={()=>this.setState({err:null})} style={{padding:"8px 24px",background:"#6366f1",color:"#fff",border:"none",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:700,fontSize:14}}>Retry</button></div>);return this.props.children;}}
 function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject,users}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const isMobile=useMobile();
