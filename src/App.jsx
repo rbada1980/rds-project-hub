@@ -13950,7 +13950,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
 
   // Compute duration
   function calcDays(s,e){if(!s||!e)return 0;const d1=new Date(s),d2=new Date(e);const diff=Math.round((d2-d1)/86400000)+1;return diff>0?diff:0;}
-  function calcHours(st,en){if(!st||!en)return 0;const[sh,sm]=st.split(':').map(Number);const[eh,em]=en.split(':').map(Number);const diff=((eh*60+em)-(sh*60+sm))/60;return diff>0?Math.round(diff*10)/10:0;}
+  function calcHours(st,en){if(!st||!en)return 0;const[sh,sm]=st.split(':').map(Number);const[eh,em]=en.split(':').map(Number);const mins=(eh*60+em)-(sh*60+sm);return mins>0?mins/60:0;}
   function fmtDur(r){if(r.type==='Leave')return r.duration_days!=null?r.duration_days+(r.duration_days===1?' day':' days'):'-';if(r.duration_hours==null)return '-';const totalMins=Math.round(r.duration_hours*60);const h=Math.floor(totalMins/60);const m=totalMins%60;if(h===0)return m+' min';if(m===0)return h+(h===1?' hr':' hrs');return h+(h===1?' hr ':' hrs ')+m+' min';}
 
   async function handleSubmit(){
