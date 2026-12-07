@@ -14171,7 +14171,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                     <input type="time" value={form.end_time} onChange={e=>setForm(p=>({...p,end_time:e.target.value}))} style={inp}/>
                   </div>
                 </div>
-                {form.start_time&&form.end_time&&<div style={{background:C.teal+'18',border:`1px solid ${C.teal}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.teal,fontWeight:700}}>Duration: {calcHours(form.start_time,form.end_time)} hour(s)</div>}
+                {form.start_time&&form.end_time&&(()=>{const[sh,sm]=form.start_time.split(':').map(Number);const[eh,em]=form.end_time.split(':').map(Number);const mins=(eh*60+em)-(sh*60+sm);if(mins<=0)return null;const h=Math.floor(mins/60),m=mins%60;const lbl=h===0?m+' min':m===0?h+(h===1?' hr':' hrs'):h+(h===1?' hr ':' hrs ')+m+' min';return<div style={{background:C.teal+'18',border:`1px solid ${C.teal}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.teal,fontWeight:700}}>Duration: {lbl}</div>;})()}
               </>
             )}
             <div>
