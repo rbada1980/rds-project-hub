@@ -2108,6 +2108,7 @@ function BirthdayBanner({me,users,today}){
     </div>
   );
 }
+function ordinal(n){const s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
 function WorkAnniversaryBanner({me,users,today}){
   const todayMD=today.slice(5);
   const currentYear=parseInt(today.slice(0,4),10);
@@ -2121,41 +2122,49 @@ function WorkAnniversaryBanner({me,users,today}){
   if(!isMeAnni&&todayAnni.length===0&&tomorrowAnni.length===0)return null;
   const meYrs=me?yrs(me.date_of_joining):0;
   const TEAL="#0ea5e9"; const PURPLE="#8b5cf6";
+  // milestone colors by year bracket
+  function milestoneColor(y){if(y===1)return["#f59e0b","#ef4444"];if(y===2)return["#10b981","#0ea5e9"];if(y===3)return["#8b5cf6","#ec4899"];if(y===5)return["#f59e0b","#f97316"];if(y>=10)return["#6366f1","#ec4899"];return["#0ea5e9","#8b5cf6"];}
   return(
     <div style={{marginBottom:22}}>
       {/* Own anniversary */}
-      {isMeAnni&&(
-        <div style={{background:"linear-gradient(135deg,#0ea5e9,#6366f1,#8b5cf6)",borderRadius:18,padding:"26px 32px",marginBottom:14,display:"flex",alignItems:"center",gap:20,boxShadow:"0 6px 32px #6366f144",flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
+      {isMeAnni&&(()=>{
+        const [c1,c2]=milestoneColor(meYrs);
+        return(
+        <div style={{background:`linear-gradient(135deg,${c1},${c2},#6366f1)`,borderRadius:18,padding:"26px 32px",marginBottom:14,display:"flex",alignItems:"center",gap:20,boxShadow:`0 6px 32px ${c1}55`,flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
           <div style={{position:"absolute",right:-20,top:-20,fontSize:120,opacity:0.08,lineHeight:1,pointerEvents:"none"}}>🏆</div>
           <div style={{position:"absolute",right:80,bottom:-10,fontSize:80,opacity:0.06,lineHeight:1,pointerEvents:"none"}}>⭐</div>
-          <div style={{width:64,height:64,borderRadius:16,background:"rgba(255,255,255,0.2)",border:"2px solid rgba(255,255,255,0.4)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-            <span style={{fontSize:36,lineHeight:1}}>🏆</span>
+          <div style={{width:72,height:72,borderRadius:16,background:"rgba(255,255,255,0.2)",border:"2px solid rgba(255,255,255,0.4)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flexShrink:0,gap:0}}>
+            <span style={{fontSize:30,lineHeight:1}}>🏆</span>
+            <span style={{fontSize:11,fontWeight:900,color:"#fff",marginTop:2}}>{ordinal(meYrs)}</span>
           </div>
           <div style={{flex:1,minWidth:200,position:"relative"}}>
-            <div style={{fontSize:11,fontWeight:800,color:"rgba(255,255,255,0.75)",letterSpacing:".1em",textTransform:"uppercase",marginBottom:4}}>🎊 RDS Techserv - Work Anniversary</div>
-            <div style={{fontSize:24,fontWeight:900,color:"#fff",lineHeight:1.2}}>{"Happy "+meYrs+(meYrs===1?" Year":" Years")+" Anniversary, "+me.name+"! 🎉"}</div>
-            <div style={{fontSize:14,color:"rgba(255,255,255,0.85)",marginTop:6}}>{"Thank you for "+meYrs+(meYrs===1?" year":" years")+" of dedication to RDS Team! ⭐"}</div>
+            <div style={{fontSize:11,fontWeight:800,color:"rgba(255,255,255,0.8)",letterSpacing:".1em",textTransform:"uppercase",marginBottom:4}}>🎊 RDS Techserv · Work Anniversary</div>
+            <div style={{fontSize:26,fontWeight:900,color:"#fff",lineHeight:1.2}}>{"Congratulations on your "+ordinal(meYrs)+" Work Anniversary, "+me.name+"! 🎉"}</div>
+            <div style={{fontSize:14,color:"rgba(255,255,255,0.88)",marginTop:6}}>{"Thank you for "+meYrs+(meYrs===1?" year":" years")+" of dedication and hard work at RDS! ⭐"}</div>
           </div>
           <div style={{display:"flex",gap:8,flexShrink:0}}>
-            <div style={{fontSize:40,lineHeight:1}}>🥂</div>
-            <div style={{fontSize:40,lineHeight:1}}>⭐</div>
+            <div style={{fontSize:44,lineHeight:1}}>🥂</div>
+            <div style={{fontSize:44,lineHeight:1}}>⭐</div>
           </div>
         </div>
-      )}
+        );
+      })()}
       {/* Colleagues today */}
       {todayAnni.filter(u=>me&&u.id!==me.id).map(u=>{
         const y=yrs(u.date_of_joining);
+        const [c1,c2]=milestoneColor(y);
         return(
-          <div key={u.id} style={{background:`linear-gradient(135deg,${C.card},${TEAL}0a)`,border:`2px solid ${TEAL}55`,borderRadius:14,padding:"16px 22px",marginBottom:10,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",boxShadow:`0 2px 12px ${TEAL}22`}}>
-            <div style={{width:52,height:52,borderRadius:"50%",background:`linear-gradient(135deg,${TEAL},${PURPLE})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:900,color:"#fff",flexShrink:0}}>
-              {u.name.charAt(0).toUpperCase()}
+          <div key={u.id} style={{background:`linear-gradient(135deg,${C.card},${c1}0d)`,border:`2px solid ${c1}55`,borderRadius:14,padding:"16px 22px",marginBottom:10,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",boxShadow:`0 2px 12px ${c1}22`}}>
+            <div style={{width:54,height:54,borderRadius:"50%",background:`linear-gradient(135deg,${c1},${c2})`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flexShrink:0,gap:0}}>
+              <span style={{fontSize:18,fontWeight:900,color:"#fff",lineHeight:1}}>{u.name.charAt(0).toUpperCase()}</span>
+              <span style={{fontSize:9,fontWeight:800,color:"rgba(255,255,255,0.9)"}}>{ordinal(y)}</span>
             </div>
             <div style={{flex:1,minWidth:160}}>
-              <div style={{fontSize:11,fontWeight:700,color:TEAL,letterSpacing:".08em",textTransform:"uppercase",marginBottom:2}}>🏆 Work Anniversary · RDS Techserv</div>
-              <div style={{fontSize:17,fontWeight:800,color:C.t1}}>{u.name+" - "+y+(y===1?" Year":" Years")+" at RDS! 🎊"}</div>
-              <div style={{fontSize:12,color:C.t2,marginTop:2}}>{u.role}</div>
+              <div style={{fontSize:11,fontWeight:700,color:c1,letterSpacing:".08em",textTransform:"uppercase",marginBottom:2}}>🏆 Work Anniversary · RDS Techserv</div>
+              <div style={{fontSize:17,fontWeight:800,color:C.t1}}>{"Congratulations "+u.name+" on your "+ordinal(y)+" Work Anniversary! 🎊"}</div>
+              <div style={{fontSize:12,color:C.t2,marginTop:2}}>{u.role+" · "+y+(y===1?" year":" years")+" at RDS"}</div>
             </div>
-            <div style={{background:`linear-gradient(135deg,${TEAL},${PURPLE})`,color:"#fff",borderRadius:10,padding:"10px 20px",fontWeight:700,fontSize:13,whiteSpace:"nowrap",flexShrink:0,boxShadow:`0 2px 8px ${TEAL}44`}}>
+            <div style={{background:`linear-gradient(135deg,${c1},${c2})`,color:"#fff",borderRadius:10,padding:"10px 20px",fontWeight:700,fontSize:13,whiteSpace:"nowrap",flexShrink:0,boxShadow:`0 2px 8px ${c1}44`}}>
               {"🥂 Congrats "+u.name.split(" ")[0]+"!"}
             </div>
           </div>
@@ -2165,10 +2174,13 @@ function WorkAnniversaryBanner({me,users,today}){
       {tomorrowAnni.filter(u=>me&&u.id!==me.id).map(u=>{
         const y=yrs(u.date_of_joining)+1;
         return(
-          <div key={u.id} style={{background:`linear-gradient(135deg,${C.card},#f0f9ff)`,border:`1px solid ${TEAL}44`,borderRadius:12,padding:"14px 20px",marginBottom:8,display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
-            <div style={{width:42,height:42,borderRadius:"50%",background:TEAL+"22",border:`1px solid ${TEAL}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🏆</div>
+          <div key={u.id} style={{background:`linear-gradient(135deg,${C.card},${TEAL}08)`,border:`1px solid ${TEAL}44`,borderRadius:12,padding:"14px 20px",marginBottom:8,display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
+            <div style={{width:42,height:42,borderRadius:"50%",background:TEAL+"22",border:`1px solid ${TEAL}44`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0,gap:0}}>
+              <span>🏆</span>
+              <span style={{fontSize:9,fontWeight:800,color:TEAL}}>{ordinal(y)}</span>
+            </div>
             <div style={{flex:1,minWidth:160}}>
-              <div style={{fontSize:13,fontWeight:700,color:TEAL}}>{"🗓️ Tomorrow - "+u.name+"'s "+y+(y===1?" Year":" Years")+" Anniversary!"}</div>
+              <div style={{fontSize:13,fontWeight:700,color:TEAL}}>{"🗓️ Tomorrow — "+u.name+"'s "+ordinal(y)+" Work Anniversary!"}</div>
               <div style={{fontSize:12,color:C.t2,marginTop:2}}>{u.role+" · Wish them tomorrow! 🥂"}</div>
             </div>
             <div style={{fontSize:11,fontWeight:600,color:TEAL,background:TEAL+"15",borderRadius:8,padding:"5px 12px",border:`1px solid ${TEAL}33`}}>Tomorrow</div>
