@@ -13882,7 +13882,7 @@ function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,onEdi
 
 // ─── LeavePermissionPage ──────────────────────────────────────────────────────
 function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,today}){
-  const canApprove=isAdmin||isManager||isTeamLeader||isFinance;
+  const canApprove=isManager||isFinance;
   const initTab=isAdmin?'overview':'apply';
   const [tab,setTab]=useState(initTab);
   const [records,setRecords]=useState([]);
