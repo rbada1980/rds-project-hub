@@ -1231,6 +1231,76 @@ async function _old_cron_daily_DISABLED(req, res) {
   }
 } // end _old_cron_daily_DISABLED
 
+// ═════════════════════════════════════════════════════════════
+// LEAVE REQUESTS
+// ═════════════════════════════════════════════════════════════
+
+// GET /api/leave_requests
+app.get("/api/leave_requests", async (req, res) => {
+  try {
+    let q = `SELECT * FROM leave_requests`;
+    const vals = [];
+    const wheres = [];
+    if (req.query.employee_name) {
+      vals.push(req.query.employee_name);
+      wheres.push(`employee_name=$${vals.length}`);
+    }
+    if (req.query.status) {
+      vals.push(req.query.status);
+      wheres.push(`status=$${vals.length}`);
+    }
+    if (wheres.length) q += ` WHERE ${wheres.join(" AND ")}`;
+    q += ` ORDER BY created_at DESC`;
+    const r = await pool.query(q, vals);
+    res.json(ok(r.rows));
+  } catch (e) { res.json(err(e)); }
+});
+
+// POST /api/leave_requests
+app.post("/api/leave_requests", async (req, res) => {
+  try {
+    const f = req.body;
+    const r = await pool.query(
+      `INSERT INTO leave_requests
+         (employee_name,employee_role,type,leave_type,permission_reason_type,
+          start_date,end_date,start_time,end_time,duration_days,duration_hours,
+          reason,status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [f.employee_name||"", f.employee_role||"", f.type||"Leave",
+       f.leave_type||null, f.permission_reason_type||null,
+       f.start_date||null, f.end_date||null,
+       f.start_time||null, f.end_time||null,
+       f.duration_days||null, f.duration_hours||null,
+       f.reason||"", f.status||"Pending"]
+    );
+    res.json(ok(r.rows[0]));
+  } catch (e) { res.json(err(e)); }
+});
+
+// PATCH /api/leave_requests/:id
+app.patch("/api/leave_requests/:id", async (req, res) => {
+  try {
+    const updates = req.body;
+    const keys = Object.keys(updates);
+    if (!keys.length) return res.json(ok(null));
+    const sets = keys.map((k, i) => `"${k}"=$${i+1}`);
+    const vals = keys.map(k => updates[k]);
+    vals.push(req.params.id);
+    const r = await pool.query(
+      `UPDATE leave_requests SET ${sets.join(",")} WHERE id=$${vals.length} RETURNING *`, vals
+    );
+    res.json(ok(r.rows[0] || null));
+  } catch (e) { res.json(err(e)); }
+});
+
+// DELETE /api/leave_requests/:id
+app.delete("/api/leave_requests/:id", async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM leave_requests WHERE id=$1`, [req.params.id]);
+    res.json(ok(null));
+  } catch (e) { res.json(err(e)); }
+});
+
 // =============================================================
 // SPA FALLBACK — serve React app for all other routes
 // =============================================================

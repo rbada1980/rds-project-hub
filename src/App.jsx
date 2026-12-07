@@ -13914,8 +13914,15 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   async function load(){
     setLoading(true);
     try{
-      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?select=*&order=created_at.desc&limit=2000',{headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
-      const d=await r.json();
+      let d;
+      if(IS_LOCAL){
+        const r=await fetch(LOCAL_BASE+'/api/leave_requests');
+        const j=await r.json();
+        d=j.data||[];
+      }else{
+        const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?select=*&order=created_at.desc&limit=2000',{headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
+        d=await r.json();
+      }
       setRecords(Array.isArray(d)?d:[]);
     }catch(e){console.error(e);}
     setLoading(false);
@@ -13934,27 +13941,58 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     const dur_hrs=fType==='Permission'?calcHours(form.start_time,form.end_time):null;
     const payload={employee_name:me.name||me.username||'Unknown',employee_role:me.role||'',type:fType,leave_type:fType==='Leave'?form.leave_type:null,permission_reason_type:fType==='Permission'?form.permission_reason_type:null,start_date:form.start_date,end_date:fType==='Leave'?form.end_date:form.start_date,start_time:fType==='Permission'?form.start_time:null,end_time:fType==='Permission'?form.end_time:null,duration_days:dur_days,duration_hours:dur_hrs,reason:form.reason||'',status:'Pending'};
     try{
-      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests',{method:'POST',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
-      if(r.ok){showToast('Request submitted successfully!');setForm(emptyForm);await load();}
-      else{const e=await r.json();showToast('Error: '+(e.message||'Failed'),false);}
+      let ok2;
+      if(IS_LOCAL){
+        const r=await fetch(LOCAL_BASE+'/api/leave_requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const j=await r.json();ok2=!j.error;
+        if(!ok2)showToast('Error: '+(j.error?.message||'Failed'),false);
+      }else{
+        const r=await fetch(SUPA_URL+'/rest/v1/leave_requests',{method:'POST',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+        ok2=r.ok;
+        if(!ok2){const e=await r.json();showToast('Error: '+(e.message||'Failed'),false);}
+      }
+      if(ok2){showToast('Request submitted successfully!');setForm(emptyForm);await load();}
     }catch(e){showToast('Network error',false);}
     setSaving(false);
   }
 
   async function handleApprove(id){
-    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({status:'Approved',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString()})});
-    if(r.ok){showToast('Approved ✓');await load();}else showToast('Error approving',false);
+    const patch={status:'Approved',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString()};
+    let ok2;
+    if(IS_LOCAL){
+      const r=await fetch(LOCAL_BASE+'/api/leave_requests/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+      const j=await r.json();ok2=!j.error;
+    }else{
+      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(patch)});
+      ok2=r.ok;
+    }
+    if(ok2){showToast('Approved ✓');await load();}else showToast('Error approving',false);
   }
 
   async function handleReject(){
     if(!rejectReason.trim()){showToast('Please enter rejection reason',false);return;}
-    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+rejectId,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({status:'Rejected',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString(),rejection_reason:rejectReason})});
-    if(r.ok){showToast('Rejected');setRejectId(null);setRejectReason('');await load();}else showToast('Error rejecting',false);
+    const patch={status:'Rejected',approved_by:me.name||me.username||'Unknown',approved_at:new Date().toISOString(),rejection_reason:rejectReason};
+    let ok2;
+    if(IS_LOCAL){
+      const r=await fetch(LOCAL_BASE+'/api/leave_requests/'+rejectId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+      const j=await r.json();ok2=!j.error;
+    }else{
+      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+rejectId,{method:'PATCH',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(patch)});
+      ok2=r.ok;
+    }
+    if(ok2){showToast('Rejected');setRejectId(null);setRejectReason('');await load();}else showToast('Error rejecting',false);
   }
 
   async function handleCancel(id){
-    const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'DELETE',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
-    if(r.ok){showToast('Request cancelled');await load();}else showToast('Error cancelling',false);
+    let ok2;
+    if(IS_LOCAL){
+      const r=await fetch(LOCAL_BASE+'/api/leave_requests/'+id,{method:'DELETE'});
+      const j=await r.json();ok2=!j.error;
+    }else{
+      const r=await fetch(SUPA_URL+'/rest/v1/leave_requests?id=eq.'+id,{method:'DELETE',headers:{apikey:SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
+      ok2=r.ok;
+    }
+    if(ok2){showToast('Request cancelled');await load();}else showToast('Error cancelling',false);
   }
 
   // Date range helper for export
