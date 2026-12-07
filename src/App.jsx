@@ -735,7 +735,7 @@ function EditProjectForm({project,onSave,onClose,saving,users,clients,requireDat
     </div>
   );
 }
-function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}){
+function ClientsModal({clients,users,tasks,projects,onAdd,onEdit,onDelete,onSavePortal,onClose}){
   const [tab,st]=useState("list");
   const [f,sf]=useState({name:"",email:"",phone:"",address:"",team_leader:"",portal_username:"",portal_password:"Client@RDS2026"});
   const [editId,sei]=useState(null);
@@ -849,7 +849,13 @@ function ClientsModal({clients,users,onAdd,onEdit,onDelete,onSavePortal,onClose}
                   </div>
                   <div style={{display:"flex",gap:4}} onClick={e=>e.stopPropagation()}>
                     <IBtn icon="✏️" title="Edit" onClick={()=>startEdit(c)} color={C.t2}/>
-                    <IBtn icon="🗑" title="Delete" color={C.red} onClick={()=>{if(window.confirm(`Delete client "${c.name}"?`))onDelete(c.id);}}/>
+                    {(()=>{
+                      const cProjects=(projects||[]).filter(p=>(p.client||"").toLowerCase()===(c.name||"").toLowerCase());
+                      const cTasks=(tasks||[]).filter(t=>(t.client||"").toLowerCase()===(c.name||"").toLowerCase());
+                      const total=cProjects.length+cTasks.length;
+                      if(total>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${cProjects.length} project(s) and ${cTasks.length} task(s) — cannot delete`}>🔒 {cProjects.length}P {cTasks.length}T</span>;
+                      return<IBtn icon="🗑" title="Delete" color={C.red} onClick={()=>{if(window.confirm(`Delete client "${c.name}"?`))onDelete(c.id);}}/>;
+                    })()}
                   </div>
                 </div>
               );
@@ -17157,7 +17163,7 @@ export default function App(){
         else if(type==="client"){sac(data.name);sv("clientprojects");sap(null);}
       }} onClose={()=>setCmdOpen(false)}/>}
       {statModal&&<StatTaskModal title={statModal.title} tasks={statModal.tasks} projects={projects} today={today} canEdit={canEdit} onEdit={t=>{set(t);stm(true);ssm(null);stnl(statModal.tasks||[]);}} onClose={()=>ssm(null)} allRevisions={allRevisions} onSyncDate={syncRevDate}/>}
-      {clientModal&&<ClientsModal clients={clients} users={users} onAdd={addClient} onEdit={editClient} onDelete={deleteClient} onSavePortal={savePortal} onClose={()=>scm(false)}/>}
+      {clientModal&&<ClientsModal clients={clients} users={users} tasks={tasks} projects={projects} onAdd={addClient} onEdit={editClient} onDelete={deleteClient} onSavePortal={savePortal} onClose={()=>scm(false)}/>}
       {pwModal&&<ChangePasswordModal me={me} onClose={()=>spwm(false)}/>}
 
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} tasks={tasks} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
