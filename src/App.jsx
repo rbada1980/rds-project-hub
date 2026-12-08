@@ -15313,10 +15313,11 @@ export default function App(){
   const filtered=useMemo(()=>tasks.filter(t=>{
     if(!accessibleProjIds.has(t.project_id))return false;
     if(isRegularUser&&!userMatchesStr(me,t.assignee)&&!userMatchesStr(me,t.detailer)&&!userMatchesStr(me,t.checker))return false;
-    if(activePid&&t.project_id!==activePid)return false;
-    if(activeClient){const proj=projectById.get(t.project_id);if((proj?.client||"Unassigned")!==activeClient)return false;}
+    // filterProject overrides activePid — allows switching projects from the filter bar
+    if(filterProject!=="All"){if(t.project_id!==filterProject)return false;}
+    else if(activePid&&t.project_id!==activePid)return false;
+    if(activeClient&&filterClient==="All"&&filterProject==="All"){const proj=projectById.get(t.project_id);if((proj?.client||"Unassigned")!==activeClient)return false;}
     if(filterClient!=="All"){const proj=projectById.get(t.project_id);if((proj?.client||"Unassigned")!==filterClient)return false;}
-    if(filterProject!=="All"&&t.project_id!==filterProject)return false;
     if(searchTask&&!t.title.toLowerCase().includes(searchTask.toLowerCase())&&!(projectById.get(t.project_id)?.name||"").toLowerCase().includes(searchTask.toLowerCase()))return false;
     if(filterStatus!=="All"){const nsMatch=filterStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");const mainMatch=nsMatch||t.status===filterStatus;const revMatch=!mainMatch&&(revByTaskId.get(String(t.id))||[]).some(rv=>(filterStatus==="Not Yet Started"?(rv.status==="Not Yet Started"||rv.status==="To Be Started"):rv.status===filterStatus));if(!mainMatch&&!revMatch)return false;}
     if(!isRegularUser&&filterAssignee!=="All"){const revs=revByTaskId.get(String(t.id))||[];const inRevision=revs.some(rv=>rv.detailer===filterAssignee||rv.checker===filterAssignee);if(t.assignee!==filterAssignee&&t.detailer!==filterAssignee&&t.checker!==filterAssignee&&!inRevision)return false;}
