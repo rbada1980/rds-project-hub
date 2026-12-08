@@ -12688,9 +12688,9 @@ function AuditLogPage({users,projects,me}){
   async function load(){
     setLoading(true);setPage(0);
     try{
-      // Always restrict to last 30 days
+      // Restrict to last 30 days — no hard record limit, date window controls results
       const thirtyDaysAgo=new Date();thirtyDaysAgo.setDate(thirtyDaysAgo.getDate()-30);
-      let q=supabase.from("audit_logs").select("*").order("created_at",{ascending:false}).gte("created_at",thirtyDaysAgo.toISOString()).limit(500);
+      let q=supabase.from("audit_logs").select("*").order("created_at",{ascending:false}).gte("created_at",thirtyDaysAgo.toISOString());
       if(fActor!=="all")q=q.eq("actor_id",fActor);
       if(fProject!=="all")q=q.eq("project_id",fProject);
       if(fEntity!=="all")q=q.eq("entity_type",fEntity);
