@@ -463,8 +463,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const invalid=saving||clientLocked||(!custom&&!f.project_id)||!f.title.trim()||!f.client||!(f.drawing_number||"").trim()||(!oh&&(!f.assignee||!f.detailer||!f.status||(!f.checker&&!isEdit)||!f.client_sub_date||!f.detailer_status||!f.checker_status))||assigneeEqualsDetailer;
     const canSave=isDirty&&!invalid;
     const isHighlighted=isDirty&&!saving;
-    function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;// Prevent downgrading Completed→lower when sub-statuses are null in DB (defaulted to "Not Yet Started" by form, not touched by user)
-    const subStatusUntouched=!touched.has('detailer_status')&&!touched.has('checker_status');const finalSt=(!isDone(autoSt)&&isDone(initial.status)&&subStatusUntouched)?initial.status:autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;// STRICT RULE: once Completed, status cannot be downgraded
+    if(isDone(initial.status)&&!isDone(autoSt)){alert("⛔ Completed tasks cannot have their status changed.");return;}const finalSt=autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
@@ -14964,7 +14964,13 @@ export default function App(){
   }
   async function applyBulkAction(val){
     const ids=[...selTasks];
-    if(bulkModal==="status")await supabase.from("tasks").update({status:val}).in("id",ids);
+    if(bulkModal==="status"){// STRICT RULE: skip completed tasks — they cannot be downgraded
+      const eligibleIds=isDone(val)?ids:ids.filter(id=>!isDone(tasks.find(t=>t.id===id)?.status));
+      const skipped=ids.length-eligibleIds.length;
+      if(skipped>0)showToast(`⚠ ${skipped} completed task${skipped>1?"s":""}  skipped (status locked)`,false);
+      if(!eligibleIds.length)return;
+      await supabase.from("tasks").update({status:val}).in("id",eligibleIds);
+    }
     else if(bulkModal==="reassign")await supabase.from("tasks").update({assignee:val}).in("id",ids);
     else if(bulkModal==="priority")await supabase.from("tasks").update({priority:val}).in("id",ids);
     setBM(null);clearSel();setBSO(false);await loadAll();showToast("Updated successfully ✓");
@@ -15571,7 +15577,8 @@ export default function App(){
       showToast("Reassign failed: "+(error?.message||"unknown"),false);
     }
   }
-  async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
+  async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}// ── STRICT RULE: Completed tasks cannot be moved to any other status ──
+  if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
   async function saveProject(f){if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
@@ -16587,6 +16594,20 @@ export default function App(){
               <Stat label="Overdue" value={overdueTasks.length} sub="need attention" color={C.red} year={_effectiveYear} onClick={()=>ssm({title:"Overdue Tasks",tasks:overdueTasks})}/>
               <Stat label="On Hold" value={activeDashTasks.filter(t=>(dashEffStatus.get(t.id)||t.status)==="On Hold").length} sub="on hold" color="#f59e0b" year={_effectiveYear} onClick={()=>ssm({title:"On Hold Tasks",tasks:activeDashTasks.filter(t=>(dashEffStatus.get(t.id)||t.status)==="On Hold")})}/>
             </div>
+            {/* ── Client Feedback Notification Banner ── */}
+            {feedbackCount>0&&(isAdmin||isManager||isTeamLeader)&&(
+              <div onClick={()=>navTo('clientfeedback')} style={{cursor:"pointer",background:"linear-gradient(90deg,#0f172a,#1e1b4b)",border:"1px solid #6366f155",borderRadius:12,padding:"13px 20px",marginBottom:20,display:"flex",alignItems:"center",gap:14,boxShadow:"0 2px 12px #6366f122"}}>
+                <div style={{background:"#6366f1",borderRadius:10,width:38,height:38,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20}}>🏢</div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:14,fontWeight:800,color:"#a5b4fc",marginBottom:2}}>Client Feedback Received</div>
+                  <div style={{fontSize:12,color:"#818cf8"}}>
+                    <span style={{background:"#6366f1",color:"#fff",fontWeight:800,borderRadius:20,padding:"2px 10px",marginRight:8,fontSize:13}}>{feedbackCount}</span>
+                    task{feedbackCount>1?"s have":"has"} received client feedback — click to review
+                  </div>
+                </div>
+                <span style={{color:"#818cf8",fontSize:18,flexShrink:0}}>→</span>
+              </div>
+            )}
             {/* ── 1. Projects Overview ── */}
             {(()=>{
               const _rp=dashProject!=="All"&&dashClient!=="All"&&!accessibleProjects.find(p=>p.id===dashProject&&(p.client||"Unassigned")===dashClient);if(_rp)sdsp("All");
