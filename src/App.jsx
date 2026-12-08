@@ -15825,12 +15825,6 @@ export default function App(){
                       <button onClick={closeExport} style={{background:"none",border:`1px solid ${C.border}`,borderRadius:6,padding:"2px 8px",color:C.t2,fontSize:13,cursor:"pointer",lineHeight:1.4}} onMouseEnter={e=>e.currentTarget.style.background=C.surface} onMouseLeave={e=>e.currentTarget.style.background="none"}>✕</button>
                     </div>
 
-                    {/* 1 - All Tasks */}
-                    <SBtn2 label="All Tasks" count={filtered.length} icon="📋" color={C.t1} indent={false}
-                      onClick={()=>{exportExcel(accessibleProjects,filtered,`${me.name} - All Tasks`);closeExport();}}/>
-
-                    <div style={{height:1,background:C.border,margin:"4px 0"}}/>
-
                     {/* 2 - By Tasks */}
                     <SHdr id="tasks" icon="📄" label="By Tasks"/>
                     {exportSec==="tasks"&&(
