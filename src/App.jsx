@@ -4318,14 +4318,19 @@ const VIEW_CRUMB_REGISTRY={
   // ↑ ADD NEW PAGES HERE — breadcrumbs will appear automatically
 };
 // ── Breadcrumb ───────────────────────────────────────────────────────────────
-function Breadcrumb({view,activePid,activeClient,projects,activeTask,onDashboard,onTasks,onProject}){
+function Breadcrumb({view,activePid,activeClient,projects,activeTask,onDashboard,onTasks,onProjects,onProject}){
   const crumbs=[];
   const onDash=view!=='dashboard'?onDashboard:null;
   crumbs.push({label:'🏠 Dashboard',onClick:onDash,href:'/',active:view==='dashboard'});
   if(view==='list'){
     const hasTask=!!(activeTask);
     const tasksHref=activePid?(projects.find(pr=>pr.id===activePid)?`/projects/${slugify(projects.find(pr=>pr.id===activePid).name)}`:`/projects/${activePid}`):`/tasks`;
-    crumbs.push({label:'📋 Tasks',onClick:activePid?onTasks:null,href:'/tasks',active:!activePid&&!hasTask});
+    if(activePid){
+      // When viewing a specific project's tasks: Dashboard > Projects > Project Name
+      crumbs.push({label:'📁 Projects',onClick:onProjects||onTasks,href:'/projects',active:false});
+    }else{
+      crumbs.push({label:'📋 Tasks',onClick:null,href:'/tasks',active:!hasTask});
+    }
     if(activePid){
       const p=projects.find(pr=>pr.id===activePid);
       if(p)crumbs.push({label:p.name,color:p.color,onClick:hasTask?onProject:null,href:tasksHref,active:!hasTask});
@@ -16044,6 +16049,7 @@ export default function App(){
           activeTask={taskModal&&editTask?editTask:null}
           onDashboard={()=>navTo('dashboard')}
           onTasks={()=>navTo('list')}
+          onProjects={()=>navTo('projects')}
           onProject={()=>navTo('list',activePid)}
         />
         {/* ── Keyboard Shortcuts Hint ── */}
