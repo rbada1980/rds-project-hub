@@ -15725,9 +15725,11 @@ export default function App(){
           {navs.map(([k,ico,lbl])=>{
             const navHref=stateToUrl(k,k==='list'?activePid:null,k==='clientprojects'?activeClient:null,projects);
             const nbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;
+            // When viewing a specific project's tasks, highlight "Projects" in sidebar not "Task List"
+            const navActiveView=(view==='list'&&activePid)?'projects':view;
             return(
               <a key={k} href={navHref} onClick={e=>{e.preventDefault();navTo(k,k==='list'?activePid:null);if(isMobile)setSO(false);}}
-                style={{...sel(view===k&&!(view==="kanban"&&activeClient)),position:"relative",textDecoration:"none",display:"flex",alignItems:"center"}}>
+                style={{...sel(navActiveView===k&&!(view==="kanban"&&activeClient)),position:"relative",textDecoration:"none",display:"flex",alignItems:"center"}}>
                 <span style={{fontSize:16}}>{ico}</span>
                 <span style={{flex:1}}>{lbl}</span>
                 {nbadge>0&&<span style={{background:C.red,color:"#fff",fontSize:10,fontWeight:800,borderRadius:10,padding:"1px 7px",minWidth:18,textAlign:"center",lineHeight:"16px",flexShrink:0}}>{nbadge}</span>}
@@ -17589,7 +17591,7 @@ export default function App(){
     {showMore&&<div style={{position:"fixed",inset:0,zIndex:210,background:"#00000055"}} onClick={()=>setShowMore(false)}>
       <div style={{position:"absolute",bottom:"env(safe-area-inset-bottom,60px)",marginBottom:60,left:0,right:0,background:C.card,borderRadius:"16px 16px 0 0",borderTop:`1px solid ${C.border}`,padding:"12px 8px 8px"}} onClick={e=>e.stopPropagation()}>
         <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:4}}>
-          {navs.slice(4).map(([k,ico,lbl])=>{const active=view===k;const moreHref=stateToUrl(k,k==='list'?activePid:null,null,projects);const mbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;return(
+          {navs.slice(4).map(([k,ico,lbl])=>{const _mNav=(view==='list'&&activePid)?'projects':view;const active=_mNav===k;const moreHref=stateToUrl(k,k==='list'?activePid:null,null,projects);const mbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;return(
             <a key={k} href={moreHref} onClick={e=>{e.preventDefault();navTo(k,k==='list'?activePid:null);setSO(false);setShowMore(false);}}
               style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,background:active?C.accent+"18":"none",border:`1px solid ${active?C.accent:C.border}`,borderRadius:12,cursor:"pointer",padding:"10px 16px",position:"relative",color:active?C.accent:C.t2,fontFamily:"inherit",minWidth:80,textDecoration:"none"}}>
               <span style={{fontSize:24,lineHeight:1,position:"relative"}}>{ico}{mbadge>0&&<span style={{position:"absolute",top:-6,right:-8,background:C.red,color:"#fff",fontSize:9,fontWeight:800,borderRadius:8,padding:"1px 5px",minWidth:16,textAlign:"center",lineHeight:"14px"}}>{mbadge}</span>}</span>
@@ -17605,7 +17607,7 @@ export default function App(){
       </div>
     </div>}
     <nav className="rds-bottom-nav" style={{position:"fixed",bottom:0,left:0,right:0,background:C.card,borderTop:`1px solid ${C.border}`,zIndex:200,paddingBottom:"env(safe-area-inset-bottom,0px)",alignItems:"stretch",display:"flex"}}>
-      {navs.slice(0,4).map(([k,ico,lbl])=>{const active=view===k;const botHref=stateToUrl(k,k==='list'?activePid:null,null,projects);const bbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;return(
+      {navs.slice(0,4).map(([k,ico,lbl])=>{const _bNav=(view==='list'&&activePid)?'projects':view;const active=_bNav===k;const botHref=stateToUrl(k,k==='list'?activePid:null,null,projects);const bbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;return(
         <a key={k} href={botHref} onClick={e=>{e.preventDefault();navTo(k,k==='list'?activePid:null);setSO(false);setShowMore(false);}}
           style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:2,background:"none",border:"none",cursor:"pointer",padding:"8px 4px",position:"relative",color:active?C.accent:C.t3,fontFamily:"inherit",transition:"color .15s",textDecoration:"none"}}>
           {active&&<span style={{position:"absolute",top:0,left:"25%",right:"25%",height:2,background:C.accent,borderRadius:"0 0 3px 3px"}}/>}
