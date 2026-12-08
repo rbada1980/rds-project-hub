@@ -445,8 +445,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const filteredProjects=f.client?projects.filter(p=>p.client===f.client):projects;
   // Active = not explicitly deactivated (null/undefined = active by default)
   const isActiveU=u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false";
-  // Team Leaders only for Assignee
-  const teamLeaders=users.filter(u=>u.role==="Team Leader"&&isActiveU(u)).map(u=>u.name).filter(Boolean).sort();
+  // Team Leaders + Managers for Assignee
+  const teamLeaders=users.filter(u=>(u.role==="Team Leader"||u.role==="Manager")&&isActiveU(u)).map(u=>u.name).filter(Boolean).sort();
   const assigneeOptions=teamLeaders.length?teamLeaders:members;
   const detailerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").map(u=>u.name).filter(Boolean).sort();
   const checkerOptions=users.filter(u=>isActiveU(u)&&u.username!=="srilalitha"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").map(u=>u.name).filter(Boolean).sort();
