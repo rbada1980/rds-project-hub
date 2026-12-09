@@ -341,7 +341,7 @@ function TaskFilesPanel({task,me,canEdit,onClose,onCountChange}){
     </Modal>
   );
 }
-function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClose,saving,requireDates=false}){
+function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClose,saving,requireDates=false,onFresh}){
   const custom=false;
   // Lock status changes when client has given feedback
   const clientLocked=!!(initial.client_approval&&initial.client_approval!=="Pending Review");
@@ -390,6 +390,8 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
       // Fetch latest from Supabase to avoid stale cached data
       supabase.from("tasks").select("*").eq("id",initial.id).single().then(({data})=>{
         applyTask(data||initial);
+        // Sync the list + the open task with the fresh DB row so "Unsaved changes" isn't falsely shown
+        if(data&&onFresh)onFresh(data);
       }).catch(()=>applyTask(initial));
     } else {
       applyTask(initial);
@@ -15160,6 +15162,58 @@ export default function App(){
   useEffect(()=>{
     if(!me)return;
   },[me]);
+  // ── Live task sync (NO page reload) ───────────────────────────────────────
+  // Every 15s while the tab is visible, and instantly when you return to the tab,
+  // fetch ONLY tasks changed since the last sync (tiny query) and merge them into
+  // state in place. Nothing re-renders from scratch and the page never reloads.
+  const tasksSyncRef=useRef(tasks);
+  tasksSyncRef.current=tasks;
+  const syncBusyRef=useRef(false);
+  const syncSinceRef=useRef(null);
+  useEffect(()=>{
+    if(!me)return;
+    const COLS="id,project_id,title,client,status,priority,assignee,due_date,tags,created_at,updated_at,detailer,checker,scope,client_sub_date,client_approval,client_comment,det_weight,notes,detailer_status,checker_status,task_remark,hours,drawing_number";
+    const role=me.role;
+    const regular=role&&role!=="Admin"&&role!=="Manager"&&role!=="Team Leader"&&role!=="Client"&&role!=="HR & Finance";
+    const mn=(me.name||"").toLowerCase().trim(),mu=(me.username||"").toLowerCase().trim();
+    const chk=v=>{if(!v)return false;const vl=v.toLowerCase().trim();return vl===mn||(mu&&vl===mu)||mn.startsWith(vl+" ")||vl.startsWith(mn+" ")||vl.includes(mn);};
+    const mine=tk=>chk(tk.assignee)||chk(tk.detailer)||chk(tk.checker);
+    async function syncOnce(){
+      if(syncBusyRef.current||document.hidden)return;
+      const cur=tasksSyncRef.current;
+      if(!cur||!cur.length)return; // initial load not finished yet
+      if(!syncSinceRef.current){
+        syncSinceRef.current=cur.reduce((m,t)=>t.updated_at&&t.updated_at>m?t.updated_at:m,"")||null;
+        if(!syncSinceRef.current)return;
+      }
+      syncBusyRef.current=true;
+      try{
+        const{data,error}=await supabase.from("tasks").select(COLS).gt("updated_at",syncSinceRef.current).order("updated_at",{ascending:true}).limit(300);
+        if(error||!Array.isArray(data)||!data.length)return;
+        syncSinceRef.current=data.reduce((m,t)=>t.updated_at>m?t.updated_at:m,syncSinceRef.current);
+        const byId=new Map(data.map(t=>[t.id,t]));
+        st(prev=>{
+          const seen=new Set();
+          let next=prev.map(t=>{
+            const n=byId.get(t.id);if(!n)return t;
+            seen.add(t.id);
+            return n; // fresh row from DB replaces the stale one
+          });
+          if(regular)next=next.filter(t=>!byId.has(t.id)||mine(t)); // reassigned away from me → drop
+          data.forEach(n=>{if(!seen.has(n.id)&&(!regular||mine(n)))next.push(n);}); // newly created / newly assigned
+          return next;
+        });
+        // keep revisions of the changed tasks fresh too (capped)
+        data.slice(0,10).forEach(t=>{reloadRevisionsForTask(t.id);});
+      }catch(e){/* silent — next tick retries */}
+      finally{syncBusyRef.current=false;}
+    }
+    const iv=setInterval(syncOnce,15000);
+    const onVis=()=>{if(!document.hidden)syncOnce();};
+    document.addEventListener("visibilitychange",onVis);
+    window.addEventListener("focus",onVis);
+    return()=>{clearInterval(iv);document.removeEventListener("visibilitychange",onVis);window.removeEventListener("focus",onVis);syncSinceRef.current=null;};
+  },[me?.id]);// eslint-disable-line react-hooks/exhaustive-deps
   // ── Attendance functions ──────────────────────────────────────────────────
   // ── Attendance helpers - route through supabase client so offline LAN site ──
   // uses the local PostgreSQL proxy (/api/rpc) instead of calling Supabase
@@ -17596,7 +17650,7 @@ export default function App(){
                   return{client:autoClient,project_id:autoProject?.id||""};
                 }
                 return{};
-              })()} projects={accessibleProjects} members={members} clients={me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit}/>:
+              })()} projects={accessibleProjects} members={members} clients={me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit} onFresh={fresh=>{st(ts=>ts.map(t=>t.id===fresh.id?{...t,...fresh}:t));set(et=>et&&et.id===fresh.id?{...et,...fresh}:et);}}/>:
               <UserTaskEditForm key={taskFormKey} task={editTask} project={projects.find(p=>p.id===editTask.project_id)} onSave={saveTask} onClose={closeTask} saving={saving}/>
             }
             {editTask&&editTask.status==="Completed"&&(()=>{const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(editTask.id)).sort((a,b)=>a.revision_number-b.revision_number);if(!taskRevs.length)return null;return(<div style={{margin:"12px 0 4px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 14px"}}>
