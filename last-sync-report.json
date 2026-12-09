@@ -1,16 +1,16 @@
 {
-  "timestamp": "2026-12-09T06:05:36.195Z",
-  "ist_time": "2026-12-09 11:35:36 IST",
-  "duration_sec": 12.2,
-  "total_synced": 3980,
-  "total_pushed": 1412,
-  "total_pulled": 2568,
-  "total_failed": 6,
+  "timestamp": "2026-12-09T11:07:14.162Z",
+  "ist_time": "2026-12-09 16:37:14 IST",
+  "duration_sec": 10.5,
+  "total_synced": 1591,
+  "total_pushed": 77,
+  "total_pulled": 1514,
+  "total_failed": 36,
   "status": "partial",
   "tables": [
     {
       "table": "users",
-      "synced": 50,
+      "synced": 0,
       "failed": 0,
       "total": 50,
       "pulled": 50
@@ -31,10 +31,10 @@
     },
     {
       "table": "tasks",
-      "synced": 1255,
+      "synced": 0,
       "failed": 0,
-      "total": 1256,
-      "pulled": 1256
+      "total": 1258,
+      "pulled": 1258
     },
     {
       "table": "task_files",
@@ -49,7 +49,7 @@
       "synced": 0,
       "failed": 6,
       "total": 6,
-      "pulled": 6
+      "pulled": 0
     },
     {
       "table": "notifications",
@@ -57,7 +57,7 @@
       "failed": 0,
       "total": 0,
       "note": "pull-only",
-      "pulled": 997
+      "pulled": 0
     },
     {
       "table": "announcements",
@@ -80,7 +80,7 @@
       "failed": 0,
       "total": 0,
       "note": "pull-only",
-      "pulled": 23
+      "pulled": 0
     },
     {
       "table": "war_room_pins",
@@ -100,10 +100,10 @@
     },
     {
       "table": "war_room_reads",
-      "synced": 30,
-      "failed": 0,
+      "synced": 0,
+      "failed": 30,
       "total": 30,
-      "pulled": 30
+      "pulled": 0
     },
     {
       "table": "war_room_scheduled",
