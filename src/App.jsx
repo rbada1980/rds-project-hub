@@ -15470,8 +15470,11 @@ export default function App(){
   const randomFiltered=useMemo(()=>{
     const m=taskRandKeys.current;
     const keyOf=t=>{let k=m.get(t.id);if(k===undefined){k=Math.random();m.set(t.id,k);}return k;};
-    return [...filtered].sort((a,b)=>keyOf(a)-keyOf(b));
-  },[filtered]);
+    const shuffled=[...filtered].sort((a,b)=>keyOf(a)-keyOf(b));
+    // Manual order (▲ ▼ buttons / drag & drop) wins over the random shuffle once you have moved something.
+    // Tasks you haven't positioned yet keep their random order after the positioned ones.
+    return canEdit?applyTaskOrder(shuffled,activePid):shuffled;
+  },[filtered,taskOrderMap,activePid,canEdit]);
   useEffect(()=>{setProjPage(0);},[projSearch,filterClient,projFStatus,projFEmp,projFYear,projFMonth,view]);
   useEffect(()=>{setDpPage(0);},[dashClient,dashProject,dashUser,dashTask,dashStatus,searchProj,view]);
   const taskTotalPages=Math.max(1,Math.ceil(filtered.length/TASK_PAGE_SIZE));
