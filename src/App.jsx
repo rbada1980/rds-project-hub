@@ -14490,6 +14490,8 @@ export default function App(){
   const [dashYearExplicit,sdyex] = useState(false); // true when user manually picked "All Years"
   const [dashMonth,sdsm]    = useState("All");
   const [projSearch,setProjSearch] = useState("");
+  const [projPage,setProjPage] = useState(0); // Projects page: current page (0-based)
+  const PROJ_PAGE_SIZE=50;
   const [projFStatus,setProjFStatus] = useState("All");
   const [projFEmp,setProjFEmp]     = useState("All");
   const [projFYear,setProjFYear]   = useState("All");
@@ -15347,6 +15349,7 @@ export default function App(){
     const keyOf=t=>{let k=m.get(t.id);if(k===undefined){k=Math.random();m.set(t.id,k);}return k;};
     return [...filtered].sort((a,b)=>keyOf(a)-keyOf(b));
   },[filtered]);
+  useEffect(()=>{setProjPage(0);},[projSearch,filterClient,projFStatus,projFEmp,projFYear,projFMonth,view]);
   const taskTotalPages=Math.max(1,Math.ceil(filtered.length/TASK_PAGE_SIZE));
   const safeTaskPage=Math.min(taskPage,taskTotalPages-1);
   const taskPageStart=safeTaskPage*TASK_PAGE_SIZE;
@@ -16965,6 +16968,9 @@ export default function App(){
             };
             return pOrd(a)-pOrd(b);
           });
+          const projTotalPages=Math.max(1,Math.ceil(filteredProjs.length/PROJ_PAGE_SIZE));
+          const safeProjPage=Math.min(projPage,projTotalPages-1);
+          const projPageStart=safeProjPage*PROJ_PAGE_SIZE;
           const fSel=active=>({flex:"1 1 140px",minWidth:0,background:C.surface,border:`1px solid ${active?C.accent:C.border}`,borderRadius:8,padding:"8px 10px",color:active?C.accent:C.t1,fontSize:13,outline:"none",cursor:"pointer",fontFamily:"inherit"});
           return(
             <div>
@@ -17020,7 +17026,7 @@ export default function App(){
                 </div>
               ):(
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(260px,100%),1fr))",gap:12}}>
-                  {filteredProjs.map(p=>{
+                  {filteredProjs.slice(projPageStart,projPageStart+PROJ_PAGE_SIZE).map(p=>{
                     const pv=prog(p.id),pt=tasks.filter(t=>t.project_id===p.id);
                     const pd=pt.filter(t=>isDone(t.status)).length;
                     const pip=pt.filter(t=>t.status==="In Progress").length;
@@ -17079,6 +17085,25 @@ export default function App(){
                   })}
                 </div>
               )}
+              {projTotalPages>1&&(()=>{
+                const cur=safeProjPage;
+                const nums=[];for(let p=0;p<projTotalPages;p++){if(p===0||p===projTotalPages-1||Math.abs(p-cur)<=2)nums.push(p);}
+                const items=[];nums.forEach((p,i)=>{if(i>0&&p-nums[i-1]>1)items.push("gap"+p);items.push(p);});
+                const go=p=>{setProjPage(p);window.scrollTo({top:0,behavior:"smooth"});};
+                const pb=(active,disabled)=>({...GBtn,minWidth:34,padding:"7px 10px",fontSize:12,fontWeight:active?800:600,color:active?"#fff":(disabled?C.t3:C.t2),background:active?C.accent:"transparent",borderColor:active?C.accent:C.border,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.5:1});
+                return(
+                  <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,padding:"16px 0"}}>
+                    <span style={{fontSize:12,color:C.t3}}>Showing {projPageStart+1}–{Math.min(projPageStart+PROJ_PAGE_SIZE,filteredProjs.length)} of {filteredProjs.length} projects</span>
+                    <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,flexWrap:"wrap"}}>
+                      <button disabled={cur===0} onClick={()=>go(cur-1)} style={pb(false,cur===0)}>‹ Prev</button>
+                      {items.map(it=>typeof it==="string"
+                        ?<span key={it} style={{color:C.t3,padding:"0 2px"}}>…</span>
+                        :<button key={it} onClick={()=>go(it)} style={pb(it===cur,false)}>{it+1}</button>)}
+                      <button disabled={cur>=projTotalPages-1} onClick={()=>go(cur+1)} style={pb(false,cur>=projTotalPages-1)}>Next ›</button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
