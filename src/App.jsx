@@ -15163,7 +15163,7 @@ export default function App(){
     if(!me)return;
   },[me]);
   // ── Live task sync (NO page reload) ───────────────────────────────────────
-  // Every 15s while the tab is visible, and instantly when you return to the tab,
+  // Every 5s while the tab is visible, and instantly when you return to the tab,
   // fetch ONLY tasks changed since the last sync (tiny query) and merge them into
   // state in place. Nothing re-renders from scratch and the page never reloads.
   const tasksSyncRef=useRef(tasks);
@@ -15208,7 +15208,7 @@ export default function App(){
       }catch(e){/* silent — next tick retries */}
       finally{syncBusyRef.current=false;}
     }
-    const iv=setInterval(syncOnce,15000);
+    const iv=setInterval(syncOnce,5000);
     const onVis=()=>{if(!document.hidden)syncOnce();};
     document.addEventListener("visibilitychange",onVis);
     window.addEventListener("focus",onVis);
@@ -15572,7 +15572,7 @@ export default function App(){
       }
       ssv(true);
       try{
-        const updates={status:f.status,...(f.notes!==undefined&&{notes:f.notes})};
+        const updates={status:f.status,...(f.notes!==undefined&&{notes:f.notes}),updated_at:new Date().toISOString()};
         const {data,error:updateErr2}=await supabase.from("tasks").update(updates).eq("id",editTask.id).select().single();
         if(updateErr2){showToast("Update failed: "+updateErr2.message,false);ssv(false);return;}
         const updatedTasks2=tasks.map(t=>t.id===editTask.id?(data||{...t,...updates}):t);
@@ -15607,7 +15607,7 @@ export default function App(){
         }
         else{pid=exists.id;}
       }
-      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null};
+      const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null,updated_at:new Date().toISOString()};
       const proj=projects.find(p=>p.id===pid);
       const assigneeUser=users.find(u=>u.username===f.assignee||u.name===f.assignee);
       const checkerUser=f.checker?users.find(u=>u.name===f.checker.split("/")[0].trim()):null;
@@ -15727,7 +15727,7 @@ export default function App(){
   async function reassignTask(taskId,newAssigneeName){
     const task=tasks.find(t=>String(t.id)===String(taskId));
     if(!task)return;
-    const {data,error}=await supabase.from("tasks").update({assignee:newAssigneeName}).eq("id",taskId).select().single();
+    const {data,error}=await supabase.from("tasks").update({assignee:newAssigneeName,updated_at:new Date().toISOString()}).eq("id",taskId).select().single();
     if(!error&&data){
       st(ts=>ts.map(t=>t.id===data.id?data:t));
       showToast("Reassigned to "+newAssigneeName+" ✓");
@@ -15736,7 +15736,7 @@ export default function App(){
     }
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}// ── STRICT RULE: Completed tasks cannot be moved to any other status ──
-  if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
+  if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns,updated_at:new Date().toISOString()}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
   async function saveProject(f){if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
