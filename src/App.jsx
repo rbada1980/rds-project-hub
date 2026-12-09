@@ -14472,7 +14472,8 @@ export default function App(){
   const [editProject,sep]   = useState(null);
   const [searchTask,sst]    = useState("");
   const [searchInput,setSearchInput] = useState(""); // what the user types (debounced into searchTask)
-  const [visibleCount,setVisibleCount] = useState(100); // Task List: rows rendered at a time
+  const [taskPage,setTaskPage] = useState(0); // Task List: current page (0-based)
+  const TASK_PAGE_SIZE=100;
   useEffect(()=>{const id=setTimeout(()=>{sst(searchInput);},300);return()=>clearTimeout(id);},[searchInput]);
   useEffect(()=>{setSearchInput(searchTask);},[searchTask]); // keep input in sync when cleared elsewhere
   const [searchProj,ssp]    = useState("");
@@ -15338,7 +15339,10 @@ export default function App(){
   // Year dropdown options — computed once per data change, not on every render
   const taskYearOptions=useMemo(()=>[...new Set(tasks.filter(t=>accessibleProjIds.has(t.project_id)).map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a),[tasks,accessibleProjIds]);
   // Task List pagination: reset to first page whenever the result set changes
-  useEffect(()=>{setVisibleCount(100);},[searchTask,filterClient,filterProject,filterAssignee,filterStatus,filterPinStar,filterYear,filterMonth,activePid,activeClient,view]);
+  const taskTotalPages=Math.max(1,Math.ceil(filtered.length/TASK_PAGE_SIZE));
+  const safeTaskPage=Math.min(taskPage,taskTotalPages-1);
+  const taskPageStart=safeTaskPage*TASK_PAGE_SIZE;
+  useEffect(()=>{setTaskPage(0);},[searchTask,filterClient,filterProject,filterAssignee,filterStatus,filterPinStar,filterYear,filterMonth,activePid,activeClient,view]);
   const dashTasks=useMemo(()=>tasks.filter(t=>accessibleProjIds.has(t.project_id)),[tasks,accessibleProjIds]);
   const _cy=String(new Date().getFullYear());
   // "All Years" on first load → current year; "All Years" explicitly chosen by user → all years
@@ -17121,7 +17125,7 @@ export default function App(){
           })()}
           {isMobile?(
             <div style={{display:"flex",flexDirection:"column",gap:8}}>
-              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.slice(0,visibleCount).flatMap(t=>{
+              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.slice(taskPageStart,taskPageStart+TASK_PAGE_SIZE).flatMap(t=>{
                 const proj=projectById.get(t.project_id);
                 const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 const apv=t.client_approval||"Pending Review";
@@ -17205,7 +17209,8 @@ export default function App(){
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
                 const pinSorted=[...filtered];
                 const ordered=canEdit?applyTaskOrder(pinSorted,activePid):pinSorted;
-                return ordered.slice(0,visibleCount).flatMap((t,idx)=>{
+                return ordered.slice(taskPageStart,taskPageStart+TASK_PAGE_SIZE).flatMap((t,i)=>{
+                  const idx=taskPageStart+i;
                   const taskRevs=revByTaskId.get(String(t.id))||[];
                   const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
@@ -17218,13 +17223,26 @@ export default function App(){
             </table>
           </div>
           )}
-          {filtered.length>visibleCount&&(
-            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,flexWrap:"wrap",padding:"14px 0"}}>
-              <span style={{fontSize:12,color:C.t3}}>Showing {Math.min(visibleCount,filtered.length)} of {filtered.length} tasks</span>
-              <button onClick={()=>setVisibleCount(c=>c+100)} style={{...GBtn,padding:"8px 18px",fontSize:12,fontWeight:700,color:C.accent,borderColor:C.accent}}>Load 100 more</button>
-              <button onClick={()=>setVisibleCount(filtered.length)} style={{...GBtn,padding:"8px 14px",fontSize:12,color:C.t2}}>Show all</button>
-            </div>
-          )}
+          {taskTotalPages>1&&(()=>{
+            const cur=safeTaskPage;
+            // page buttons: first, last, and a window of 2 around current, with "…" gaps
+            const nums=[];for(let p=0;p<taskTotalPages;p++){if(p===0||p===taskTotalPages-1||Math.abs(p-cur)<=2)nums.push(p);}
+            const items=[];nums.forEach((p,i)=>{if(i>0&&p-nums[i-1]>1)items.push("gap"+p);items.push(p);});
+            const go=p=>{setTaskPage(p);window.scrollTo({top:0,behavior:"smooth"});};
+            const pb=(active,disabled)=>({...GBtn,minWidth:34,padding:"7px 10px",fontSize:12,fontWeight:active?800:600,color:active?"#fff":(disabled?C.t3:C.t2),background:active?C.accent:"transparent",borderColor:active?C.accent:C.border,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.5:1});
+            return(
+              <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,padding:"14px 0"}}>
+                <span style={{fontSize:12,color:C.t3}}>Showing {taskPageStart+1}–{Math.min(taskPageStart+TASK_PAGE_SIZE,filtered.length)} of {filtered.length} tasks</span>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,flexWrap:"wrap"}}>
+                  <button disabled={cur===0} onClick={()=>go(cur-1)} style={pb(false,cur===0)}>‹ Prev</button>
+                  {items.map(it=>typeof it==="string"
+                    ?<span key={it} style={{color:C.t3,padding:"0 2px"}}>…</span>
+                    :<button key={it} onClick={()=>go(it)} style={pb(it===cur,false)}>{it+1}</button>)}
+                  <button disabled={cur>=taskTotalPages-1} onClick={()=>go(cur+1)} style={pb(false,cur>=taskTotalPages-1)}>Next ›</button>
+                </div>
+              </div>
+            );
+          })()}
           {activePid&&!isClient&&<ProjectActivityFeed projectId={activePid} tasks={tasks} isAdmin={isAdmin} isManager={isManager}/>}
           </div>
         )}
