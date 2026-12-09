@@ -4402,6 +4402,11 @@ const AUDIT_FIELDS = {
   // Only log important task changes
   status:"Status", assignee:"Assignee", priority:"Priority",
   due_date:"Due Date", checker:"Checker", detailer:"Detailer",
+  // task detail fields
+  title:"Task Title", drawing_number:"Drawing No",
+  det_weight:"Detailed Weight", est_weight:"Estimation Weight", hours:"Detailed Hours",
+  detailer_status:"Detailer Status", checker_status:"Checker Status",
+  client_sub_date:"Client Sub Date", scope:"Scope", task_remark:"Task Remark",
   // user role changes
   role:"Role",
 };
@@ -7224,7 +7229,7 @@ function ProjectActivityFeed({projectId,tasks,isAdmin,isManager}){
   }
 
   const FIELD_ICON={Status:"✅",Assignee:"👤","Due Date":"📅","Client Sub Date":"🗓",
-    Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋",
+    Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋","Task Title":"📝","Drawing No":"📐","Detailed Weight":"⚖️","Estimation Weight":"⚖️","Detailed Hours":"⏱","Detailer Status":"✏","Checker Status":"✓","Task Remark":"💬",
     name:"📁",client:"🏢",deadline:"📅",description:"📝"};
 
   function fmtTime(ts){
@@ -7722,7 +7727,7 @@ function TaskHistory({taskId,me,historyKey}){
   }
 
   const ACTION_ICON={create:"🆕",update:"🔄",delete:"🗑",assign:"👤"};
-  const FIELD_ICON={Status:"✅",Assignee:"👤","Due Date":"📅","Client Sub Date":"🗓",Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋"};
+  const FIELD_ICON={Status:"✅",Assignee:"👤","Due Date":"📅","Client Sub Date":"🗓",Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋","Task Title":"📝","Drawing No":"📐","Detailed Weight":"⚖️","Estimation Weight":"⚖️","Detailed Hours":"⏱","Detailer Status":"✏","Checker Status":"✓","Task Remark":"💬"};
 
   function fmtTime(ts){
     const d=new Date(ts);
@@ -12757,7 +12762,7 @@ function AuditLogPage({users,projects,me}){
   }
 
   const FIELD_ICON={Status:"✅",Assignee:"👤","Due Date":"📅","Client Sub Date":"🗓",
-    Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋"};
+    Priority:"🏷",Detailer:"✏",Checker:"✓",Title:"📝",Client:"🏢",Tags:"🏷",Scope:"📋","Task Title":"📝","Drawing No":"📐","Detailed Weight":"⚖️","Estimation Weight":"⚖️","Detailed Hours":"⏱","Detailer Status":"✏","Checker Status":"✓","Task Remark":"💬"};
   const ACTION_CLR={create:C.green,update:C.accent,delete:C.red,undo:"#8b5cf6",redo:"#06b6d4"};
   const ACTION_ICON={create:"🆕",update:"🔄",delete:"🗑️",undo:"↩️",redo:"↪️"};
 
@@ -15608,14 +15613,24 @@ export default function App(){
         else{pid=exists.id;}
       }
       const payload={project_id:pid,title:f.title,client:f.client,status:f.status,priority:f.priority,assignee:f.assignee||"",due_date:f.due_date||null,tags:f.tags,files:f.files,detailer:f.detailer||"",checker:f.checker||"",detailer_status:f.detailer_status||"Not Yet Started",checker_status:f.checker_status||"Not Yet Started",scope:f.scope||"",client_sub_date:f.client_sub_date||null,det_weight:f.det_weight!==''&&f.det_weight!==null&&f.det_weight!==undefined?parseFloat(f.det_weight):null,hours:f.hours!==''&&f.hours!==null&&f.hours!==undefined?parseFloat(f.hours):null,task_remark:f.task_remark||null,drawing_number:f.drawing_number||null,updated_at:new Date().toISOString()};
+      // Estimation weight: saved when entered (or cleared on an existing task). Column may not exist yet → handled below.
+      const _estEntered=f.est_weight!==''&&f.est_weight!==null&&f.est_weight!==undefined;
+      const _estHadValue=!!(editTask&&editTask.est_weight!=null&&editTask.est_weight!=='');
+      if(_estEntered)payload.est_weight=parseFloat(f.est_weight);else if(_estHadValue)payload.est_weight=null;
       const proj=projects.find(p=>p.id===pid);
       const assigneeUser=users.find(u=>u.username===f.assignee||u.name===f.assignee);
       const checkerUser=f.checker?users.find(u=>u.name===f.checker.split("/")[0].trim()):null;
       const detailerUser=f.detailer?users.find(u=>u.name===f.detailer.split("/")[0].trim()):null;
       if(editTask){
         // ── Fetch current DB state BEFORE updating for accurate audit old_value ──
-        const {data:taskBeforeUpdate}=await supabase.from("tasks").select("status,assignee,priority,due_date,checker,detailer,checker_status,detailer_status").eq("id",editTask.id).single();
-        const {data,error:updateErr}=await supabase.from("tasks").update(payload).eq("id",editTask.id).select().single();
+        const {data:taskBeforeUpdate}=await supabase.from("tasks").select("*").eq("id",editTask.id).single();
+        let {data,error:updateErr}=await supabase.from("tasks").update(payload).eq("id",editTask.id).select().single();
+        if(updateErr&&/est_weight/i.test(updateErr.message||"")&&"est_weight" in payload){
+          // column missing in DB: save everything else, tell the admin how to enable it
+          const{est_weight:_drop,...payloadNoEst}=payload;
+          ({data,error:updateErr}=await supabase.from("tasks").update(payloadNoEst).eq("id",editTask.id).select().single());
+          if(!updateErr)showToast("Saved, but Estimation Weight was NOT stored: run  ALTER TABLE tasks ADD COLUMN est_weight numeric;  in Supabase",false);
+        }
         if(updateErr){showToast("Update failed: "+updateErr.message,false);ssv(false);return;}
         const updatedTasks3=tasks.map(t=>t.id===editTask.id?(data||{...t,...payload}):t);
         st(()=>updatedTasks3);
@@ -15641,7 +15656,11 @@ export default function App(){
         }
         await checkAndCompleteProject(pid,updatedTasks3);
       }else{
-        const {data}=await supabase.from("tasks").insert(payload).select().single();
+        let {data,error:insErr}=await supabase.from("tasks").insert(payload).select().single();
+        if(insErr&&/est_weight/i.test(insErr.message||"")&&"est_weight" in payload){
+          const{est_weight:_drop2,...payloadNoEst2}=payload;
+          ({data,error:insErr}=await supabase.from("tasks").insert(payloadNoEst2).select().single());
+        }
         if(data){st(ts=>[...ts,data]);pushUndo("Create: "+f.title,null,data);}
         showToast("Task created ✓");
         // ── Audit: log task creation ──
