@@ -16957,17 +16957,25 @@ export default function App(){
               if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;
             }
             return true;
-          }).sort((a,b)=>{
-            const pOrd=p=>{
-              const pt=tasks.filter(t=>t.project_id===p.id);
-              if(pt.some(t=>t.status==="In Progress"))return 0;
-              if(pt.some(t=>t.status==="Not Yet Started"||t.status==="To Be Started"))return 1;
-              const st=p.status||"";
-              if(st==="Completed"||st==="Closed")return 3;
-              return 2;
-            };
-            return pOrd(a)-pOrd(b);
           });
+          // Order: In Progress projects first, then Not Yet Started, then others, then Completed/Closed last.
+          // Rank is computed once per project (not inside the sort comparator).
+          {
+            const rank=new Map();
+            const byProj=new Map();
+            tasks.forEach(t=>{let a=byProj.get(t.project_id);if(!a){a=[];byProj.set(t.project_id,a);}a.push(t);});
+            filteredProjs.forEach(p=>{
+              const pt=byProj.get(p.id)||[];
+              const st=p.status||"";
+              const closed=st==="Completed"||st==="Closed"||(pt.length>0&&pt.every(t=>isDone(t.status)));
+              let r=2;
+              if(closed)r=3;
+              else if(pt.some(t=>t.status==="In Progress"))r=0;
+              else if(pt.some(t=>t.status==="Not Yet Started"||t.status==="To Be Started"))r=1;
+              rank.set(p.id,r);
+            });
+            filteredProjs.sort((a,b)=>rank.get(a.id)-rank.get(b.id));
+          }
           const projTotalPages=Math.max(1,Math.ceil(filteredProjs.length/PROJ_PAGE_SIZE));
           const safeProjPage=Math.min(projPage,projTotalPages-1);
           const projPageStart=safeProjPage*PROJ_PAGE_SIZE;
