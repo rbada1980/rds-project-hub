@@ -3407,11 +3407,38 @@ function ClientReviewModal({task,project,onSave,onClose,saving}){
     </div>
   );
 }
+// ── Shared pagination bar: ‹ Prev 1 2 3 … N Next › ──
+// page is 0-based. Renders nothing when everything fits on one page.
+function Pager({page,setPage,total,size,label="items"}){
+  const pages=Math.max(1,Math.ceil(total/size));
+  if(pages<=1)return null;
+  const cur=Math.min(page,pages-1);
+  const start=cur*size;
+  const nums=[];for(let p=0;p<pages;p++){if(p===0||p===pages-1||Math.abs(p-cur)<=2)nums.push(p);}
+  const items=[];nums.forEach((p,i)=>{if(i>0&&p-nums[i-1]>1)items.push("gap"+p);items.push(p);});
+  const go=p=>{setPage(p);window.scrollTo({top:0,behavior:"smooth"});};
+  const pb=(active,disabled)=>({...GBtn,minWidth:34,padding:"7px 10px",fontSize:12,fontWeight:active?800:600,color:active?"#fff":(disabled?C.t3:C.t2),background:active?C.accent:"transparent",borderColor:active?C.accent:C.border,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.5:1});
+  return(
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,padding:"14px 0"}}>
+      <span style={{fontSize:12,color:C.t3}}>Showing {start+1}–{Math.min(start+size,total)} of {total} {label}</span>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,flexWrap:"wrap"}}>
+        <button disabled={cur===0} onClick={()=>go(cur-1)} style={pb(false,cur===0)}>‹ Prev</button>
+        {items.map(it=>typeof it==="string"
+          ?<span key={it} style={{color:C.t3,padding:"0 2px"}}>…</span>
+          :<button key={it} onClick={()=>go(it)} style={pb(it===cur,false)}>{it+1}</button>)}
+        <button disabled={cur>=pages-1} onClick={()=>go(cur+1)} style={pb(false,cur>=pages-1)}>Next ›</button>
+      </div>
+    </div>
+  );
+}
 function ClientFeedbackPage({tasks,projects,users,onEditTask}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const [filterApproval,sfa]=useState("All");
   const [filterClient,sfc]=useState("All");
   const [search,ss]=useState("");
+  const [fbPage,setFbPage]=useState(0);
+  const FB_PAGE_SIZE=50;
+  useEffect(()=>{setFbPage(0);},[filterApproval,filterClient,search]);
   const isMobile=useMobile();
   // Only tasks that have been actively reviewed (any approval OR have a comment)
   // AND belong to projects in this user's accessible scope (so TLs only see their client's tasks)
@@ -3424,11 +3451,15 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
     if(search&&!t.title.toLowerCase().includes(search.toLowerCase())&&!(proj?.name||"").toLowerCase().includes(search.toLowerCase())&&!(proj?.client||"").toLowerCase().includes(search.toLowerCase()))return false;
     return true;
   });
-  // Group by client
+  // Group by client — paginated: sort by client, slice the current page, then group that slice
+  const _cn=t=>projectById.get(t.project_id)?.client||"Unassigned";
+  const fullCounts={};
+  filtered.forEach(t=>{const c=_cn(t);fullCounts[c]=(fullCounts[c]||0)+1;});
+  const fbSorted=[...filtered].sort((a,b)=>_cn(a).localeCompare(_cn(b)));
+  const fbStart=Math.min(fbPage,Math.max(0,Math.ceil(fbSorted.length/FB_PAGE_SIZE)-1))*FB_PAGE_SIZE;
   const grouped={};
-  filtered.forEach(t=>{
-    const proj=projectById.get(t.project_id);
-    const clientName=proj?.client||"Unassigned";
+  fbSorted.slice(fbStart,fbStart+FB_PAGE_SIZE).forEach(t=>{
+    const clientName=_cn(t);
     if(!grouped[clientName])grouped[clientName]=[];
     grouped[clientName].push(t);
   });
@@ -3440,7 +3471,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
         <div style={{width:46,height:46,borderRadius:12,background:C.teal+"22",border:`2px solid ${C.teal}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>🏢</div>
         <div style={{flex:1}}>
           <div style={{fontSize:17,fontWeight:800,color:C.t1}}>Client Feedback</div>
-          <div style={{fontSize:12,color:C.t3,marginTop:2}}>{reviewed.length} reviewed task{reviewed.length!==1?"s":""} across {Object.keys(grouped).length} client{Object.keys(grouped).length!==1?"s":""}</div>
+          <div style={{fontSize:12,color:C.t3,marginTop:2}}>{reviewed.length} reviewed task{reviewed.length!==1?"s":""} across {Object.keys(fullCounts).length} client{Object.keys(fullCounts).length!==1?"s":""}</div>
         </div>
         {/* Summary badges */}
         {APPROVAL_STATUSES.filter(s=>s!=="Pending Review").map(s=>{
@@ -3483,7 +3514,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
             <div style={{width:32,height:32,borderRadius:8,background:C.teal+"22",border:`1px solid ${C.teal}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:800,color:C.teal}}>{clientName[0]}</div>
             <span style={{fontSize:14,fontWeight:800,color:C.t1}}>{clientName}</span>
-            <span style={{fontSize:11,color:C.t3,background:C.surface,borderRadius:6,padding:"2px 8px"}}>{clientTasks.length} task{clientTasks.length!==1?"s":""}</span>
+            <span style={{fontSize:11,color:C.t3,background:C.surface,borderRadius:6,padding:"2px 8px"}}>{fullCounts[clientName]||clientTasks.length} task{(fullCounts[clientName]||clientTasks.length)!==1?"s":""}</span>
           </div>
           {isMobile?(
             <div style={{display:"flex",flexDirection:"column",gap:10}}>
@@ -3551,6 +3582,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
           )}
         </div>
       ))}
+      <Pager page={fbPage} setPage={setFbPage} total={filtered.length} size={FB_PAGE_SIZE} label="tasks"/>
     </div>
   );
 }
@@ -10073,6 +10105,11 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const [attendance,setAttendance]=useState([]);
   const [loading,setLoading]=useState(true);
   const [month,setMonth]=useState(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(0,7));
+  // Pagination shared by Employees / My Attendance / Projects / Tasks lists
+  const [tmPage,setTmPage]=useState(0);
+  const TM_PAGE_SIZE=50;
+  useEffect(()=>{setTmPage(0);},[tab,month,group]);
+  const tmSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/TM_PAGE_SIZE));const s=Math.min(tmPage,pages-1)*TM_PAGE_SIZE;return arr.slice(s,s+TM_PAGE_SIZE);};
 
   const projMap={};projects.forEach(p=>{projMap[p.id]=p;});
   const taskMap={};tasks.forEach(t=>{taskMap[t.id]=t;});
@@ -10206,7 +10243,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
               <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
                 <thead><tr style={{background:C.surface}}><TH>Employee</TH><TH>Days Present</TH><TH>Total Work Hours</TH><TH>Total Break</TH><TH>Avg Hours/Day</TH></tr></thead>
                 <tbody>
-                  {Object.entries(byEmp).sort((a,b)=>b[1].workMin-a[1].workMin).map(([name,d],i)=>(
+                  {tmSlice(Object.entries(byEmp).sort((a,b)=>b[1].workMin-a[1].workMin)).map(([name,d],i)=>(
                     <tr key={name} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
                       <td style={{padding:"9px 12px"}}><div style={{display:"flex",alignItems:"center",gap:9}}><span style={{width:30,height:30,borderRadius:"50%",background:C.accent+"22",border:`1px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:C.accent,flexShrink:0}}>{(name[0]||"?").toUpperCase()}</span><span style={{fontWeight:600,color:C.t1}}>{name}</span></div></td>
                       <td style={{padding:"9px 12px"}}><span style={{fontWeight:600,color:C.blue}}>{d.days} days</span></td>
@@ -10219,6 +10256,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                 </tbody>
               </table>
             </div>
+            <Pager page={tmPage} setPage={setTmPage} total={Object.keys(byEmp).length} size={TM_PAGE_SIZE} label="employees"/>
           </div>
 
         /* ── ATTENDANCE TAB (admin/manager full report) ── */
@@ -10246,7 +10284,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                 <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
                   <thead><tr style={{background:C.surface}}><TH>Date</TH><TH>Clock In</TH><TH>Clock Out</TH><TH>Work Hours</TH><TH>Break</TH><TH>Status</TH></tr></thead>
                   <tbody>
-                    {attendance.map((r,i)=>{
+                    {tmSlice(attendance).map((r,i)=>{
                       const sc=r.logout_at?"#059669":"#d97706";
                       return(
                         <tr key={r.id} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
@@ -10263,13 +10301,14 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                   </tbody>
                 </table>
               </div>
+              <Pager page={tmPage} setPage={setTmPage} total={attendance.length} size={TM_PAGE_SIZE} label="records"/>
             </div>
           </div>
 
         /* ── PROJECTS TAB ── */
         ):tab==="projects"?(
           <div style={{display:"flex",flexDirection:"column",gap:14}}>
-            {projects.filter(p=>byProj[p.id]).sort((a,b)=>(byProj[b.id]?.min||0)-(byProj[a.id]?.min||0)).map(p=>{
+            {tmSlice(projects.filter(p=>byProj[p.id]).sort((a,b)=>(byProj[b.id]?.min||0)-(byProj[a.id]?.min||0))).map(p=>{
               const pd=byProj[p.id];
               const pTasks=[...pd.tasks].map(id=>taskMap[id]).filter(Boolean).sort((a,b)=>(byTask[b.id]?.min||0)-(byTask[a.id]?.min||0));
               return(
@@ -10318,6 +10357,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
               );
             })}
             {!projects.filter(p=>byProj[p.id]).length&&<div style={{textAlign:"center",padding:48,color:C.t3,fontSize:13}}>No project time logs this month</div>}
+            <Pager page={tmPage} setPage={setTmPage} total={projects.filter(p=>byProj[p.id]).length} size={TM_PAGE_SIZE} label="projects"/>
           </div>
 
         /* ── TASKS TAB ── */
@@ -10329,7 +10369,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                   <TH>Task</TH><TH>Project</TH><TH>{isClient?"Worked By":"Who Worked"}</TH><TH center>Hours</TH><TH center>Status</TH>
                 </tr></thead>
                 <tbody>
-                  {Object.entries(byTask).sort((a,b)=>b[1].min-a[1].min).map(([tid,td],i)=>{
+                  {tmSlice(Object.entries(byTask).sort((a,b)=>b[1].min-a[1].min)).map(([tid,td],i)=>{
                     const t=taskMap[tid];const p=projMap[td.projId];if(!t)return null;const sc=SC[t.status]||C.t3;
                     return(
                       <tr key={tid} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
@@ -10355,6 +10395,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                 </tbody>
               </table>
             </div>
+            <Pager page={tmPage} setPage={setTmPage} total={Object.keys(byTask).length} size={TM_PAGE_SIZE} label="tasks"/>
           </div>
 
         /* ── CHARTS TAB ── */
@@ -11022,6 +11063,11 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
   const [invFProject,setInvFProject]=useState("all");
   const [invFTask,setInvFTask]=useState("all");
   const [invFStatus,setInvFStatus]=useState("all");
+  // Pagination shared by Overview clients / Invoices lists
+  const [bpPage,setBpPage]=useState(0);
+  const BP_PAGE_SIZE=50;
+  useEffect(()=>{setBpPage(0);},[billingView,month,year,invFClient,invFProject,invFTask,invFStatus]);
+  const bpSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/BP_PAGE_SIZE));const s=Math.min(bpPage,pages-1)*BP_PAGE_SIZE;return arr.slice(s,s+BP_PAGE_SIZE);};
   const [invoiceDetail,setInvoiceDetail]=useState(null);
   const [editInvModal,setEditInvModal]=useState(null);
   const [editInvDraft,setEditInvDraft]=useState({invoiceNo:"",issueDate:"",dueDate:"",description:""});
@@ -12197,7 +12243,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                 <th style={{...th2,textAlign:"center",width:110}}>Actions</th>
               </tr></thead>
               <tbody>
-                {clientNames.map(cl=>{
+                {bpSlice(clientNames).map(cl=>{
                   const{projMap,totalTons:cT,totalAmt:cA}=clientMap[cl];
                   const isEC=expanded["c_"+cl];
                   const allT=Object.values(projMap).flatMap(p=>p.tasks);
@@ -12281,6 +12327,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                 </tr>
               </tbody>
             </table>
+            <Pager page={bpPage} setPage={setBpPage} total={clientNames.length} size={BP_PAGE_SIZE} label="clients"/>
           </div>
         }
 
@@ -12326,7 +12373,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
               </div>
             ):(
               <div style={{display:"flex",flexDirection:"column",gap:12}}>
-                {visibleInvs.map(inv=>{
+                {bpSlice(visibleInvs).map(inv=>{
                   const isOverdue=inv.dueDate&&inv.status!=="paid"&&new Date(inv.dueDate)<new Date();
                   const stColor=inv.status==="paid"?C.green:inv.status==="viewed"?"#8b5cf6":isOverdue||inv.status==="overdue"?C.red:"#3b82f6";
                   const stLabel=inv.status==="paid"?"Paid":isOverdue||inv.status==="overdue"?"Overdue":inv.status==="viewed"?"Viewed":"Sent";
@@ -12383,6 +12430,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                     </div>
                   );
                 })}
+                <Pager page={bpPage} setPage={setBpPage} total={visibleInvs.length} size={BP_PAGE_SIZE} label="invoices"/>
               </div>
             )}
           </div>
@@ -12448,7 +12496,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
             <div style={{fontSize:13}}>{invoices.length===0?"Generate a PDF invoice from the Overview tab - it will appear here.":""}</div>
           </div>
           :<div style={{display:"flex",flexDirection:"column",gap:10}}>
-            {filteredInvoices.map(inv=>{
+            {bpSlice(filteredInvoices).map(inv=>{
               const st=INV_STATUS[inv.status]||INV_STATUS.draft;
               const isOverdue=inv.dueDate&&inv.status!=="paid"&&new Date(inv.dueDate)<new Date();
               return(
@@ -12495,6 +12543,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                 </div>
               );
             })}
+            <Pager page={bpPage} setPage={setBpPage} total={filteredInvoices.length} size={BP_PAGE_SIZE} label="invoices"/>
           </div>
         }
       </>)}
@@ -12856,6 +12905,9 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
   const [restoring,setRestoring]=useState(null);
   const [filter,setFilter]=useState("all");
   const [search,setSearch]=useState("");
+  const [rbPage,setRbPage]=useState(0);
+  const RB_PAGE_SIZE=50;
+  useEffect(()=>{setRbPage(0);},[filter,search]);
   useEffect(()=>{load();},[]);
   async function load(){
     setLoading(true);
@@ -12944,7 +12996,7 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
       )}
       {!loading&&filtered.length>0&&(
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
-          {filtered.map(log=>{
+          {filtered.slice(Math.min(rbPage,Math.max(0,Math.ceil(filtered.length/RB_PAGE_SIZE)-1))*RB_PAGE_SIZE,Math.min(rbPage,Math.max(0,Math.ceil(filtered.length/RB_PAGE_SIZE)-1))*RB_PAGE_SIZE+RB_PAGE_SIZE).map(log=>{
             const isProj=log.entity_type==="project";
             const dl=daysLeft(log.created_at);
             let taskCount=0;if(isProj&&log.new_value){try{taskCount=JSON.parse(log.new_value).length;}catch{}}
@@ -12982,6 +13034,7 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
               </div>
             );
           })}
+          <Pager page={rbPage} setPage={setRbPage} total={filtered.length} size={RB_PAGE_SIZE} label="items"/>
         </div>
       )}
     </div>
@@ -13968,6 +14021,11 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   // Reject modal
   const [rejectId,setRejectId]=useState(null);
   const [rejectReason,setRejectReason]=useState('');
+  // Pagination (shared by My Requests / Approvals / Overview tables)
+  const [lvPage,setLvPage]=useState(0);
+  const LV_PAGE_SIZE=50;
+  useEffect(()=>{setLvPage(0);},[tab,filterStatus,filterEmp,filterType]);
+  const lvSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/LV_PAGE_SIZE));const s=Math.min(lvPage,pages-1)*LV_PAGE_SIZE;return arr.slice(s,s+LV_PAGE_SIZE);};
 
   const showToast=(msg,ok=true)=>{setToast({msg,ok});setTimeout(()=>setToast(null),3000);};
 
@@ -14255,7 +14313,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   </tr>
                 </thead>
                 <tbody>
-                  {myRecords.map((r,i)=>(
+                  {lvSlice(myRecords).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
@@ -14273,6 +14331,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   ))}
                 </tbody>
               </table>
+              <Pager page={lvPage} setPage={setLvPage} total={myRecords.length} size={LV_PAGE_SIZE} label="requests"/>
             </div>
           )}
         </div>
@@ -14305,7 +14364,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   </tr>
                 </thead>
                 <tbody>
-                  {approvalRows.map((r,i)=>(
+                  {lvSlice(approvalRows).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
@@ -14329,6 +14388,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   ))}
                 </tbody>
               </table>
+              <Pager page={lvPage} setPage={setLvPage} total={approvalRows.length} size={LV_PAGE_SIZE} label="requests"/>
             </div>
           )}
         </div>
@@ -14390,7 +14450,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   </tr>
                 </thead>
                 <tbody>
-                  {overviewRows.map((r,i)=>(
+                  {lvSlice(overviewRows).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
                       <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
@@ -14416,6 +14476,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                   ))}
                 </tbody>
               </table>
+              <Pager page={lvPage} setPage={setLvPage} total={overviewRows.length} size={LV_PAGE_SIZE} label="requests"/>
             </div>
           )}
         </div>
@@ -14492,6 +14553,9 @@ export default function App(){
   const [projSearch,setProjSearch] = useState("");
   const [projPage,setProjPage] = useState(0); // Projects page: current page (0-based)
   const PROJ_PAGE_SIZE=54;
+  const [dpPage,setDpPage] = useState(0); // Dashboard "Projects Overview": current page (0-based)
+  const DP_PAGE_SIZE=54;
+  const dpSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/DP_PAGE_SIZE));const s=Math.min(dpPage,pages-1)*DP_PAGE_SIZE;return arr.slice(s,s+DP_PAGE_SIZE);};
   const [projFStatus,setProjFStatus] = useState("All");
   const [projFEmp,setProjFEmp]     = useState("All");
   const [projFYear,setProjFYear]   = useState("All");
@@ -15350,6 +15414,7 @@ export default function App(){
     return [...filtered].sort((a,b)=>keyOf(a)-keyOf(b));
   },[filtered]);
   useEffect(()=>{setProjPage(0);},[projSearch,filterClient,projFStatus,projFEmp,projFYear,projFMonth,view]);
+  useEffect(()=>{setDpPage(0);},[dashClient,dashProject,dashUser,dashTask,dashStatus,searchProj,view]);
   const taskTotalPages=Math.max(1,Math.ceil(filtered.length/TASK_PAGE_SIZE));
   const safeTaskPage=Math.min(taskPage,taskTotalPages-1);
   const taskPageStart=safeTaskPage*TASK_PAGE_SIZE;
@@ -16644,9 +16709,8 @@ export default function App(){
                 onSelectNone={()=>{setSelProjs(new Set());setBSO(false);}}/>}
             </div>
 
-            {isMobile?(
-              <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
-                {accessibleProjects.filter(p=>{
+            {isMobile?(()=>{
+              const mobList=accessibleProjects.filter(p=>{
                   if(dashClient!=="All"&&(p.client||"Unassigned")!==dashClient)return false;
                   if(dashProject!=="All"&&p.id!==dashProject)return false;
                   if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.assignee===dashUser))return false;
@@ -16654,7 +16718,10 @@ export default function App(){
                   if(dashStatus!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&(dashStatus==="Not Yet Started"?(t.status==="Not Yet Started"||t.status==="To Be Started"):t.status===dashStatus)))return false;
                   if(searchProj&&!p.name.toLowerCase().includes(searchProj.toLowerCase()))return false;
                   return true;
-                }).map(p=>{
+                });
+              return(
+              <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
+                {dpSlice(mobList).map(p=>{
                   const pv=prog(p.id),pt=tasks.filter(t=>t.project_id===p.id);
                   const pd=pt.filter(t=>isDone(t.status)).length;
                   const pip=pt.filter(t=>t.status==="In Progress").length;
@@ -16686,8 +16753,10 @@ export default function App(){
                     </a>
                   );
                 })}
+                <Pager page={dpPage} setPage={setDpPage} total={mobList.length} size={DP_PAGE_SIZE} label="projects"/>
               </div>
-            ):(
+              );
+            })():(
               (()=>{
                 const grpd={};
                 const ungrouped=[];
@@ -16799,7 +16868,8 @@ export default function App(){
                   );
                 }
                 return(<>
-                  <ProjGrid projs={dashFilteredProjects}/>
+                  <ProjGrid projs={dpSlice(dashFilteredProjects)}/>
+                  <Pager page={dpPage} setPage={setDpPage} total={dashFilteredProjects.length} size={DP_PAGE_SIZE} label="projects"/>
                 </>);
               })()
             )}
