@@ -14491,7 +14491,7 @@ export default function App(){
   const [dashMonth,sdsm]    = useState("All");
   const [projSearch,setProjSearch] = useState("");
   const [projPage,setProjPage] = useState(0); // Projects page: current page (0-based)
-  const PROJ_PAGE_SIZE=50;
+  const PROJ_PAGE_SIZE=54;
   const [projFStatus,setProjFStatus] = useState("All");
   const [projFEmp,setProjFEmp]     = useState("All");
   const [projFYear,setProjFYear]   = useState("All");
