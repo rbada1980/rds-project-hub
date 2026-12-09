@@ -466,7 +466,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     const canSave=isDirty&&!invalid;
     const isHighlighted=isDirty&&!saving;
     function handleSave(){if(!isDirty)return;if(invalid){touchAll();return;}const autoSt=f.status!=="On Hold"?computeAutoStatus(f.detailer_status,f.checker_status):f.status;// STRICT RULE: once Completed, status cannot be downgraded
-    if(isDone(initial.status)&&!isDone(autoSt)){alert("⛔ Completed tasks cannot have their status changed.");return;}const finalSt=autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
+    if(initial.id&&isDone(initial.status)&&!isDone(autoSt)){alert("⛔ Completed tasks cannot have their status changed.");return;}const finalSt=autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
         title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
@@ -15707,15 +15707,16 @@ export default function App(){
       project_id:task.project_id,
       title:task.title+" (copy)",
       client:task.client||"",
-      status:task.status||"Not Yet Started",
+      // A copy of a Completed task starts fresh (a duplicate must not be born "Completed")
+      status:isDone(task.status)?"Not Yet Started":(task.status||"Not Yet Started"),
       priority:task.priority||"Medium",
       assignee:task.assignee||"",
       due_date:task.due_date||null,
       tags:(task.tags||[]).join(", "),
       detailer:task.detailer||"",
       checker:task.checker||"",
-      detailer_status:task.detailer_status||"",
-      checker_status:task.checker_status||"",
+      detailer_status:isDone(task.status)?"Not Yet Started":(task.detailer_status||""),
+      checker_status:isDone(task.status)?"Not Yet Started":(task.checker_status||""),
       scope:task.scope||"",
       client_sub_date:task.client_sub_date||null,
       det_weight:task.det_weight!=null?String(task.det_weight):"",
