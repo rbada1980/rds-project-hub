@@ -1046,7 +1046,7 @@ const HR_MIGRATIONS = [
   `ALTER TABLE projects ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`,
   `ALTER TABLE users    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`,
   `ALTER TABLE clients  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`,
-  `CREATE OR REPLACE FUNCTION _rds_set_updated_at() RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql`,
+  `CREATE OR REPLACE FUNCTION _rds_set_updated_at() RETURNS TRIGGER AS $$ BEGIN IF current_setting('rds.keep_ts', true) = 'on' THEN RETURN NEW; END IF; NEW.updated_at = NOW(); RETURN NEW; END; $$ LANGUAGE plpgsql`,
   `DROP TRIGGER IF EXISTS _rds_trg_tasks_updated_at    ON tasks`,
   `CREATE TRIGGER _rds_trg_tasks_updated_at    BEFORE UPDATE ON tasks    FOR EACH ROW EXECUTE FUNCTION _rds_set_updated_at()`,
   `DROP TRIGGER IF EXISTS _rds_trg_projects_updated_at ON projects`,

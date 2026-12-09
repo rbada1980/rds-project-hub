@@ -133,7 +133,7 @@ async function pushChanges() {
       if (!result.rows.length) continue;
 
       // Serialize rows (exclude daemon-internal columns)
-      const rows = result.rows.map(row => {
+      const allRows = result.rows.map(row => {
         const out = {};
         for (const [k, v] of Object.entries(row)) {
           if (k === "last_synced_at") continue; // internal only
@@ -141,6 +141,34 @@ async function pushChanges() {
         }
         return out;
       });
+
+      // ── NEVER overwrite newer cloud data ───────────────────────
+      // Read Supabase's current updated_at for these ids; push only rows that are new or strictly newer locally.
+      const newestLocalTs = allRows[allRows.length - 1].updated_at;
+      let rows = allRows;
+      try {
+        const ids = allRows.map(r => r.id);
+        const cloudTs = new Map();
+        for (let i = 0; i < ids.length; i += 50) { // chunk: keep the request URL short
+          const { data: cloud, error: cErr } = await supabase.from(table).select("id,updated_at").in("id", ids.slice(i, i + 50));
+          if (cErr) throw cErr;
+          (cloud || []).forEach(c => cloudTs.set(c.id, c.updated_at));
+        }
+        rows = allRows.filter(r => {
+          const ct = cloudTs.get(r.id);
+          if (!ct) return true;                       // not in cloud yet → push
+          if (!r.updated_at) return false;            // no local timestamp → don't risk overwriting
+          return new Date(r.updated_at) > new Date(ct);
+        });
+      } catch (ce) {
+        console.error(`⚠  [Push→Supa] ${table}: cloud timestamp check failed (${ce.message}) — push skipped this cycle`);
+        continue; // safe fail: cursor not advanced, retry next cycle
+      }
+      if (!rows.length) {
+        // Everything already up-to-date in the cloud — just advance the cursor
+        if (newestLocalTs) lastPushTime[table] = typeof newestLocalTs === "string" ? newestLocalTs : new Date(newestLocalTs).toISOString();
+        continue;
+      }
 
       const { error } = await supabase
         .from(table)
@@ -152,9 +180,8 @@ async function pushChanges() {
         console.log(`↑  [Push→Supa] ${table}: ${rows.length} row(s) pushed`);
         // Mark these IDs so Realtime doesn't bounce them back
         for (const row of rows) markPushed(table, row.id);
-        // Advance cursor to latest updated_at in this batch
-        const latestRow = rows[rows.length - 1];
-        const ts = latestRow.updated_at;
+        // Advance cursor to the newest local row we examined (includes rows skipped because cloud was newer)
+        const ts = newestLocalTs;
         if (ts) lastPushTime[table] = typeof ts === "string" ? ts : new Date(ts).toISOString();
       }
     } catch (e) {
@@ -214,12 +241,22 @@ function startRealtime() {
               .filter(k => k !== "id")
               .map(k => `"${k}"=EXCLUDED."${k}"`);
 
-            await pool.query(
-              `INSERT INTO "${table}" (${cols.map(k => `"${k}"`).join(",")})
-               VALUES (${cols.map((_, i) => `$${i+1}`).join(",")})
-               ON CONFLICT (id) DO UPDATE SET ${conflictSets.join(",")}`,
-              vals
-            );
+            // Apply with keep_ts so the trigger keeps Supabase's updated_at (row is NOT treated as a local edit)
+            const pgc = await pool.connect();
+            try {
+              await pgc.query("BEGIN");
+              await pgc.query("SET LOCAL rds.keep_ts = 'on'");
+              await pgc.query(
+                `INSERT INTO "${table}" (${cols.map(k => `"${k}"`).join(",")})
+                 VALUES (${cols.map((_, i) => `$${i+1}`).join(",")})
+                 ON CONFLICT (id) DO UPDATE SET ${conflictSets.join(",")}`,
+                vals
+              );
+              await pgc.query("COMMIT");
+            } catch (txe) {
+              try { await pgc.query("ROLLBACK"); } catch {}
+              throw txe;
+            } finally { pgc.release(); }
 
             console.log(`↓  [Realtime←] ${table} ${eventType} ${id}`);
           } catch (e) {
@@ -256,7 +293,10 @@ async function runLocalMigrations() {
     await pool.query(`
       CREATE OR REPLACE FUNCTION _rds_set_updated_at()
       RETURNS TRIGGER AS $$
-      BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
+      BEGIN
+        IF current_setting('rds.keep_ts', true) = 'on' THEN RETURN NEW; END IF;
+        NEW.updated_at = NOW(); RETURN NEW;
+      END;
       $$ LANGUAGE plpgsql
     `);
   } catch (e) {

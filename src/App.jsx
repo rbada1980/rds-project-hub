@@ -15623,6 +15623,22 @@ export default function App(){
         showToast("Task updated ✓");
         // ── Audit: log field changes (use DB state before update as old, actual saved data as new) ──
         await logAudit(me,"task",editTask.id,f.title,pid,"update",taskBeforeUpdate||editTask,data||{...editTask,...payload});
+        // ── Save verification: 12s later re-read the row; if a background process reverted it, warn immediately ──
+        if(data){
+          const _tid=editTask.id,_saved=data,_title=f.title;
+          setTimeout(async()=>{
+            try{
+              const{data:chk}=await supabase.from("tasks").select("assignee,detailer,checker,priority,due_date,updated_at").eq("id",_tid).single();
+              if(!chk)return;
+              const bad=["assignee","detailer","checker","priority"].some(k=>(chk[k]||"")!==(_saved[k]||""))||String(chk.due_date||"").slice(0,10)!==String(_saved.due_date||"").slice(0,10);
+              if(bad){
+                // show what the database really holds instead of the value we saved
+                st(ts=>ts.map(t=>t.id===_tid?{...t,...chk}:t));
+                showToast('⚠ "'+_title+'" was reverted by a background sync after saving — please tell the admin',false);
+              }
+            }catch(e){}
+          },12000);
+        }
         await checkAndCompleteProject(pid,updatedTasks3);
       }else{
         const {data}=await supabase.from("tasks").insert(payload).select().single();

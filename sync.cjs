@@ -102,8 +102,11 @@ async function pullTable({ table, conflict, pullConflict, excludeFromRow = [], e
   let allRows = [];
   const PAGE = 1000;
   let offset = 0;
+  // STABLE ORDER is mandatory: offset pagination without ORDER BY skips/duplicates rows when rows are
+  // edited between pages (>1000 rows). That left stale local rows that were later pushed over fresh data.
+  const orderQs = conflictCols.map(c => `${encodeURIComponent(c)}.asc`).join(",");
   while (true) {
-    const url = `${SUPA_URL}/rest/v1/${table}?select=*&limit=${PAGE}&offset=${offset}`;
+    const url = `${SUPA_URL}/rest/v1/${table}?select=*&order=${orderQs}&limit=${PAGE}&offset=${offset}`;
     const res = await fetch(url, {
       headers: { "apikey": SUPA_KEY, "Authorization": `Bearer ${SUPA_KEY}` }
     });
@@ -170,7 +173,18 @@ async function pullTable({ table, conflict, pullConflict, excludeFromRow = [], e
         VALUES ${rowPhs.join(", ")}
         ${conflictClause} ${updateClause}
       `;
-      await pool.query(sql, values);
+      // keep_ts: tell the updated_at trigger NOT to stamp NOW() on pulled rows, so a pulled row keeps
+      // Supabase's own updated_at and is never mistaken for a "newer local edit" and pushed back.
+      const pgc = await pool.connect();
+      try {
+        await pgc.query("BEGIN");
+        await pgc.query("SET LOCAL rds.keep_ts = 'on'");
+        await pgc.query(sql, values);
+        await pgc.query("COMMIT");
+      } catch (txe) {
+        try { await pgc.query("ROLLBACK"); } catch {}
+        throw txe;
+      } finally { pgc.release(); }
       pulled += batch.length;
     } catch (e) {
       console.log(`   ⚠️  ${table} pull batch ${Math.floor(i/BATCH)+1}: ${e.message.slice(0, 120)}`);
@@ -242,10 +256,11 @@ async function pushTable({ table, conflict, pushConflict, excludeFromRow = [], s
       const PAGE = 1000;
       let offset = 0;
       while (true) {
-        const res = await fetch(`${SUPA_URL}/rest/v1/${table}?select=id,updated_at&limit=${PAGE}&offset=${offset}`, {
+        const res = await fetch(`${SUPA_URL}/rest/v1/${table}?select=id,updated_at&order=id.asc&limit=${PAGE}&offset=${offset}`, {
           headers: { "apikey": SUPA_KEY, "Authorization": `Bearer ${SUPA_KEY}` }
         });
-        if (!res.ok) break;
+        // If the timestamp list cannot be read completely we MUST NOT push blindly (that overwrites newer cloud data)
+        if (!res.ok) throw new Error(`timestamp fetch HTTP ${res.status}`);
         const data = await res.json();
         if (!Array.isArray(data) || !data.length) break;
         data.forEach(r => { supaTimestamps[r.id] = r.updated_at; });
@@ -264,8 +279,9 @@ async function pushTable({ table, conflict, pushConflict, excludeFromRow = [], s
       if (skipped > 0)
         console.log(`   ⏭  → ${table.padEnd(24)} skipped ${skipped} row(s) (Supabase is newer)`);
     } catch (e) {
-      console.log(`   ⚠️  ${table} timestamp check failed: ${e.message.slice(0,80)} — pushing all`);
-      toPush = cleaned;
+      // SAFE FAIL: skip this table's push this cycle instead of overwriting Supabase with possibly stale rows.
+      console.log(`   ⚠️  ${table} timestamp check failed: ${e.message.slice(0,80)} — push SKIPPED (safe)`);
+      return { table, synced: 0, failed: 0, total: rows.length, note: "push skipped (timestamp check failed)" };
     }
   }
 
@@ -308,6 +324,18 @@ async function runSync() {
 
   await pool.query("SELECT 1");
   console.log("✅  Local DB connected\n");
+
+  // Make sure the updated_at trigger honours rds.keep_ts (pulled rows keep Supabase's timestamp)
+  try {
+    await pool.query(`
+      CREATE OR REPLACE FUNCTION _rds_set_updated_at()
+      RETURNS TRIGGER AS $$
+      BEGIN
+        IF current_setting('rds.keep_ts', true) = 'on' THEN RETURN NEW; END IF;
+        NEW.updated_at = NOW(); RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql`);
+  } catch (e) { console.log("⚠️  trigger fn update: " + e.message.slice(0, 80)); }
 
   // ── Phase 1: Pull Supabase → Local ──────────────────────────
   console.log("📥  Phase 1: Supabase → Local (pull)\n");
