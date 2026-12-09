@@ -14471,6 +14471,10 @@ export default function App(){
   const [editTask,set]      = useState(null);
   const [editProject,sep]   = useState(null);
   const [searchTask,sst]    = useState("");
+  const [searchInput,setSearchInput] = useState(""); // what the user types (debounced into searchTask)
+  const [visibleCount,setVisibleCount] = useState(100); // Task List: rows rendered at a time
+  useEffect(()=>{const id=setTimeout(()=>{sst(searchInput);},300);return()=>clearTimeout(id);},[searchInput]);
+  useEffect(()=>{setSearchInput(searchTask);},[searchTask]); // keep input in sync when cleared elsewhere
   const [searchProj,ssp]    = useState("");
   const [filterStatus,sfs]  = useState("All");
   const [filterAssignee,sfa]= useState("All");
@@ -15331,6 +15335,10 @@ export default function App(){
     if(filterYear!=="All"||filterMonth!=="All"){const dd=t.due_date||t.created_at||"";if(!dd)return false;if(filterYear!=="All"&&dd.slice(0,4)!==filterYear)return false;if(filterMonth!=="All"&&dd.slice(5,7)!==filterMonth)return false;}
     return true;
   }),[tasks,accessibleProjIds,isRegularUser,me,activePid,activeClient,filterClient,filterProject,searchTask,filterStatus,filterAssignee,projectById,filterPinStar,starredTasks,revByTaskId,filterYear,filterMonth]);
+  // Year dropdown options — computed once per data change, not on every render
+  const taskYearOptions=useMemo(()=>[...new Set(tasks.filter(t=>accessibleProjIds.has(t.project_id)).map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a),[tasks,accessibleProjIds]);
+  // Task List pagination: reset to first page whenever the result set changes
+  useEffect(()=>{setVisibleCount(100);},[searchTask,filterClient,filterProject,filterAssignee,filterStatus,filterPinStar,filterYear,filterMonth,activePid,activeClient,view]);
   const dashTasks=useMemo(()=>tasks.filter(t=>accessibleProjIds.has(t.project_id)),[tasks,accessibleProjIds]);
   const _cy=String(new Date().getFullYear());
   // "All Years" on first load → current year; "All Years" explicitly chosen by user → all years
@@ -17073,8 +17081,8 @@ export default function App(){
             const ssel=active=>({flex:1,minWidth:0,background:C.surface,border:`1px solid ${active?C.accent:C.border}`,borderRadius:8,padding:isMobile?"7px 6px":"8px 10px",color:active?C.accent:C.t1,fontSize:isMobile?12:13,outline:"none",cursor:"pointer",fontFamily:"inherit"});
             return(
               <div style={{background:C.card,border:`1px solid ${hasF?C.accent:C.border}`,borderRadius:12,padding:isMobile?"10px 12px":"12px 16px",marginBottom:16}}>
-                <input placeholder="🔍 Search tasks or projects…" value={searchTask} onChange={e=>sst(e.target.value)}
-                  style={{width:"100%",background:C.surface,border:`1px solid ${searchTask?C.accent:C.border}`,borderRadius:8,padding:"8px 12px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",boxSizing:"border-box",display:"block",marginBottom:isMobile?8:0}}/>
+                <input placeholder="🔍 Search tasks or projects…" value={searchInput} onChange={e=>setSearchInput(e.target.value)}
+                  style={{width:"100%",background:C.surface,border:`1px solid ${searchInput?C.accent:C.border}`,borderRadius:8,padding:"8px 12px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",boxSizing:"border-box",display:"block",marginBottom:isMobile?8:0}}/>
                 <div style={{display:"flex",gap:isMobile?6:10,alignItems:"center",flexWrap:"wrap",marginTop:8}}>
                   {!isClient&&!isRegularUser&&clientList.length>0&&(
                     <select value={filterClient} onChange={e=>{sfc(e.target.value);sfp("All");}} style={ssel(filterClient!=="All")}>
@@ -17099,13 +17107,13 @@ export default function App(){
                   </select>
                   <select value={filterYear} onChange={e=>sfyr(e.target.value)} style={ssel(filterYear!=="All")}>
                     <option value="All">All Years</option>
-                    {[...new Set(tasks.filter(t=>accessibleProjIds.has(t.project_id)).map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a).map(y=><option key={y} value={y}>{y}</option>)}
+                    {taskYearOptions.map(y=><option key={y} value={y}>{y}</option>)}
                   </select>
                   <select value={filterMonth} onChange={e=>sfmo(e.target.value)} style={ssel(filterMonth!=="All")}>
                     <option value="All">All Months</option>
                     {[["01","January"],["02","February"],["03","March"],["04","April"],["05","May"],["06","June"],["07","July"],["08","August"],["09","September"],["10","October"],["11","November"],["12","December"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
                   </select>
-                  {hasF&&<button onClick={()=>{sst("");sfc("All");sfp("All");sfa("All");sfs("All");sfps("all");sfyr("All");sfmo("All");}} style={{...GBtn,padding:"8px 12px",fontSize:12,color:C.red,borderColor:C.red,flexShrink:0}}>✕ Clear</button>}
+                  {hasF&&<button onClick={()=>{sst("");setSearchInput("");sfc("All");sfp("All");sfa("All");sfs("All");sfps("all");sfyr("All");sfmo("All");}} style={{...GBtn,padding:"8px 12px",fontSize:12,color:C.red,borderColor:C.red,flexShrink:0}}>✕ Clear</button>}
                 </div>
                 {hasF&&<p style={{margin:"6px 0 0",fontSize:12,color:C.accent}}>Showing {filtered.length} task{filtered.length!==1?"s":""}</p>}
               </div>
@@ -17113,11 +17121,11 @@ export default function App(){
           })()}
           {isMobile?(
             <div style={{display:"flex",flexDirection:"column",gap:8}}>
-              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.flatMap(t=>{
+              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.slice(0,visibleCount).flatMap(t=>{
                 const proj=projectById.get(t.project_id);
                 const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 const apv=t.client_approval||"Pending Review";
-                const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(t.id)).sort((a,b)=>a.revision_number-b.revision_number);
+                const taskRevs=revByTaskId.get(String(t.id))||[];
                 const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                 const dispStatus=latestRev?latestRev.status:t.status;
                 const dispClr=getStatusColor(dispStatus);
@@ -17197,12 +17205,11 @@ export default function App(){
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
                 const pinSorted=[...filtered];
                 const ordered=canEdit?applyTaskOrder(pinSorted,activePid):pinSorted;
-                return ordered.flatMap(t=>{
+                return ordered.slice(0,visibleCount).flatMap((t,idx)=>{
                   const taskRevs=revByTaskId.get(String(t.id))||[];
                   const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
                   const colCount=(canEdit?2:0)+(isClient?10:12);
-                  const idx=ordered.indexOf(t);
                   const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
                   taskRevs.forEach(rv=>{const rClr=getStatusColor(rv.status);const proj=projectById.get(t.project_id);rows.push(<tr key={"rev-"+rv.id} style={{background:rClr+"06",borderLeft:`3px solid ${rClr}`,borderBottom:"1px solid rgba(255,255,255,0.03)"}}>{canEdit&&<td style={{padding:"0 10px",width:30}}/>}{canEdit&&<td style={{padding:"0 4px",width:44}}/>}<td style={{padding:"7px 14px 7px 28px"}}><div style={{display:"flex",alignItems:"center",gap:7,overflow:"hidden"}}><span style={{flexShrink:0,fontSize:10,fontWeight:700,background:rClr,color:"#fff",borderRadius:20,padding:"2px 9px",letterSpacing:"0.02em",whiteSpace:"nowrap"}}>↳ Rev {rv.revision_number}</span><span style={{fontSize:12,color:"#94a3b8",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:1,maxWidth:220}} title={t.title}>{t.title}</span>{rv.notes&&<span style={{fontSize:11,color:"#64748b",fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:2}} title={rv.notes}>· {rv.notes}</span>}</div></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.name||"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.client||"-"}</td>}<td style={{padding:"7px 14px",textAlign:"center"}}><span style={{fontSize:11,fontWeight:600,color:rClr,background:rClr+"1a",padding:"3px 11px",borderRadius:20,whiteSpace:"nowrap",border:`1px solid ${rClr}30`}}>{rv.status}</span></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{t.assignee||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{[t.detailer,t.checker].filter(Boolean).join(" / ")||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,fontWeight:500,color:"#cbd5e1"}}>{rv.client_sub_date?<span><span style={{fontSize:10,color:"#64748b",fontWeight:600}}>sub </span>{fmtD(rv.client_sub_date)}</span>:"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td>}{isClient?<td/>:<td style={{padding:"7px 14px",textAlign:"center"}}>{canEdit&&<button onClick={e=>{e.stopPropagation();set(t);stm(true);stnl(ordered);}} style={{background:"transparent",border:"1px solid rgba(148,163,184,0.3)",borderRadius:6,cursor:"pointer",padding:"3px 10px",fontSize:11,color:"#94a3b8",display:"inline-flex",alignItems:"center",gap:4,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="#94a3b8";e.currentTarget.style.color="#e2e8f0";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(148,163,184,0.3)";e.currentTarget.style.color="#94a3b8";}}>✏ Edit</button>}</td>}</tr>);});
                   return rows;
@@ -17210,6 +17217,13 @@ export default function App(){
               })()}</tbody>
             </table>
           </div>
+          )}
+          {filtered.length>visibleCount&&(
+            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,flexWrap:"wrap",padding:"14px 0"}}>
+              <span style={{fontSize:12,color:C.t3}}>Showing {Math.min(visibleCount,filtered.length)} of {filtered.length} tasks</span>
+              <button onClick={()=>setVisibleCount(c=>c+100)} style={{...GBtn,padding:"8px 18px",fontSize:12,fontWeight:700,color:C.accent,borderColor:C.accent}}>Load 100 more</button>
+              <button onClick={()=>setVisibleCount(filtered.length)} style={{...GBtn,padding:"8px 14px",fontSize:12,color:C.t2}}>Show all</button>
+            </div>
           )}
           {activePid&&!isClient&&<ProjectActivityFeed projectId={activePid} tasks={tasks} isAdmin={isAdmin} isManager={isManager}/>}
           </div>
