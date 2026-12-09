@@ -15339,6 +15339,14 @@ export default function App(){
   // Year dropdown options — computed once per data change, not on every render
   const taskYearOptions=useMemo(()=>[...new Set(tasks.filter(t=>accessibleProjIds.has(t.project_id)).map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a),[tasks,accessibleProjIds]);
   // Task List pagination: reset to first page whenever the result set changes
+  // Random display order: each task gets a random key once per page load, so the order is shuffled
+  // but stays stable while paging, filtering or editing (no reshuffle on every render).
+  const taskRandKeys=useRef(new Map());
+  const randomFiltered=useMemo(()=>{
+    const m=taskRandKeys.current;
+    const keyOf=t=>{let k=m.get(t.id);if(k===undefined){k=Math.random();m.set(t.id,k);}return k;};
+    return [...filtered].sort((a,b)=>keyOf(a)-keyOf(b));
+  },[filtered]);
   const taskTotalPages=Math.max(1,Math.ceil(filtered.length/TASK_PAGE_SIZE));
   const safeTaskPage=Math.min(taskPage,taskTotalPages-1);
   const taskPageStart=safeTaskPage*TASK_PAGE_SIZE;
@@ -17125,7 +17133,7 @@ export default function App(){
           })()}
           {isMobile?(
             <div style={{display:"flex",flexDirection:"column",gap:8}}>
-              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:filtered.slice(taskPageStart,taskPageStart+TASK_PAGE_SIZE).flatMap(t=>{
+              {filtered.length===0?<div style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</div>:randomFiltered.slice(taskPageStart,taskPageStart+TASK_PAGE_SIZE).flatMap(t=>{
                 const proj=projectById.get(t.project_id);
                 const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 const apv=t.client_approval||"Pending Review";
@@ -17207,8 +17215,7 @@ export default function App(){
               </tr></thead>
               <tbody>{(()=>{
                 if(filtered.length===0)return<tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks found</td></tr>;
-                const pinSorted=[...filtered];
-                const ordered=canEdit?applyTaskOrder(pinSorted,activePid):pinSorted;
+                const ordered=randomFiltered;
                 return ordered.slice(taskPageStart,taskPageStart+TASK_PAGE_SIZE).flatMap((t,i)=>{
                   const idx=taskPageStart+i;
                   const taskRevs=revByTaskId.get(String(t.id))||[];
