@@ -14189,7 +14189,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     return<span style={{background:bg,color:cl,borderRadius:6,padding:'2px 10px',fontSize:11,fontWeight:700}}>{s}</span>;
   };
 
-  const inp={width:'100%',background:C.bg,border:`1px solid ${C.border}`,borderRadius:7,padding:'8px 10px',fontSize:13,color:C.t1,fontFamily:'inherit',outline:'none',boxSizing:'border-box'};
+  const inp={width:'100%',background:C.bg,border:`1px solid ${C.border}`,borderRadius:7,padding:'7px 6px',fontSize:13,color:C.t1,fontFamily:'inherit',outline:'none',boxSizing:'border-box'};
   const sel={...inp,cursor:'pointer'};
   const lbl={fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:'uppercase',letterSpacing:'.06em',display:'block'};
 
@@ -14198,7 +14198,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals']]:[]),(isTeamLeader||canApprove)?['overview','📋','Overview']:null].filter(Boolean);
 
   return(
-    <div style={{padding:'18px 20px',maxWidth:1100,margin:'0 auto'}}>
+    <div style={{padding:'18px 20px',maxWidth:'100%',margin:'0 auto'}}>
       {/* Toast */}
       {toast&&<div style={{position:'fixed',top:18,right:18,zIndex:9999,background:toast.ok?C.green:C.red,color:'#fff',padding:'10px 20px',borderRadius:10,fontWeight:700,fontSize:13,boxShadow:'0 4px 18px #0005'}}>{toast.msg}</div>}
       {/* Reject modal */}
@@ -14308,23 +14308,23 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
               <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
                 <thead>
                   <tr style={{background:C.surface}}>
-                    {['Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Rejection Reason'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
-                    <th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>
+                    {['Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Rejection Reason'].map(h=><th key={h} style={{padding:'7px 6px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{h}</th>)}
+                    <th style={{padding:'7px 6px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {lvSlice(myRecords).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}>
                         {r.status==='Pending'&&<button onClick={()=>handleCancel(r.id)} style={{background:C.red+'22',color:C.red,border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>Cancel</button>}
                       </td>
                     </tr>
@@ -14360,23 +14360,23 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
               <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
                 <thead>
                   <tr style={{background:C.surface}}>
-                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Action'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
+                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Action'].map(h=><th key={h} style={{padding:'7px 6px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {lvSlice(approvalRows).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:160,maxWidth:260,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,fontSize:11}}>{r.approved_by||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:120,maxWidth:200,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,fontSize:11}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}>
                         {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓ Approve</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗ Reject</button>
@@ -14445,26 +14445,26 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
               <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
                 <thead>
                   <tr style={{background:C.surface}}>
-                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'].map(h=><th key={h} style={{padding:'8px 10px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:'nowrap'}}>{h}</th>)}
-                    {(!isAdmin&&!isTeamLeader)&&<th style={{padding:'8px 10px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
+                    {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'].map(h=><th key={h} style={{padding:'7px 6px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{h}</th>)}
+                    {(!isAdmin&&!isTeamLeader)&&<th style={{padding:'7px 6px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {lvSlice(overviewRows).map((r,i)=>(
                     <tr key={r.id} style={{background:i%2===0?'transparent':C.surface}}>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,whiteSpace:'nowrap'}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,whiteSpace:'nowrap'}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:160,maxWidth:260,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11,whiteSpace:'nowrap'}}>{r.approved_at?r.approved_at.slice(0,10):'-'}</td>
-                      <td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
-                      {(!isAdmin&&!isTeamLeader)&&<td style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}22`}}>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,fontWeight:700,color:C.t1}}>{r.employee_name}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11}}>{r.employee_role||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:120,maxWidth:200,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11,whiteSpace:'nowrap'}}>{r.approved_at?r.approved_at.slice(0,10):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
+                      {(!isAdmin&&!isTeamLeader)&&<td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}>
                         {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗</button>
