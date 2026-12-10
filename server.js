@@ -98,6 +98,15 @@ async function runMigrations() {
     `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS client_comment  TEXT`,
     `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS det_weight      NUMERIC`,
     `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS notes           TEXT`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS detailer_status TEXT DEFAULT 'Not Yet Started'`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS checker_status  TEXT DEFAULT 'Not Yet Started'`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS est_weight      NUMERIC`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS task_remark     TEXT`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scope           TEXT`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS drawing_number  TEXT`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS client_sub_date DATE`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS hours           NUMERIC`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated_at      TIMESTAMPTZ DEFAULT NOW()`,
     // ── Audit Log table ──────────────────────────────────────────
     `CREATE TABLE IF NOT EXISTS audit_logs (
       id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -149,6 +158,27 @@ async function runMigrations() {
       updated_at      TIMESTAMPTZ DEFAULT NOW()
     )`,
     `CREATE INDEX IF NOT EXISTS task_revisions_task_idx ON task_revisions (task_id)`,
+    // ── Leave / Permission requests ─────────────────────────────
+    `CREATE TABLE IF NOT EXISTS leave_requests (
+      id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      employee_name          TEXT,
+      employee_role          TEXT,
+      type                   TEXT,
+      leave_type             TEXT,
+      permission_reason_type TEXT,
+      start_date             DATE,
+      end_date               DATE,
+      start_time             TIME,
+      end_time               TIME,
+      duration_days          NUMERIC,
+      duration_hours         NUMERIC,
+      reason                 TEXT,
+      status                 TEXT DEFAULT 'Pending',
+      approved_by            TEXT,
+      approved_at            TIMESTAMPTZ,
+      rejection_reason       TEXT,
+      created_at             TIMESTAMPTZ DEFAULT NOW()
+    )`,
   ];
   for (const sql of migrations) {
     try { await pool.query(sql); } catch(e) { console.warn("Migration skipped:", e.message); }
@@ -1594,6 +1624,49 @@ app.patch("/api/task-revisions/:id", async (req, res) => {
     );
     res.json({ data: r.rows[0] });
   } catch (e) { res.json({ error: e.message }); }
+});
+
+// ── Leave / Permission requests (offline Leaves page) ───────
+app.get("/api/leave_requests", async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT * FROM leave_requests ORDER BY created_at DESC LIMIT 2000`);
+    res.json({ data: r.rows, error: null });
+  } catch (e) { res.json({ data: [], error: { message: e.message } }); }
+});
+
+app.post("/api/leave_requests", async (req, res) => {
+  try {
+    const allowed = ["employee_name","employee_role","type","leave_type","permission_reason_type","start_date","end_date","start_time","end_time","duration_days","duration_hours","reason","status"];
+    const cols = allowed.filter(k => req.body[k] !== undefined);
+    const vals = cols.map(k => req.body[k] === "" ? null : req.body[k]);
+    const r = await pool.query(
+      `INSERT INTO leave_requests (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")}) RETURNING *`,
+      vals
+    );
+    res.json({ data: r.rows[0], error: null });
+  } catch (e) { res.json({ data: null, error: { message: e.message } }); }
+});
+
+app.patch("/api/leave_requests/:id", async (req, res) => {
+  try {
+    const allowed = ["status","approved_by","approved_at","rejection_reason","reason"];
+    const cols = allowed.filter(k => req.body[k] !== undefined);
+    if (!cols.length) return res.json({ data: null, error: { message: "Nothing to update" } });
+    const vals = cols.map(k => req.body[k]);
+    vals.push(req.params.id);
+    const r = await pool.query(
+      `UPDATE leave_requests SET ${cols.map((k, i) => k + "=$" + (i + 1)).join(",")} WHERE id=$${vals.length} RETURNING *`,
+      vals
+    );
+    res.json({ data: r.rows[0], error: null });
+  } catch (e) { res.json({ data: null, error: { message: e.message } }); }
+});
+
+app.delete("/api/leave_requests/:id", async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM leave_requests WHERE id=$1`, [req.params.id]);
+    res.json({ data: null, error: null });
+  } catch (e) { res.json({ data: null, error: { message: e.message } }); }
 });
 
 app.delete("/api/task-revisions/:id", async (req, res) => {

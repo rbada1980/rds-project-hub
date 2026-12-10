@@ -3298,7 +3298,6 @@ function Login({onLogin}){
       else if(data.is_active===false){se("Your profile is inactive, please contact RDS management.");}
       else{
         const isEmp=data.role!=="Admin"&&data.role!=="Manager"&&data.role!=="Team Leader"&&data.role!=="HR & Finance"&&data.role!=="Client"&&data.username!==SUPER_ADMIN;
-        if(IS_LOCAL&&isEmp){setOfflineWarn(data);sl(false);return;}
         localStorage.setItem("rds_user",JSON.stringify(data));onLogin(data);
       }
     }catch(e){se("Connection error: "+e.message);}
@@ -15254,9 +15253,26 @@ export default function App(){
     if(!me||me.role==="Client")return;
     const todayStr=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
     try{
-      await supabase.from("attendance").insert({user_id:me.id,user_name:me.name,date:todayStr,login_at:new Date().toISOString()});
+      // Re-login after logout: today's record already exists (one row per user per day),
+      // so reopen it and count the time spent logged out as break time.
+      let existing=attRecRef.current;
+      if(!existing||existing.date!==todayStr){
+        const{data:ex}=await supabase.from("attendance").select("*").eq("user_id",me.id).eq("date",todayStr);
+        existing=ex&&ex.length>0?ex[0]:null;
+      }
+      if(existing){
+        if(existing.logout_at){
+          const gap=Math.max(0,Math.floor((Date.now()-new Date(existing.logout_at).getTime())/60000));
+          const newBrk=(existing.total_break_minutes||0)+gap;
+          const{error:upErr}=await supabase.from("attendance").update({logout_at:null,total_break_minutes:newBrk}).eq("id",existing.id);
+          if(upErr)showToast("Login failed: "+upErr.message,false);
+        }
+      }else{
+        const{error:inErr}=await supabase.from("attendance").insert({user_id:me.id,user_name:me.name,date:todayStr,login_at:new Date().toISOString()});
+        if(inErr)showToast("Login failed: "+inErr.message,false);
+      }
       await loadAttendance();
-    }catch(e){}
+    }catch(e){showToast("Login failed: "+(e&&e.message?e.message:e),false);}
   }
   async function loadAttStats(){
     if(!me||me.role==="Client")return;
@@ -15892,7 +15908,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],...(!IS_LOCAL?[["leaves","🗓","Leaves & Permissions"]]:[]) ];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -16971,7 +16987,7 @@ export default function App(){
         {view==="timings"&&!isClient&&(
           <TimingsPage me={me} tasks={tasks} projects={accessibleProjects} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isClient={isClient} isFinance={isFinance}/>
         )}
-        {view==="leaves"&&!isClient&&(!IS_LOCAL||isAdmin||isManager||isTeamLeader||isFinance)&&(
+        {view==="leaves"&&!isClient&&(
           <LeavePermissionPage me={me} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} today={today}/>
         )}
         {view==="clientfeedback"&&(isAdmin||isManager||isTeamLeader)&&(

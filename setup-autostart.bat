@@ -12,8 +12,8 @@ echo.
 
 :: ── Step 1: Save current PM2 process list ────────────────────
 echo [1/4] Saving PM2 process list...
-cd /d "C:\Users\HP\rds-project-hub"
-pm2 save
+cd /d "%~dp0"
+call pm2 save
 echo.
 
 :: ── Step 2: Task — Start PM2 server on login ─────────────────
@@ -21,7 +21,7 @@ echo [2/4] Registering: RDS-Hub-Server (starts on login)...
 schtasks /delete /tn "RDS-Hub-Server" /f >nul 2>&1
 schtasks /create ^
   /tn "RDS-Hub-Server" ^
-  /tr "\"C:\Users\HP\rds-project-hub\start-rds-server.bat\"" ^
+  /tr "\"%~dp0start-rds-server.bat\"" ^
   /sc ONLOGON ^
   /delay 0000:30 ^
   /rl HIGHEST ^
@@ -33,7 +33,7 @@ echo [3/4] Registering: RDS-Hub-Sync-Boot (sync once on login)...
 schtasks /delete /tn "RDS-Hub-Sync-Boot" /f >nul 2>&1
 schtasks /create ^
   /tn "RDS-Hub-Sync-Boot" ^
-  /tr "\"C:\Users\HP\rds-project-hub\sync-scheduled.bat\"" ^
+  /tr "\"%~dp0sync-scheduled.bat\"" ^
   /sc ONLOGON ^
   /delay 0001:00 ^
   /rl HIGHEST ^
@@ -45,7 +45,7 @@ echo [4/4] Registering: RDS-Hub-Sync-5min (every 5 minutes)...
 schtasks /delete /tn "RDS-Hub-Sync-5min" /f >nul 2>&1
 schtasks /create ^
   /tn "RDS-Hub-Sync-5min" ^
-  /tr "\"C:\Users\HP\rds-project-hub\sync-scheduled.bat\"" ^
+  /tr "\"%~dp0sync-scheduled.bat\"" ^
   /sc MINUTE ^
   /mo 5 ^
   /rl HIGHEST ^

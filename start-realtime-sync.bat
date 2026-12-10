@@ -1,5 +1,5 @@
 @echo off
-cd /d C:\Users\HP\rds-project-hub
+cd /d "%~dp0"
 echo === Starting RDS Realtime Sync Daemon ===
 echo.
 

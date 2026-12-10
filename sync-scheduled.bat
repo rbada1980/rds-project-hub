@@ -1,4 +1,4 @@
 @echo off
 :: Silent sync for Task Scheduler — no pause, logs to file
-cd /d "C:\Users\HP\rds-project-hub"
-node sync.cjs >> "C:\Users\HP\rds-project-hub\sync-auto.log" 2>&1
+cd /d "%~dp0"
+node sync.cjs >> "%~dp0sync-auto.log" 2>&1

@@ -65,7 +65,7 @@ const TABLE_CONFIG = [
   { table: "breaks",             conflict: "id", excludeFromRow: ["created_at"], skipPull: true },
   { table: "time_logs",          conflict: "id" },
   { table: "task_revisions",     conflict: "id" },
-  { table: "leave_requests",     conflict: "id", deleteOrphans: true },
+  { table: "leave_requests",     conflict: "id" },
 ];
 
 // ── Helper: get local column names & types ───────────────────
