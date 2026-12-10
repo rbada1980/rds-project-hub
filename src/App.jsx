@@ -7377,7 +7377,7 @@ function TaskTabPanel({taskId,projectId,me,isClient,task,activeTimer,timerStart,
         {!isClient&&tabBtn("history","📋 History")}
       </div>
       <div style={{padding:"4px 0"}}>
-        {tab==="timelogs"&&!isHideTimeLogs&&<TaskTimeLogs taskId={taskId} projectId={projectId} me={me} isClient={isClient} task={task} activeTimer={activeTimer} timerStart={timerStart} timerPause={timerPause} timerStop={timerStop}/>}
+        {tab==="timelogs"&&!isHideTimeLogs&&<TaskTimeLogs taskId={taskId} projectId={projectId} me={me} isClient={isClient} task={task} activeTimer={null} timerStart={null} timerPause={null} timerStop={null}/>}
         {tab==="revisions"&&task?.status==="Completed"&&<TaskRevisions taskId={taskId} me={me} taskStatus={task?.status} onRevisionChange={onRevisionChange} users={users}/>}
         {tab==="history"&&!isClient&&<TaskHistory taskId={taskId} me={me} historyKey={historyKey}/>}
       </div>
@@ -17718,7 +17718,7 @@ export default function App(){
                 {rev.created_by&&<span style={{fontSize:10,color:C.t3,flexShrink:0}}>by {rev.created_by}</span>}
               </div>);})}</div>
             </div>);})()}
-            {editTask&&<TaskTabPanel key={editTask.id} taskId={editTask.id} projectId={editTask.project_id} me={me} isClient={isClient} task={editTask} activeTimer={activeTimer} timerStart={timerStart} timerPause={timerPause} timerStop={timerStop} users={users} historyKey={histSeed} onRevisionChange={reloadRevisionsForTask}/>}
+            {editTask&&<TaskTabPanel key={editTask.id} taskId={editTask.id} projectId={editTask.project_id} me={me} isClient={isClient} task={editTask} activeTimer={null} timerStart={null} timerPause={null} timerStop={null} users={users} historyKey={histSeed} onRevisionChange={reloadRevisionsForTask}/>}
           </Modal>
         );
       })()}
@@ -17901,7 +17901,6 @@ export default function App(){
       </button>}
     </nav>
     {/* ── Live Timer floating bar ── */}
-    <LiveTimerBar timer={activeTimer} onPause={timerPause} onStop={timerStop}/>
     </MobileCtx.Provider>
   );
 }
