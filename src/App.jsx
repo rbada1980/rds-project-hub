@@ -1278,10 +1278,10 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
     </Modal>
   );
 }
-function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canDelete=true,selected=false,onSelect=null,selectMode=true,fileCount=0,onFiles=null}){
+function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canMove=true,canDelete=true,selected=false,onSelect=null,selectMode=true,fileCount=0,onFiles=null}){
   const [h,sh]=useState(false),[d,sd]=useState(false);
   return(
-    <div draggable={!readonly&&!onSelect} onDragStart={e=>{if(onSelect)return;sd(true);e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
+    <div draggable={canMove&&!readonly&&!onSelect} onDragStart={e=>{if(onSelect||!canMove)return;sd(true);e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
       onMouseEnter={()=>sh(true)} onMouseLeave={()=>sh(false)}
       style={{background:selected?C.accent+"18":C.card,border:`1px solid ${selected?C.accent:h?C.border:C.surface}`,borderRadius:10,padding:"12px 14px",marginBottom:8,cursor:"default",opacity:d?.4:1,boxShadow:h?"0 4px 16px #00000050":"none",borderLeft:`3px solid ${selected?C.accent:project?.color||C.accent}`,transition:"all .15s",position:"relative"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -1307,7 +1307,7 @@ function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canDele
           {task.assignee?<Av name={task.assignee} size={22}/>:<span style={{fontSize:10,color:C.yellow}}>Unassigned</span>}
         </div>
       </div>
-      {!readonly&&!onSelect&&<MobileKMove task={task} onDrop={onDrop}/>}
+      {canMove&&!readonly&&!onSelect&&<MobileKMove task={task} onDrop={onDrop}/>}
     </div>
   );
 }
@@ -1327,20 +1327,20 @@ function MobileKMove({task,onDrop}){
     </div>
   );
 }
-function KCol({status,tasks,projects,onEdit,onDelete,onDrop,onDuplicate,canEditFn,canDelete=true,selTasks=new Set(),onToggleTask=null}){
+function KCol({status,tasks,projects,onEdit,onDelete,onDrop,onDuplicate,canEditFn,canMove=true,canDelete=true,selTasks=new Set(),onToggleTask=null}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const [ov,so]=useState(false);
   const selectMode=!!onToggleTask;
   return(
-    <div className="rds-kcol" onDragOver={e=>{if(selectMode)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
-      onDrop={e=>{if(selectMode)return;e.preventDefault();so(false);onDrop(e.dataTransfer.getData("tid"),status);}}
+    <div className="rds-kcol" onDragOver={e=>{if(selectMode||!canMove)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
+      onDrop={e=>{if(selectMode||!canMove)return;e.preventDefault();so(false);onDrop(e.dataTransfer.getData("tid"),status);}}
       style={{minWidth:220,flex:1,background:ov?C.surface+"88":"transparent",border:`2px dashed ${ov?getStatusColor(status):C.border}`,borderRadius:12,padding:12,transition:"all .15s"}}>
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
         <div style={{width:8,height:8,borderRadius:"50%",background:getStatusColor(status)}}/>
         <span style={{color:C.t1,fontWeight:700,fontSize:13}}>{status}</span>
         <span style={{background:C.border,color:C.t3,borderRadius:10,padding:"1px 8px",fontSize:11,marginLeft:"auto"}}>{tasks.length}</span>
       </div>
-      {tasks.map(t=><KCard key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={onEdit} onDelete={onDelete} onDrop={onDrop} onDuplicate={onDuplicate} readonly={!canEditFn(t)} canDelete={canDelete} selected={selTasks.has(t.id)} onSelect={onToggleTask} selectMode={selectMode}/>)}
+      {tasks.map(t=><KCard key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={onEdit} onDelete={onDelete} onDrop={onDrop} onDuplicate={onDuplicate} readonly={!canEditFn(t)} canMove={canMove} canDelete={canDelete} selected={selTasks.has(t.id)} onSelect={onToggleTask} selectMode={selectMode}/>)}
     </div>
   );
 }
@@ -17060,7 +17060,7 @@ export default function App(){
                               {t.due_date&&<span style={{fontSize:10,color:isOv?C.red:C.t3,fontWeight:isOv?700:400}}>📅 {fmtD(t.due_date)}</span>}
                               {(()=>{const b=getDueBadge(t.due_date,today,t.status);return b?<span style={{fontSize:9,background:b.bg,color:b.color,border:`1px solid ${b.border}`,borderRadius:4,padding:"1px 6px",fontWeight:800,whiteSpace:"nowrap"}}>{b.text}</span>:null;})()}
                             </div>
-                            {canEditTask&&<div style={{display:"flex",alignItems:"center",gap:6}}>
+                            {canEdit&&<div style={{display:"flex",alignItems:"center",gap:6}}>
                               <span style={{fontSize:10,color:C.t3,flexShrink:0}}>Move to:</span>
                               <select value={t.status} onChange={e=>dropTask(t.id,e.target.value)}
                                 style={{flex:1,background:C.surface,border:`1px solid ${C.border}`,borderRadius:6,padding:"5px 8px",color:getStatusColor(t.status),fontSize:11,fontWeight:700,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
@@ -17082,6 +17082,7 @@ export default function App(){
                 onDrop={dropTask}
                 onDuplicate={canEdit?duplicateTask:null}
                 canEditFn={t=>canEdit||(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker))}
+                canMove={canEdit}
                 canDelete={canEdit}
                 selTasks={selTasks}
                 onToggleTask={canEdit?toggleTask:null}
