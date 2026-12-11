@@ -14512,12 +14512,16 @@ export default function App(){
   useEffect(()=>{try{sessionStorage.setItem("rds_view",view);}catch(e){}},[view]);
   const [activePid,sap]     = useState(null);
   const [activeClient,sac]  = useState(()=>{try{const cm=window.location.pathname.match(/^\/clients\/(.+)$/);return cm?decodeURIComponent(cm[1]):null;}catch{return null;}});
-  const [taskModal,stm]     = useState(false);
+  // Regular employees are read-only: they cannot open task/project edit or create forms anywhere
+  const _isEmpRole=!!me&&!["Admin","Manager","Team Leader","HR & Finance","Client"].includes(me.role)&&me.username!==SUPER_ADMIN;
+  const [taskModal,_stm0]   = useState(false);
+  const stm=(v)=>{if(v&&_isEmpRole)return;_stm0(v);};
   const [taskNavList,stnl]  = useState([]);
   const [taskFormKey,setTFK]= useState(0);
   const [duplicateFrom,setDupFrom]= useState(null);
   const [histSeed,setHistSeed] = useState(0);
-  const [projModal,spm]     = useState(false);
+  const [projModal,_spm0]   = useState(false);
+  const spm=(v)=>{if(v&&_isEmpRole)return;_spm0(v);};
   const [userModal,sum]     = useState(false);
   const [clientModal,scm]   = useState(false);
   const [pwModal,spwm]      = useState(false);
@@ -14536,7 +14540,8 @@ export default function App(){
   const [briefTile,setBriefTile] = useState(null); // {label, list}
   const exportRef = useRef();
   const [editTask,set]      = useState(null);
-  const [editProject,sep]   = useState(null);
+  const [editProject,_sep0] = useState(null);
+  const sep=(v)=>{if(v&&_isEmpRole)return;_sep0(v);};
   const [searchTask,sst]    = useState("");
   const [searchInput,setSearchInput] = useState(""); // what the user types (debounced into searchTask)
   const [taskPage,setTaskPage] = useState(0); // Task List: current page (0-based)
@@ -17360,7 +17365,7 @@ export default function App(){
                       <span style={{fontSize:13,fontWeight:700,color:C.t1,flex:1,lineHeight:1.3}}>{t.title}</span>
                       {isClient
                         ?<button onClick={()=>setCRT(t)} style={{flexShrink:0,background:C.teal+"22",border:`1px solid ${C.teal}44`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,color:C.teal,cursor:"pointer",fontFamily:"inherit"}}>✍️ Review</button>
-                        :<button onClick={()=>{set(t);stm(true);}} style={{flexShrink:0,background:C.accent+"22",border:`1px solid ${C.accent}44`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,color:C.accent,cursor:"pointer",fontFamily:"inherit"}}>✏️ Edit</button>
+                        :(!_isEmpRole&&<button onClick={()=>{set(t);stm(true);}} style={{flexShrink:0,background:C.accent+"22",border:`1px solid ${C.accent}44`,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,color:C.accent,cursor:"pointer",fontFamily:"inherit"}}>✏️ Edit</button>)
                       }
                     </div>
                     {isClient&&<div style={{marginBottom:6}}><span style={{fontSize:11,fontWeight:700,color:APPROVAL_CLR[apv]||C.t3,background:(APPROVAL_CLR[apv]||C.t3)+"18",padding:"3px 10px",borderRadius:20}}>{APPROVAL_ICON[apv]} {apv}</span></div>}
