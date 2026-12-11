@@ -123,7 +123,12 @@ async function pullTable({ table, conflict, pullConflict, excludeFromRow = [], e
     .filter(c => !conflictCols.includes(c) && !neverUpdate.includes(c))
     .map(c => `"${c}" = EXCLUDED."${c}"`);
   const conflictClause = `ON CONFLICT (${conflictCols.map(c => `"${c}"`).join(", ")})`;
-  const updateClause   = sets.length ? `DO UPDATE SET ${sets.join(", ")}` : "DO NOTHING";
+  // TIMESTAMP GUARD: never overwrite a local row that is newer than (or equal to) the Supabase copy.
+  // Without this, a task saved on the offline site was reverted by the next pull before it could be pushed.
+  const tsGuard = (cols.includes("updated_at") && localSchema.hasOwnProperty("updated_at") && conflictCols.length === 1 && conflictCols[0] === "id")
+    ? ` WHERE "${table}"."updated_at" IS NULL OR "${table}"."updated_at" < EXCLUDED."updated_at"`
+    : "";
+  const updateClause   = sets.length ? `DO UPDATE SET ${sets.join(", ")}${tsGuard}` : "DO NOTHING";
 
   let pulled = 0, failed = 0;
   const BATCH = 100;
@@ -298,6 +303,57 @@ async function pushTable({ table, conflict, pushConflict, excludeFromRow = [], s
   return { table, synced, failed, total: rows.length };
 }
 
+// ── Pull MISSING attendance days (and their breaks) from Supabase ─────────
+// Attendance is push-only in the main sync, so days that exist only online (e.g. a manager clocked in on the
+// online site) never reached the offline site. This inserts ONLY rows that are missing locally
+// (ON CONFLICT DO NOTHING) - it never changes an attendance row that already exists locally.
+async function pullMissingAttendance() {
+  const from = new Date(Date.now() - 95 * 86400000).toISOString().slice(0, 10);
+  const fetchAll = async (tbl, qs) => {
+    let out = [], offset = 0;
+    while (true) {
+      const res = await fetch(`${SUPA_URL}/rest/v1/${tbl}?select=*&${qs}&limit=1000&offset=${offset}`,
+        { headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` } });
+      if (!res.ok) throw new Error(`${tbl} HTTP ${res.status}`);
+      const d = await res.json();
+      if (!Array.isArray(d) || !d.length) break;
+      out = out.concat(d);
+      if (d.length < 1000) break;
+      offset += 1000;
+    }
+    return out;
+  };
+  const insertMissing = async (tbl, rows) => {
+    if (!rows.length) return 0;
+    const schema = await getLocalSchema(tbl);
+    if (!schema || !Object.keys(schema).length) return 0;
+    const cols = Object.keys(rows[0]).filter(c => schema.hasOwnProperty(c));
+    let added = 0;
+    for (const row of rows) {
+      const vals = cols.map(c => {
+        const v = row[c];
+        return (v !== null && v !== undefined && typeof v === "object") ? JSON.stringify(v) : v;
+      });
+      try {
+        const r = await pool.query(
+          `INSERT INTO "${tbl}" (${cols.map(c => `"${c}"`).join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")}) ON CONFLICT DO NOTHING`,
+          vals);
+        added += r.rowCount || 0;
+      } catch (e) { /* skip a row that cannot be inserted */ }
+    }
+    return added;
+  };
+  const att = await fetchAll("attendance", `date=gte.${from}&order=date.asc,id.asc`);
+  const addedAtt = await insertMissing("attendance", att);
+  let addedBrk = 0;
+  const ids = att.map(a => a.id);
+  for (let i = 0; i < ids.length; i += 50) {
+    const brk = await fetchAll("breaks", `attendance_id=in.(${ids.slice(i, i + 50).join(",")})&order=id.asc`);
+    addedBrk += await insertMissing("breaks", brk);
+  }
+  console.log(`   ✅ ← attendance (missing days)    ${addedAtt} added, ${addedBrk} breaks added`);
+}
+
 // ── Main sync function ───────────────────────────────────────
 async function runSync() {
   const start = new Date();
@@ -339,6 +395,9 @@ async function runSync() {
       pullResults.push({ table: cfg.table, pulled: 0, failed: 0, total: 0, error: e.message });
     }
   }
+
+  try { await pullMissingAttendance(); }
+  catch (e) { console.log(`   ⚠️  attendance (missing days): ${e.message.slice(0, 100)}`); }
 
   // ── Phase 2: Push Local → Supabase ──────────────────────────
   console.log(`\n📤  Phase 2: Local → Supabase (push)\n`);

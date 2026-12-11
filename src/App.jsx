@@ -8485,6 +8485,212 @@ function AttendanceStats({stats,attRec,attBreak,me,isAdmin,isManager}){
   );
 }
 // ─── AttendancePage ───────────────────────────────────────────────────────────
+// ─── Attendance rule engine (same rules online + offline) ───────────────────
+// Office 09:30–18:30 IST, 45-min lunch mandatory, 15-min grace, Mon–Sat working days.
+// Time outside 09:30–18:30 = OT. Open sessions of past days are closed at 18:30 of that day.
+const ATT_RULES={start:570,end:1110,lunch:45,grace:15,fullNet:495};
+function attIstMin(ts,date){ // minutes since IST midnight of `date` for timestamp ts (can exceed 1440)
+  const base=new Date(date+"T00:00:00+05:30").getTime();
+  return Math.round((new Date(ts).getTime()-base)/60000);
+}
+function attShiftEndIso(date){return new Date(date+"T18:30:00+05:30").toISOString();}
+function attCalc(rec,nowMs){
+  // returns {status,workMin,regMin,otMin,breakMin,lateMin,earlyMin,open}
+  const R=ATT_RULES;
+  const date=normDate(rec.date);
+  if(!rec.login_at)return{status:"Absent",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,open:false};
+  const li=attIstMin(rec.login_at,date);
+  let open=!rec.logout_at;
+  let lo;
+  if(rec.logout_at)lo=attIstMin(rec.logout_at,date);
+  else{
+    const todayIst=localDateStr(new Date(nowMs||Date.now()));
+    if(date<todayIst)lo=Math.max(li,R.end);// forgot to logout → counted till 6:30 PM
+    else lo=attIstMin(new Date(nowMs||Date.now()).toISOString(),date);
+  }
+  if(lo<li)lo=li;
+  const span=lo-li;
+  const rec_brk=Math.max(0,rec.total_break_minutes||0);
+  // lunch is mandatory: Break-button time counts as lunch; if less than 45 min recorded on a real working day, 45 is applied
+  const brk=span>=300?Math.max(rec_brk,R.lunch):Math.min(rec_brk,span);
+  const otBefore=Math.max(0,Math.min(lo,R.start)-li);
+  const otAfter=Math.max(0,lo-Math.max(li,R.end));
+  const regSpan=Math.max(0,Math.min(lo,R.end)-Math.max(li,R.start));
+  const regMin=Math.max(0,regSpan-brk);
+  const otMin=otBefore+otAfter;
+  const full=li<=R.start+R.grace&&lo>=R.end-R.grace;
+  const status=open&&!rec.logout_at&&date>=localDateStr(new Date(nowMs||Date.now()))?"Working":(full?"Full Day":"Partial");
+  return{status,workMin:regMin+otMin,regMin,otMin,breakMin:brk,lateMin:Math.max(0,li-R.start),earlyMin:rec.logout_at?Math.max(0,R.end-lo):0,open};
+}
+// Close sessions left open on a previous day: logout = 6:30 PM of that day (no OT)
+async function attAutoCloseStale(rows){
+  const today=localDateStr();
+  for(const s of (rows||[])){
+    const d=normDate(s.date);
+    if(s.logout_at||d>=today)continue;
+    const li=attIstMin(s.login_at,d);
+    const lo=Math.max(li,ATT_RULES.end);
+    const iso=attShiftEndIso(d);
+    const c=attCalc({...s,date:d,logout_at:lo===ATT_RULES.end?iso:s.login_at});
+    try{await supabase.from("attendance").update({logout_at:lo===ATT_RULES.end?iso:s.login_at,total_work_minutes:c.workMin,total_break_minutes:c.breakMin}).eq("id",s.id);}catch(_){}
+  }
+}
+function attWorkingDay(dateStr,holSet){
+  const dow=new Date(dateStr+"T12:00:00+05:30").getDay();
+  return dow!==0&&!holSet.has(dateStr);
+}
+function fmtHM(m){m=Math.round(m||0);if(m<=0)return"0h 00m";return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m";}
+function fmtIstTime(ts){if(!ts)return"-";return new Date(ts).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});}
+
+// ─── Advanced attendance dashboard (Admin + HR & Finance only) ──────────────
+function AttendanceAdvanced({users}){
+  const today=localDateStr();
+  const [month,setMonth]=useState(today.slice(0,7));
+  const [rows,setRows]=useState([]);
+  const [leaves,setLeaves]=useState([]);
+  const [hols,setHols]=useState([]);
+  const [ldng,setLdng]=useState(true);
+  const [fEmp,setFEmp]=useState("All");
+  const [view,setView]=useState("summary");
+  useEffect(()=>{load();},[month]);
+  async function load(){
+    setLdng(true);
+    try{
+      const from=month+"-01";
+      const toD=new Date(month+"-01T12:00:00");toD.setMonth(toD.getMonth()+1);toD.setDate(0);
+      const to=localDateStr(toD);
+      const{data:a}=await supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:true}).limit(5000);
+      const list=(Array.isArray(a)?a:[]).map(r=>({...r,date:normDate(r.date)}));
+      await attAutoCloseStale(list);
+      const fixed=list.map(r=>(!r.logout_at&&r.date<today&&r.login_at)?{...r,logout_at:attShiftEndIso(r.date)}:r);
+      setRows(fixed);
+      try{const{data:h}=await supabase.from("holidays").select("*").gte("date",from).lte("date",to);setHols((h||[]).map(x=>normDate(x.date)));}catch(_){setHols([]);}
+      try{
+        let lr=[];
+        if(IS_LOCAL){const r=await fetch(LOCAL_BASE+"/api/leave_requests");lr=await r.json();}
+        else{const r=await fetch(SUPA_URL+"/rest/v1/leave_requests?select=*&limit=3000",{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});lr=await r.json();}
+        setLeaves(Array.isArray(lr)?lr.filter(l=>l.status==="Approved"):[]);
+      }catch(_){setLeaves([]);}
+    }catch(e){setRows([]);}
+    setLdng(false);
+  }
+  const emps=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="HR & Finance");
+  const holSet=new Set(hols);
+  const monthDays=(()=>{const out=[];const [y,m]=month.split("-").map(Number);const n=new Date(y,m,0).getDate();for(let d=1;d<=n;d++){const ds=month+"-"+String(d).padStart(2,"0");if(ds<=today&&attWorkingDay(ds,holSet))out.push(ds);}return out;})();
+  // day-level records per employee
+  const perEmp=emps.map(u=>{
+    const mine={};rows.filter(r=>r.user_id===u.id).forEach(r=>{mine[r.date]=r;});
+    const myLeaves=leaves.filter(l=>l.employee_name===u.name);
+    const days=[];
+    let full=0,partial=0,leave=0,apprLeave=0,work=0,ot=0,brk=0,reg=0,late=0,permMin=0,permCnt=0;
+    monthDays.forEach(ds=>{
+      const r=mine[ds];
+      if(r&&r.login_at){
+        const c=attCalc(r);
+        if(c.status==="Full Day")full++;else if(c.status==="Partial")partial++;
+        work+=c.workMin;ot+=c.otMin;brk+=c.breakMin;reg+=c.regMin;if(c.lateMin>15)late++;
+        days.push({date:ds,rec:r,c});
+      }else if(ds===today){
+        days.push({date:ds,rec:null,c:{status:"Not Yet",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0}});
+      }else{
+        const al=myLeaves.find(l=>l.type!=="Permission"&&(l.start_date||"").slice(0,10)<=ds&&(l.end_date||l.start_date||"").slice(0,10)>=ds);
+        leave++;if(al)apprLeave++;
+        days.push({date:ds,rec:null,c:{status:al?"Leave (Approved)":"Leave",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0}});
+      }
+    });
+    myLeaves.filter(l=>l.type==="Permission"&&(l.start_date||"").slice(0,7)===month).forEach(l=>{permCnt++;permMin+=Math.round((Number(l.duration_hours)||0)*60);});
+    return{u,days,full,partial,leave,apprLeave,work,ot,brk,reg,late,permCnt,permMin,present:full+partial};
+  });
+  const shown=fEmp==="All"?perEmp:perEmp.filter(p=>p.u.name===fEmp);
+  const tot=shown.reduce((t,p)=>({full:t.full+p.full,partial:t.partial+p.partial,leave:t.leave+p.leave,work:t.work+p.work,ot:t.ot+p.ot,brk:t.brk+p.brk,perm:t.perm+p.permCnt,permMin:t.permMin+p.permMin}),{full:0,partial:0,leave:0,work:0,ot:0,brk:0,perm:0,permMin:0});
+  // today's live view
+  const todayRows=rows.filter(r=>r.date===today);
+  const onNow=todayRows.filter(r=>!r.logout_at).length;
+  const loggedOutToday=todayRows.filter(r=>r.logout_at).length;
+  const notIn=Math.max(0,emps.length-todayRows.length);
+  function exportXlsx(){
+    const wb=XLSX.utils.book_new();
+    const sum=[["Employee","Role","Working Days","Present","Full Days","Partial Days","Leave Days (no login)","Approved Leave","Late Logins (>15m)","Working Hours","Regular Hours","OT Hours","Lunch/Break Hours","Permissions","Permission Hours"]];
+    perEmp.forEach(p=>sum.push([p.u.name,p.u.role,monthDays.length,p.present,p.full,p.partial,p.leave,p.apprLeave,p.late,+(p.work/60).toFixed(2),+(p.reg/60).toFixed(2),+(p.ot/60).toFixed(2),+(p.brk/60).toFixed(2),p.permCnt,+(p.permMin/60).toFixed(2)]));
+    const ws1=XLSX.utils.aoa_to_sheet(sum);ws1["!cols"]=sum[0].map((_,i)=>({wch:i<2?22:16}));
+    XLSX.utils.book_append_sheet(wb,ws1,"Summary "+month);
+    const det=[["Date","Day","Employee","Status","Login","Logout","Working Hours","Regular Hours","OT Hours","Lunch/Break (min)","Late (min)","Early Leave (min)"]];
+    perEmp.forEach(p=>p.days.forEach(d=>det.push([d.date,new Date(d.date+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"short"}),p.u.name,d.c.status,d.rec?fmtIstTime(d.rec.login_at):"-",d.rec?fmtIstTime(d.rec.logout_at):"-",+(d.c.workMin/60).toFixed(2),+(d.c.regMin/60).toFixed(2),+(d.c.otMin/60).toFixed(2),d.c.breakMin,d.c.lateMin,d.c.earlyMin])));
+    det.sort((a,b)=>a===det[0]?-1:b===det[0]?1:(a[0]+a[2]).localeCompare(b[0]+b[2]));
+    const ws2=XLSX.utils.aoa_to_sheet(det);ws2["!cols"]=det[0].map((_,i)=>({wch:i===2?22:15}));
+    XLSX.utils.book_append_sheet(wb,ws2,"Daily Detail");
+    const rules=[["RDS Attendance Rules"],["Office timing","09:30 AM – 06:30 PM (Mon–Sat; Sunday & company holidays off)"],["Lunch","45 minutes mandatory (Break button time counts as lunch; if less than 45 min recorded, 45 min is applied)"],["Overtime (OT)","Any worked time before 09:30 AM or after 06:30 PM"],["Full Day","Login by 09:45 AM and logout at/after 06:15 PM (15 min grace)"],["Partial","Any other worked day – only worked hours are counted"],["Leave","No login on a working day"],["Forgot to logout","Session still open at 11:59 PM is closed at 06:30 PM of that day (no OT)"]];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rules),"Rules");
+    XLSX.writeFile(wb,"RDS_Attendance_"+month+".xlsx");
+  }
+  const card=(label,val,color,sub)=>(<div key={label} style={{background:C.card,border:"1px solid "+C.border,borderRadius:10,padding:"12px 16px",flex:"1 1 130px",minWidth:120}}><div style={{fontSize:11,color:C.t3,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>{label}</div><div style={{fontSize:22,fontWeight:800,color}}>{val}</div>{sub&&<div style={{fontSize:11,color:C.t3,marginTop:2}}>{sub}</div>}</div>);
+  const th={padding:"9px 12px",textAlign:"left",color:C.t2,fontWeight:600,borderBottom:"1px solid "+C.border,whiteSpace:"nowrap",fontSize:12};
+  const td={padding:"8px 12px",color:C.t1,fontSize:13};
+  const stColor=s=>s==="Full Day"?"#22c55e":s==="Partial"?"#f59e0b":s==="Working"?"#3b82f6":s.startsWith("Leave")?"#ef4444":C.t3;
+  return(
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
+        <h2 style={{margin:0,fontSize:16,fontWeight:700,color:C.t1}}>📊 Advanced Attendance</h2>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+          <input type="month" value={month} onChange={e=>setMonth(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none"}}/>
+          <select value={fEmp} onChange={e=>setFEmp(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
+            <option value="All">All Employees</option>{emps.map(u=><option key={u.id} value={u.name}>{u.name}</option>)}
+          </select>
+          <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
+        </div>
+      </div>
+      <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Office 9:30 AM–6:30 PM · Lunch 45 min · Grace 15 min · Time outside office hours = OT · No login on a working day = Leave · Forgotten logout closes at 6:30 PM</div>
+      {ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:(<>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
+          {card("Working now",onNow,"#3b82f6","today")}
+          {card("Logged out",loggedOutToday,"#22c55e","today")}
+          {card("Not logged in",notIn,"#f59e0b","today")}
+          {card("Full days",tot.full,"#22c55e",month)}
+          {card("Partial days",tot.partial,"#f59e0b")}
+          {card("Leave days",tot.leave,"#ef4444","no login")}
+          {card("OT hours",fmtHM(tot.ot),"#8b5cf6")}
+          {card("Working hours",fmtHM(tot.work),"#059669")}
+          {card("Lunch/Break",fmtHM(tot.brk),C.t2)}
+          {card("Permissions",tot.perm,"#0ea5e9",fmtHM(tot.permMin))}
+        </div>
+        <div style={{display:"flex",gap:6,marginBottom:10}}>
+          {[["summary","Employee Summary"],["daily","Daily Detail"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
+        </div>
+        <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
+          {view==="summary"?(
+            <table style={{width:"100%",borderCollapse:"collapse"}}>
+              <thead><tr style={{background:C.surface}}>{["Employee","Present","Full","Partial","Leave","Late","Working","OT","Lunch/Break","Permission"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {shown.map(p=>(<tr key={p.u.id} style={{borderBottom:"1px solid "+C.border+"55"}}>
+                  <td style={{...td,fontWeight:600}}>{p.u.name}</td><td style={td}>{p.present}/{monthDays.length}</td>
+                  <td style={{...td,color:"#22c55e",fontWeight:700}}>{p.full}</td><td style={{...td,color:"#f59e0b",fontWeight:700}}>{p.partial}</td>
+                  <td style={{...td,color:p.leave?"#ef4444":C.t3,fontWeight:700}}>{p.leave}{p.apprLeave?" ("+p.apprLeave+" appr.)":""}</td><td style={td}>{p.late}</td>
+                  <td style={{...td,color:"#059669",fontWeight:700}}>{fmtHM(p.work)}</td><td style={{...td,color:"#8b5cf6",fontWeight:700}}>{fmtHM(p.ot)}</td>
+                  <td style={td}>{fmtHM(p.brk)}</td><td style={td}>{p.permCnt?p.permCnt+" · "+fmtHM(p.permMin):"-"}</td>
+                </tr>))}
+                {!shown.length&&<tr><td colSpan={10} style={{padding:30,textAlign:"center",color:C.t3}}>No employees</td></tr>}
+              </tbody>
+            </table>
+          ):(
+            <table style={{width:"100%",borderCollapse:"collapse"}}>
+              <thead><tr style={{background:C.surface}}>{["Date","Employee","Status","Login","Logout","Working","OT","Lunch/Break"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {shown.flatMap(p=>p.days.map(d=>({p,d}))).sort((a,b)=>b.d.date.localeCompare(a.d.date)||a.p.u.name.localeCompare(b.p.u.name)).map(({p,d})=>(<tr key={p.u.id+d.date} style={{borderBottom:"1px solid "+C.border+"55"}}>
+                  <td style={{...td,fontWeight:600}}>{d.date}</td><td style={td}>{p.u.name}</td>
+                  <td style={td}><span style={{fontSize:11,fontWeight:700,color:stColor(d.c.status),background:stColor(d.c.status)+"18",border:"1px solid "+stColor(d.c.status)+"44",borderRadius:6,padding:"2px 8px"}}>{d.c.status}</span></td>
+                  <td style={td}>{d.rec?fmtIstTime(d.rec.login_at):"-"}</td><td style={td}>{d.rec?fmtIstTime(d.rec.logout_at):"-"}</td>
+                  <td style={{...td,color:"#059669",fontWeight:700}}>{d.c.workMin?fmtHM(d.c.workMin):"-"}</td><td style={{...td,color:"#8b5cf6"}}>{d.c.otMin?fmtHM(d.c.otMin):"-"}</td>
+                  <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}</td>
+                </tr>))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </>)}
+    </div>
+  );
+}
+
 function AttendancePage({users}){
   const todayStr=localDateStr();
   const dfltFrom=localDateStr(new Date(Date.now()-29*86400000));
@@ -10271,7 +10477,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["attendance","📋","Attendance"],["capacity","📅","Capacity"]]
+      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],["attendance","📋","Attendance"],["capacity","📅","Capacity"]]
       :(isManager||isTeamLeader)
         ?[["myatt","🕐","My Attendance"]]
         :[["myatt","🕐","My Attendance"]];
@@ -10352,6 +10558,8 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
           </div>
 
         /* ── ATTENDANCE TAB (admin/manager full report) ── */
+        ):tab==="advatt"?(
+          (isAdmin||isFinance)?<AttendanceAdvanced users={users}/>:null
         ):tab==="attendance"?(
           <AttendancePage users={users}/>
 
@@ -10731,11 +10939,8 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
   const avgPresence=uniqueDays>0?(monthTotalRecords/uniqueDays).toFixed(1):"0";
   async function closeStaleSessions(){
     if(!staleSessions.length)return;
-    if(!window.confirm(`Close ${staleSessions.length} unclosed session(s) from previous days?\n\nThese are employees who clocked in on a previous day and never clocked out. Their work hours will be set to 0 for those sessions.`))return;
-    for(const s of staleSessions){
-      const eod=s.date+"T23:59:00.000Z";
-      try{await supabase.from("attendance").update({logout_at:eod,total_work_minutes:0}).eq("id",s.id);}catch(_){}
-    }
+    if(!window.confirm(`Close ${staleSessions.length} unclosed session(s) from previous days?\n\nThese are employees who clocked in on a previous day and never clocked out. They will be closed at 6:30 PM of that day (no OT).`))return;
+    await attAutoCloseStale(staleSessions);
     // Reload attendance
     const adminIds=new Set(users.filter(u=>u.role==="Admin").map(u=>u.id));
     let attData;
@@ -15321,12 +15526,9 @@ export default function App(){
       // block today's clock-in (happens when old UTC-date bug left sessions open)
       const{data:stale}=await supabase.from("attendance").select("id,login_at,date").eq("user_id",me.id).is("logout_at",null).lt("date",todayStr);
       if(stale&&stale.length>0){
-        for(const s of stale){
-          // Auto-close: logout = login_at + 8h 45min (8 hours work + 45 min lunch), work = 480 min
-          const loginMs=s.login_at?new Date(s.login_at).getTime():new Date(s.date+"T09:00:00.000Z").getTime();
-          const autoLogout=new Date(loginMs+(8*60+45)*60*1000).toISOString();
-          await supabase.from("attendance").update({logout_at:autoLogout,total_work_minutes:480}).eq("id",s.id);
-        }
+        // Forgot to logout: closed at 6:30 PM of that day (no OT), hours per attendance rules
+        const{data:full}=await supabase.from("attendance").select("*").eq("user_id",me.id).is("logout_at",null).lt("date",todayStr);
+        await attAutoCloseStale(full||stale);
       }
       const{data:rows}=await supabase.from("attendance").select("*").eq("user_id",me.id).eq("date",todayStr);
       if(rows&&rows.length>0){
@@ -15422,8 +15624,8 @@ export default function App(){
     const rec=attRecRef.current;
     if(!rec||rec.logout_at)return;
     const now=new Date();
-    const totalMin=Math.floor((now.getTime()-new Date(rec.login_at).getTime())/60000);
-    const workMin=Math.max(0,totalMin-(rec.total_break_minutes||0));
+    const calc=attCalc({...rec,logout_at:now.toISOString()});
+    const workMin=calc.workMin;
     try{
       await supabase.from("attendance").update({logout_at:now.toISOString(),total_work_minutes:workMin}).eq("id",rec.id);
     }catch(e){}
