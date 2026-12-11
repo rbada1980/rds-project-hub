@@ -8771,25 +8771,24 @@ function TaskTimingPanel({tasks,projects,me,isAdmin,isManager,isTeamLeader,isCli
 // ─── GamificationBoard ───────────────────────────────────────────────────────
 function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager,month}){
   const isMobile=useMobile();
-  const [goalMins,setGoalMins]=useState(null);
+  const [goal,setGoal]=useState(null);          // team target = tasks to complete this month
   const [editGoal,setEditGoal]=useState(false);
   const [goalInput,setGoalInput]=useState("");
   const [msg,setMsg]=useState(null);
+  const [open,setOpen]=useState(null);
 
-  function fmtH(m){const h=Math.floor(m/60),mm=m%60;return h>0?(mm>0?h+"h "+mm+"m":h+"h"):mm+"m";}
-
-  // Load team goal from settings
+  // Load team goal (tasks target) from settings
   useEffect(()=>{
-    fetch(SUPA_URL+"/rest/v1/settings?key=eq.gamification_goal_"+month,{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}})
+    fetch(SUPA_URL+"/rest/v1/settings?key=eq.gamification_task_goal_"+month,{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}})
       .then(r=>r.ok?r.json():[]).then(rows=>{
         const row=Array.isArray(rows)&&rows[0];
-        if(row)setGoalMins(Number(row.value)||null);
+        setGoal(row?(Number(row.value)||null):null);
       }).catch(()=>{});
   },[month]);
 
   async function saveGoal(){
-    const mins=parseFloat(goalInput)*60;if(!mins)return;
-    const key="gamification_goal_"+month;const val=String(Math.round(mins));
+    const n=Math.round(parseFloat(goalInput));if(!n||n<1)return;
+    const key="gamification_task_goal_"+month;const val=String(n);
     const r=await fetch(SUPA_URL+"/rest/v1/settings?key=eq."+key,{
       method:"PATCH",headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Content-Type":"application/json","Prefer":"return=representation"},
       body:JSON.stringify({value:val})
@@ -8801,22 +8800,29 @@ function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
         body:JSON.stringify({key,value:val})
       });
     }
-    setGoalMins(Math.round(mins));setEditGoal(false);
+    setGoal(n);setEditGoal(false);
     setMsg("Goal set ✓");setTimeout(()=>setMsg(null),2500);
   }
 
-  // Per-employee stats
   const empList=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name);
+  const todayStr=localDateStr();
+  const isDoneT=t=>t.status==="Completed"||t.status==="Done";
 
+  // Per-employee analytics (task + attendance based)
   function empStats(name){
-    const myLogs=timeLogs.filter(l=>l.user_name===name);
-    const totalMins=myLogs.reduce((s,l)=>s+(l.duration_minutes||0),0);
     const myTasks=tasks.filter(t=>t.assignee===name);
-    const done=myTasks.filter(t=>t.status==="Completed"||t.status==="Done");
-    const today=localDateStr();
-    const onTime=done.filter(t=>t.due_date&&(t.updated_at||"").slice(0,10)<=t.due_date).length;
-    const projSet=new Set(myLogs.map(l=>l.project_id).filter(Boolean));
-    // Streak
+    const doneAll=myTasks.filter(isDoneT);
+    const doneMonth=doneAll.filter(t=>(t.updated_at||"").slice(0,7)===month);
+    const dueMonth=doneMonth.filter(t=>t.due_date);
+    const onTime=dueMonth.filter(t=>(t.updated_at||"").slice(0,10)<=t.due_date).length;
+    const onTimeRate=dueMonth.length?Math.round(onTime/dueMonth.length*100):null;
+    const inProg=myTasks.filter(t=>t.status==="In Progress").length;
+    const notStarted=myTasks.filter(t=>t.status==="Not Yet Started").length;
+    const onHold=myTasks.filter(t=>t.status==="On Hold").length;
+    const overdue=myTasks.filter(t=>t.due_date&&t.due_date<todayStr&&!isDoneT(t)&&t.status!=="On Hold").length;
+    const projCount=new Set(myTasks.map(t=>t.project_id).filter(Boolean)).size;
+    const weight=Math.round(doneMonth.reduce((s,t)=>s+(Number(t.det_weight)||0),0)*100)/100;
+    const attDays=attendance.filter(r=>r.user_name===name&&(r.date||"").startsWith(month)).length;
     const attDates=new Set(attendance.filter(r=>r.user_name===name).map(r=>r.date));
     let streak=0;const cur=new Date();
     for(let i=0;i<90;i++){
@@ -8824,132 +8830,169 @@ function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
       if(dow!==0&&dow!==6){if(attDates.has(ds))streak++;else if(streak>0)break;}
       cur.setDate(cur.getDate()-1);
     }
-    return{totalMins,done:done.length,onTime,projCount:projSet.size,streak};
+    const done=doneMonth.length;
+    const points=Math.max(0,done*10+onTime*5+streak*2-overdue*3);
+    return{total:myTasks.length,doneAll:doneAll.length,done,onTime,onTimeRate,inProg,notStarted,onHold,overdue,projCount,weight,attDays,streak,points};
   }
 
   const scored=empList.map(n=>({name:n,...empStats(n)}));
-
-  // Awards
-  const topHours=scored.sort((a,b)=>b.totalMins-a.totalMins)[0];
-  const topDone=[...scored].sort((a,b)=>b.done-a.done)[0];
-  const topStreak=[...scored].sort((a,b)=>b.streak-a.streak)[0];
-  const topOnTime=[...scored].sort((a,b)=>b.onTime-a.onTime)[0];
-  const topAllRounder=[...scored].sort((a,b)=>b.projCount-a.projCount)[0];
+  const best=(key)=>{const s=[...scored].sort((a,b)=>b[key]-a[key])[0];return s&&s[key]>0?s:null;};
+  const tPerf=best("points"),tDone=best("done"),tOnTime=best("onTime"),tStreak=best("streak"),tRound=best("projCount"),tWeight=best("weight");
 
   const awards=[
-    {trophy:"🏆",title:"Top Performer",winner:topHours?.name,stat:topHours?fmtH(topHours.totalMins)+" logged":"-",color:"#fbbf24"},
-    {trophy:"⚡",title:"Fast Finisher",winner:topDone?.name,stat:topDone?topDone.done+" tasks done":"-",color:"#34d399"},
-    {trophy:"🎯",title:"Deadline Crusher",winner:topOnTime?.name,stat:topOnTime?topOnTime.onTime+" on-time":"-",color:"#60a5fa"},
-    {trophy:"🔥",title:"Streak Champion",winner:topStreak?.name,stat:topStreak?topStreak.streak+"-day streak":"-",color:"#f87171"},
-    {trophy:"🌟",title:"All Rounder",winner:topAllRounder?.name,stat:topAllRounder?topAllRounder.projCount+" projects":"-",color:"#a78bfa"},
+    {trophy:"🏆",title:"Top Performer",winner:tPerf?.name,stat:tPerf?tPerf.points+" points":"-",color:"#fbbf24",how:"Most points: 10 per task done + 5 per on-time task + 2 per streak day - 3 per overdue"},
+    {trophy:"⚡",title:"Fast Finisher",winner:tDone?.name,stat:tDone?tDone.done+" tasks done":"-",color:"#34d399",how:"Most tasks completed this month"},
+    {trophy:"🎯",title:"Deadline Crusher",winner:tOnTime?.name,stat:tOnTime?tOnTime.onTime+" on-time":"-",color:"#60a5fa",how:"Most tasks completed on or before due date"},
+    {trophy:"🔥",title:"Streak Champion",winner:tStreak?.name,stat:tStreak?tStreak.streak+"-day streak":"-",color:"#f87171",how:"Longest run of consecutive working days present"},
+    {trophy:"🌟",title:"All Rounder",winner:tRound?.name,stat:tRound?tRound.projCount+" projects":"-",color:"#a78bfa",how:"Working across the most projects"},
+    {trophy:"⚖️",title:"Weight Leader",winner:tWeight?.name,stat:tWeight?tWeight.weight+" wt done":"-",color:"#22d3ee",how:"Most detailing weight completed this month"},
   ];
 
-  // Leaderboard
-  const leaderboard=[...scored].sort((a,b)=>b.totalMins-a.totalMins);
+  const leaderboard=[...scored].sort((a,b)=>b.points-a.points||b.done-a.done);
 
-  // Badges per person
-  function getBadges(s){
-    const b=[];
-    if(s.streak>=5)b.push({icon:"🔥",label:"Perfect Week"});
-    if(s.streak>=14)b.push({icon:"💎",label:"Fortnight Fire"});
-    if(s.onTime>=3)b.push({icon:"🎯",label:"Deadline Crusher"});
-    if(s.done>=5)b.push({icon:"⚡",label:"Speed Runner"});
-    if(s.projCount>=3)b.push({icon:"🌟",label:"All Rounder"});
-    if(s.totalMins>=4800)b.push({icon:"💪",label:"80h Club"});
-    return b;
-  }
+  const BADGES=[
+    {icon:"🔥",label:"Perfect Week",ok:s=>s.streak>=5,need:s=>(5-s.streak)+" more working days present in a row"},
+    {icon:"💎",label:"Fortnight Fire",ok:s=>s.streak>=14,need:s=>(14-s.streak)+" more working days present in a row"},
+    {icon:"🎯",label:"Deadline Crusher",ok:s=>s.onTime>=3,need:s=>(3-s.onTime)+" more on-time completed task(s)"},
+    {icon:"⚡",label:"Speed Runner",ok:s=>s.done>=5,need:s=>(5-s.done)+" more task(s) completed this month"},
+    {icon:"🌟",label:"All Rounder",ok:s=>s.projCount>=3,need:s=>(3-s.projCount)+" more project(s) to work on"},
+    {icon:"✅",label:"Zero Overdue",ok:s=>s.total>0&&s.overdue===0,need:s=>"Clear "+s.overdue+" overdue task(s)"},
+    {icon:"📅",label:"Attendance Star",ok:s=>s.attDays>=20,need:s=>(20-s.attDays)+" more attendance day(s) this month"},
+  ];
 
-  // Team total
-  const teamTotal=timeLogs.reduce((s,l)=>s+(l.duration_minutes||0),0);
-  const goalPct=goalMins?Math.min(Math.round(teamTotal/goalMins*100),100):null;
+  const teamDone=scored.reduce((s,e)=>s+e.done,0);
+  const goalPct=goal?Math.min(Math.round(teamDone/goal*100),100):null;
+
+  const stat=(label,val,color)=>(
+    <div key={label} style={{background:C.surface,borderRadius:8,padding:"7px 9px",border:"1px solid "+C.border}}>
+      <div style={{fontSize:10,color:C.t3,marginBottom:2}}>{label}</div>
+      <div style={{fontSize:13,fontWeight:700,color:color||C.t1}}>{val}</div>
+    </div>
+  );
 
   return(
     <div>
       {msg&&<div style={{background:"#05966922",border:"1px solid #05966944",borderRadius:8,padding:"8px 14px",color:"#34d399",fontSize:13,fontWeight:600,marginBottom:12}}>{msg}</div>}
 
-      {/* Team Goal Progress */}
+      {/* Team Goal Progress (tasks) */}
       <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:18,marginBottom:14}}>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10,flexWrap:"wrap",gap:8}}>
           <div>
             <div style={{fontWeight:700,color:C.t1,fontSize:14}}>🎯 Team Monthly Goal</div>
-            <div style={{fontSize:12,color:C.t2,marginTop:2}}>{fmtH(teamTotal)} logged{goalMins?" / "+fmtH(goalMins)+" target":""}</div>
+            <div style={{fontSize:12,color:C.t2,marginTop:2}}>{teamDone} tasks completed{goal?" / "+goal+" target":""}</div>
           </div>
           {(isAdmin||isManager)&&(
             editGoal?(
               <div style={{display:"flex",gap:6,alignItems:"center"}}>
-                <input value={goalInput} onChange={e=>setGoalInput(e.target.value)} type="number" placeholder="Hours target" autoFocus
-                  style={{width:80,background:C.surface,border:"1px solid "+C.accent,borderRadius:7,padding:"5px 8px",color:C.t1,fontSize:13}}
+                <input value={goalInput} onChange={e=>setGoalInput(e.target.value)} type="number" placeholder="Tasks target" autoFocus
+                  style={{width:100,background:C.surface,border:"1px solid "+C.accent,borderRadius:7,padding:"5px 8px",color:C.t1,fontSize:13}}
                   onKeyDown={e=>{if(e.key==="Enter")saveGoal();if(e.key==="Escape")setEditGoal(false);}}/>
                 <button onClick={saveGoal} style={{background:C.accent,border:"none",borderRadius:7,padding:"5px 12px",color:"#fff",cursor:"pointer",fontSize:12,fontWeight:700}}>Set</button>
                 <button onClick={()=>setEditGoal(false)} style={{background:C.surface,border:"1px solid "+C.border,borderRadius:7,padding:"5px 8px",color:C.t2,cursor:"pointer",fontSize:12}}>✕</button>
               </div>
             ):(
-              <button onClick={()=>{setEditGoal(true);setGoalInput(goalMins?String(Math.round(goalMins/60)):"");}}
+              <button onClick={()=>{setEditGoal(true);setGoalInput(goal?String(goal):"");}}
                 style={{background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"6px 12px",color:C.t2,cursor:"pointer",fontSize:12}}>
-                {goalMins?"✏️ Edit Goal":"＋ Set Goal"}
+                {goal?"Edit Goal":"＋ Set Goal"}
               </button>
             )
           )}
         </div>
-        {goalMins?(
+        {goal?(
           <>
-            <div style={{height:12,background:C.surface,borderRadius:6,overflow:"hidden",position:"relative"}}>
-              <div style={{height:"100%",width:goalPct+"%",background:goalPct>=100?"#fbbf24":goalPct>=75?"#34d399":"#7c3aed",borderRadius:6,transition:"width .4s",position:"relative"}}>
-                {goalPct>=100&&<div style={{position:"absolute",inset:0,background:"repeating-linear-gradient(45deg,#ffffff20 0,#ffffff20 5px,transparent 5px,transparent 10px)",borderRadius:6}}/>}
-              </div>
+            <div style={{height:12,background:C.surface,borderRadius:6,overflow:"hidden"}}>
+              <div style={{height:"100%",width:goalPct+"%",background:goalPct>=100?"#fbbf24":goalPct>=75?"#34d399":"#7c3aed",borderRadius:6,transition:"width .4s"}}/>
             </div>
             <div style={{display:"flex",justifyContent:"space-between",marginTop:4,fontSize:11}}>
               <span style={{color:goalPct>=100?"#fbbf24":"#7c3aed",fontWeight:700}}>{goalPct}% {goalPct>=100?"🎉 GOAL REACHED!":""}</span>
-              <span style={{color:C.t3}}>{goalMins-teamTotal>0?fmtH(goalMins-teamTotal)+" to go":"Exceeded!"}</span>
+              <span style={{color:C.t3}}>{goal-teamDone>0?(goal-teamDone)+" tasks to go":"Exceeded!"}</span>
             </div>
           </>
         ):(
-          <div style={{padding:"8px 0",fontSize:12,color:C.t3}}>{isAdmin||isManager?"Set a team goal to track progress →":"Waiting for a goal to be set"}</div>
+          <div style={{padding:"8px 0",fontSize:12,color:C.t3}}>{isAdmin||isManager?"Set a monthly tasks target to track team progress →":"Waiting for a goal to be set"}</div>
         )}
       </div>
 
       {/* Monthly Awards */}
-      <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(5,1fr)",gap:10,marginBottom:14}}>
+      <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:14}}>
         {awards.map(a=>(
-          <div key={a.title} style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:14,textAlign:"center"}}>
+          <div key={a.title} title={a.how} style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:14,textAlign:"center"}}>
             <div style={{fontSize:28,marginBottom:4}}>{a.trophy}</div>
             <div style={{fontSize:10,color:C.t3,fontWeight:700,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>{a.title}</div>
             <div style={{fontWeight:700,color:a.color,fontSize:13,marginBottom:2}}>{a.winner||"-"}</div>
             <div style={{fontSize:10,color:C.t2}}>{a.stat}</div>
+            <div style={{fontSize:9,color:C.t3,marginTop:6,lineHeight:1.35}}>{a.how}</div>
           </div>
         ))}
       </div>
 
       {/* Leaderboard */}
       <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"hidden"}}>
-        <div style={{padding:"12px 16px",borderBottom:"1px solid "+C.border,fontWeight:700,color:C.t1,fontSize:13}}>🏅 Leaderboard - {month}</div>
+        <div style={{padding:"12px 16px",borderBottom:"1px solid "+C.border}}>
+          <div style={{fontWeight:700,color:C.t1,fontSize:13}}>🏅 Leaderboard - {month}</div>
+          <div style={{fontSize:11,color:C.t3,marginTop:3}}>Points = 10 per task completed + 5 per on-time task + 2 per attendance-streak day − 3 per overdue task. Click a name for full analytics.</div>
+        </div>
         {leaderboard.map((e,i)=>{
-          const badges=getBadges(e);const isMe=e.name===me.name;
-          const pct=leaderboard[0]?.totalMins?Math.round(e.totalMins/leaderboard[0].totalMins*100):0;
+          const earned=BADGES.filter(b=>b.ok(e));
+          const next=BADGES.filter(b=>!b.ok(e));
+          const isMe=e.name===me.name;
+          const isOpen=open===e.name;
+          const pct=leaderboard[0]?.points?Math.round(e.points/leaderboard[0].points*100):0;
           const rankIcon=i===0?"🥇":i===1?"🥈":i===2?"🥉":"#"+(i+1);
           return(
-            <div key={e.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",borderBottom:i<leaderboard.length-1?"1px solid "+C.border+"44":"none",background:isMe?C.accent+"08":"transparent"}}>
-              <div style={{width:28,textAlign:"center",fontSize:i<3?18:12,color:i<3?"":"#64748b",fontWeight:700,flexShrink:0}}>{rankIcon}</div>
-              <div style={{width:28,height:28,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,color:C.accent,fontSize:12,flexShrink:0}}>{(e.name||"?")[0]}</div>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{fontWeight:600,color:C.t1,fontSize:13}}>{e.name}{isMe&&<span style={{marginLeft:5,fontSize:10,background:C.accent+"22",color:C.accent,borderRadius:10,padding:"1px 6px"}}>You</span>}</div>
-                <div style={{height:4,background:C.surface,borderRadius:2,marginTop:4,overflow:"hidden"}}>
-                  <div style={{height:"100%",width:pct+"%",background:i===0?"#fbbf24":i===1?"#94a3b8":i===2?"#c2853a":"#7c3aed",borderRadius:2}}/>
+            <div key={e.name} style={{borderBottom:i<leaderboard.length-1?"1px solid "+C.border+"44":"none",background:isMe?C.accent+"08":"transparent"}}>
+              <div onClick={()=>setOpen(isOpen?null:e.name)} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",cursor:"pointer"}}>
+                <div style={{width:28,textAlign:"center",fontSize:i<3?18:12,color:i<3?"":"#64748b",fontWeight:700,flexShrink:0}}>{rankIcon}</div>
+                <div style={{width:28,height:28,borderRadius:"50%",background:C.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,color:C.accent,fontSize:12,flexShrink:0}}>{(e.name||"?")[0]}</div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontWeight:600,color:C.t1,fontSize:13}}>{e.name}{isMe&&<span style={{marginLeft:5,fontSize:10,background:C.accent+"22",color:C.accent,borderRadius:10,padding:"1px 6px"}}>You</span>}</div>
+                  <div style={{height:4,background:C.surface,borderRadius:2,marginTop:4,overflow:"hidden"}}>
+                    <div style={{height:"100%",width:pct+"%",background:i===0?"#fbbf24":i===1?"#94a3b8":i===2?"#c2853a":"#7c3aed",borderRadius:2}}/>
+                  </div>
                 </div>
+                <div style={{textAlign:"right",flexShrink:0}}>
+                  <div style={{fontWeight:700,color:C.t1,fontSize:13}}>{e.points} pts</div>
+                  <div style={{fontSize:10,color:C.t3}}>{e.done} done · {e.streak}d streak</div>
+                </div>
+                {earned.length>0&&(
+                  <div style={{display:"flex",gap:3,flexShrink:0}}>
+                    {earned.slice(0,3).map(b=><span key={b.label} title={b.label} style={{fontSize:14}}>{b.icon}</span>)}
+                  </div>
+                )}
+                <span style={{color:C.t3,fontSize:11,flexShrink:0}}>{isOpen?"▲":"▼"}</span>
               </div>
-              <div style={{textAlign:"right",flexShrink:0}}>
-                <div style={{fontWeight:700,color:C.t1,fontSize:13}}>{fmtH(e.totalMins)}</div>
-                <div style={{fontSize:10,color:C.t3}}>{e.done} tasks · {e.streak}d streak</div>
-              </div>
-              {badges.length>0&&(
-                <div style={{display:"flex",gap:3,flexShrink:0}}>
-                  {badges.slice(0,3).map(b=><span key={b.label} title={b.label} style={{fontSize:14}}>{b.icon}</span>)}
+              {isOpen&&(
+                <div style={{padding:"4px 16px 14px 16px"}}>
+                  <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:6,marginBottom:10}}>
+                    {stat("Tasks assigned",e.total)}
+                    {stat("Completed (this month)",e.done,"#34d399")}
+                    {stat("Completed (all time)",e.doneAll)}
+                    {stat("In progress",e.inProg,"#60a5fa")}
+                    {stat("Not started",e.notStarted)}
+                    {stat("On hold",e.onHold)}
+                    {stat("Overdue",e.overdue,e.overdue>0?"#f87171":C.t1)}
+                    {stat("On-time rate",e.onTimeRate!=null?e.onTimeRate+"%":"-",e.onTimeRate!=null&&e.onTimeRate>=80?"#34d399":"#fbbf24")}
+                    {stat("Detailing weight done",e.weight)}
+                    {stat("Projects worked on",e.projCount)}
+                    {stat("Attendance days (month)",e.attDays,"#a78bfa")}
+                    {stat("Current streak",e.streak+" days","#fbbf24")}
+                  </div>
+                  <div style={{fontSize:11,color:C.t3,fontWeight:700,marginBottom:4}}>BADGES EARNED</div>
+                  <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+                    {earned.length?earned.map(b=><span key={b.label} style={{background:C.surface,border:"1px solid "+C.border,borderRadius:20,padding:"3px 10px",fontSize:11,color:C.t1}}>{b.icon} {b.label}</span>):<span style={{fontSize:12,color:C.t3}}>None yet</span>}
+                  </div>
+                  {next.length>0&&<>
+                    <div style={{fontSize:11,color:C.t3,fontWeight:700,marginBottom:4}}>HOW TO EARN MORE</div>
+                    <div style={{display:"flex",flexDirection:"column",gap:3}}>
+                      {next.map(b=><div key={b.label} style={{fontSize:12,color:C.t2}}>{b.icon} <b>{b.label}</b>: {b.need(e)}</div>)}
+                    </div>
+                  </>}
                 </div>
               )}
             </div>
           );
         })}
-        {!leaderboard.length&&<div style={{padding:32,textAlign:"center",color:C.t3,fontSize:12}}>No time logs this month yet</div>}
+        {!leaderboard.length&&<div style={{padding:32,textAlign:"center",color:C.t3,fontSize:12}}>No employees found</div>}
       </div>
     </div>
   );
@@ -9557,7 +9600,7 @@ function ProjectBudget({timeLogs,projects,users,me,isAdmin,isManager,isClient,mo
 // ─── EmployeeScorecard ───────────────────────────────────────────────────────
 function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager,month}){
   const isMobile=useMobile();
-  const [selected,setSelected]=useState(null);
+  const [selected,setSelected]=useState((isAdmin||isManager)?null:(me&&me.name)||null);
 
   function fmtH(m){const h=Math.floor(m/60),mm=m%60;return h>0?(mm>0?h+"h "+mm+"m":h+"h"):mm+"m";}
 
@@ -9594,7 +9637,11 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
     // Score: weighted
     const compRate=myTasks.length>0?Math.round(done.length/myTasks.length*100):0;
     const score=Math.min(Math.round(compRate*0.45+(onTimeRate??compRate)*0.35+Math.min(streak*3,20)),100);
-    return{done:done.length,total:myTasks.length,inProg:inProg.length,overdue:overdue.length,onTimeRate,totalMins,attDays,streak,compRate,score};
+    const compPts=Math.round(compRate*0.45),otPts=Math.round((onTimeRate??compRate)*0.35),stPts=Math.min(streak*3,20);
+    const notStarted=myTasks.filter(t=>t.status==="Not Yet Started").length;
+    const onHold=myTasks.filter(t=>t.status==="On Hold").length;
+    const lateDone=doneWithDue.length-onTime.length;
+    return{done:done.length,total:myTasks.length,inProg:inProg.length,notStarted,onHold,lateDone,overdue:overdue.length,onTimeRate,totalMins,attDays,streak,compRate,score,compPts,otPts,stPts,doneWithDue:doneWithDue.length};
   }
 
   function scoreBadge(score){
@@ -9621,7 +9668,7 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
         <div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:16}}>
           {[
             {label:"Team Avg Score",val:teamAvgScore+"%",color:"#a78bfa"},
-            {label:"Total Hours",val:fmtH(timeLogs.reduce((s,l)=>s+(l.duration_minutes||0),0)),color:"#34d399"},
+            {label:"Overdue Tasks",val:scored.reduce((s,e)=>s+e.overdue,0),color:"#f87171"},
             {label:"Tasks Done",val:tasks.filter(t=>t.status==="Completed"||t.status==="Done").length,color:"#60a5fa"},
             {label:"Employees",val:empList.length,color:"#f59e0b"},
           ].map(s=>(
@@ -9632,6 +9679,15 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
           ))}
         </div>
       )}
+
+      {/* How the score works */}
+      <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:"12px 16px",marginBottom:12}}>
+        <div style={{fontWeight:700,color:C.t1,fontSize:13,marginBottom:6}}>🎯 How to score 100%</div>
+        <div style={{fontSize:12,color:C.t2,lineHeight:1.6}}>
+          Score = <b style={{color:"#34d399"}}>Task completion (max 45)</b> + <b style={{color:"#60a5fa"}}>On-time delivery (max 35)</b> + <b style={{color:"#fbbf24"}}>Attendance streak (max 20)</b>.<br/>
+          For a perfect 100: finish <b>all</b> your assigned tasks, complete every task <b>on or before its due date</b>, and be present <b>7+ working days in a row</b>. Open your card to see exactly what is missing.
+        </div>
+      </div>
 
       {/* Scorecard grid */}
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(auto-fill,minmax(280px,1fr))",gap:12}}>
@@ -9666,7 +9722,7 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
                 {[
                   {icon:"✅",label:"Tasks Done",val:e.done+"/"+e.total},
-                  {icon:"⏱️",label:"Hours",val:fmtH(e.totalMins)},
+                  {icon:"⚠️",label:"Overdue",val:e.overdue},
                   {icon:"🎯",label:"On-Time",val:e.onTimeRate!=null?e.onTimeRate+"%":"-"},
                   {icon:"🔥",label:"Streak",val:e.streak+" days"},
                 ].map(m=>(
@@ -9683,15 +9739,42 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
                     {[
                       {label:"In Progress",val:e.inProg,color:"#3b82f6"},
+                      {label:"Not Started",val:e.notStarted,color:C.t1},
+                      {label:"On Hold",val:e.onHold,color:C.t1},
                       {label:"Overdue",val:e.overdue,color:e.overdue>0?"#ef4444":C.t3},
                       {label:"Completion Rate",val:e.compRate+"%",color:e.compRate>=70?"#34d399":"#fbbf24"},
-                      {label:"Attendance Days",val:e.attDays+" days",color:"#a78bfa"},
+                      {label:"Completed Late",val:e.lateDone,color:e.lateDone>0?"#fbbf24":C.t3},
+                      {label:"Attendance Days (month)",val:e.attDays+" days",color:"#a78bfa"},
+                      {label:"Score Points",val:e.score+" / 100",color:badge.color},
                     ].map(s=>(
                       <div key={s.label} style={{background:C.card+"aa",borderRadius:7,padding:"6px 9px",border:"1px solid "+C.border}}>
                         <div style={{fontSize:10,color:C.t3,marginBottom:2}}>{s.label}</div>
                         <div style={{fontSize:13,fontWeight:700,color:s.color}}>{s.val}</div>
                       </div>
                     ))}
+                  </div>
+                  {/* Score breakdown + hints to reach 100 */}
+                  <div style={{marginTop:10,background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"10px 12px"}}>
+                    <div style={{fontSize:11,color:C.t3,fontWeight:700,marginBottom:6}}>SCORE BREAKDOWN</div>
+                    {[
+                      {l:"Task completion",v:e.compPts,m:45,c:"#34d399"},
+                      {l:"On-time delivery",v:e.otPts,m:35,c:"#60a5fa"},
+                      {l:"Attendance streak",v:e.stPts,m:20,c:"#fbbf24"},
+                    ].map(r=>(
+                      <div key={r.l} style={{marginBottom:6}}>
+                        <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:C.t2,marginBottom:2}}><span>{r.l}</span><span style={{color:r.c,fontWeight:700}}>{r.v} / {r.m}</span></div>
+                        <div style={{height:5,background:C.card,borderRadius:3,overflow:"hidden"}}><div style={{height:"100%",width:Math.round(r.v/r.m*100)+"%",background:r.c,borderRadius:3}}/></div>
+                      </div>
+                    ))}
+                    <div style={{fontSize:11,color:C.t3,fontWeight:700,margin:"8px 0 4px"}}>{e.score>=100?"PERFECT SCORE":"TO REACH 100"}</div>
+                    {e.score>=100?<div style={{fontSize:12,color:"#34d399"}}>🏆 Perfect 100! Keep it up.</div>:(
+                      <div style={{display:"flex",flexDirection:"column",gap:3,fontSize:12,color:C.t2}}>
+                        {e.compPts<45&&<div>✅ Complete {Math.max(0,e.total-e.done)} more assigned task{e.total-e.done===1?"":"s"} (completion {e.compRate}% → 100%) <b style={{color:"#34d399"}}>+{45-e.compPts} pts</b></div>}
+                        {e.otPts<35&&<div>🎯 {e.onTimeRate==null?"Finish tasks that have a due date, on or before that date":"Deliver tasks on or before the due date (on-time "+e.onTimeRate+"% → 100%)"} <b style={{color:"#60a5fa"}}>+{35-e.otPts} pts</b></div>}
+                        {e.stPts<20&&<div>🔥 Be present {Math.max(1,7-e.streak)} more working day{7-e.streak===1?"":"s"} in a row (streak {e.streak} → 7) <b style={{color:"#fbbf24"}}>+{20-e.stPts} pts</b></div>}
+                        {e.overdue>0&&<div>⚠️ Clear {e.overdue} overdue task{e.overdue>1?"s":""} first - they block completion and on-time points</div>}
+                      </div>
+                    )}
                   </div>
                   {/* Personal best message */}
                   {e.score>=85&&<div style={{marginTop:10,background:"#05966911",border:"1px solid #05966933",borderRadius:8,padding:"8px 12px",fontSize:12,color:"#34d399",fontWeight:600}}>🌟 Outstanding performance this month!</div>}
@@ -10191,10 +10274,10 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
         :[["myatt","🕐","My Attendance"]];
 
   const analyticsTabs=isClient
-    ?[["charts","📊","Charts"]]
+    ?[["scorecards","🏅","Scorecards"]]
     :(isAdmin||isFinance)
-      ?[["charts","📊","Charts"],["scorecards","🏅","Scorecards"],["budget","💰","Budget"],["reports","📤","Reports"],["gamification","🏆","Awards"]]
-      :[["charts","📊","Charts"],["scorecards","🏅","Scorecards"],["gamification","🏆","Awards"]];
+      ?[["scorecards","🏅","Scorecards"],["budget","💰","Budget"],["reports","📤","Reports"],["gamification","🏆","Awards"]]
+      :[["scorecards","🏅","Scorecards"],["gamification","🏆","Awards"]];
 
   const tabs=group==="timings"?timingsTabs:analyticsTabs;
 
