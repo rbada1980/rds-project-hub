@@ -45,21 +45,7 @@ const TABLE_CONFIG = [
   { table: "clients",            conflict: "id", deleteOrphans: true },
   { table: "projects",           conflict: "id", deleteOrphans: true },
   { table: "tasks",              conflict: "id", deleteOrphans: true },
-  { table: "task_files",         conflict: "id" },
-  { table: "task_comments",      conflict: "id" },
-  { table: "notifications",      conflict: "id", skipPush: true },
-  // ↑ skipPush: local notifications use user_id from local DB which may not
-  //   match Supabase FK constraints. We pull Supabase notifications in,
-  //   but don't push local-only rows back up.
-  { table: "announcements",      conflict: "id" },
   { table: "workflows",          conflict: "id" },
-  { table: "war_room_messages",  conflict: "id", skipPush: true },
-  // ↑ skipPush: both Supabase and local use the client username slug as client_id.
-  //   Pull-only: messages sent on local offline stay local (don't overwrite Supabase).
-  { table: "war_room_pins",      conflict: "id" },
-  { table: "war_room_reactions", conflict: "id" },
-  { table: "war_room_reads",     conflict: "client_id,user_username" },
-  { table: "war_room_scheduled", conflict: "id" },
   { table: "settings",           conflict: "key", excludeFromRow: ["id"], excludeFromPull: ["id"] },
   { table: "attendance",         conflict: "id", pushConflict: "user_id,date", skipPull: true },
   { table: "breaks",             conflict: "id", excludeFromRow: ["created_at"], skipPull: true },

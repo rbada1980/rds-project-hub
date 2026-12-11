@@ -16364,6 +16364,7 @@ export default function App(){
             <span style={{fontSize:13,color:C.t1,lineHeight:1.5,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
               <kbd style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:4,padding:"1px 7px",fontFamily:"monospace",fontSize:12,color:C.t1,fontWeight:700}}>Ctrl+K</kbd>
               <span style={{color:C.t2}}>Search</span>
+              {!_isEmpRole&&<>
               <span style={{color:C.border,margin:"0 4px"}}>·</span>
               <kbd style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:4,padding:"1px 7px",fontFamily:"monospace",fontSize:12,color:C.t1,fontWeight:700}}>Ctrl+Z</kbd>
               <span style={{color:C.t2}}>Undo</span>
@@ -16374,6 +16375,7 @@ export default function App(){
               {redoLen>0&&<span style={{background:C.teal+"33",color:C.teal,borderRadius:10,padding:"0px 7px",fontSize:11,fontWeight:700}}>{redoLen}</span>}
               <span style={{color:C.border,margin:"0 4px"}}>·</span>
               <span style={{color:C.t3,fontSize:12}}>Works for create, edit, delete, duplicate & status changes</span>
+              </>}
             </span>
           </div>
         )}

@@ -2129,6 +2129,9 @@ app.get(/.*/, (req, res) => {
 // ══════════════════════════════════════════════════════════════
 
 const HTTPS_PORT = 8443;
+// LAN gate: if the file "lan-gate.on" exists next to server.js, the site listens on this PC only.
+// Staff PCs then reach it ONLY through the gate proxy (port 3128). Delete the file to open it to the LAN again.
+const BIND_HOST = fs.existsSync(path.join(__dirname, "lan-gate.on")) ? "127.0.0.1" : "0.0.0.0";
 const certPath   = path.join(__dirname, "certs", "cert.pem");
 const keyPath    = path.join(__dirname, "certs",  "key.pem");
 
@@ -2137,7 +2140,7 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     require("https").createServer({
       key:  fs.readFileSync(keyPath),
       cert: fs.readFileSync(certPath),
-    }, app).listen(HTTPS_PORT, "0.0.0.0", () => {
+    }, app).listen(HTTPS_PORT, BIND_HOST, () => {
       console.log(`\n🔒 RDS Local Server running at:`);
       console.log(`   https://192.168.0.159:${HTTPS_PORT}  ← Office LAN`);
       console.log(`\n📦 Database: rds_local (PostgreSQL 16)`);
@@ -2153,7 +2156,7 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     process.exit(1);
   }
 } else {
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, BIND_HOST, () => {
     console.log(`\n⚠️  No SSL cert — running HTTP fallback at:`);
     console.log(`   http://192.168.0.159:${PORT}`);
     console.log(`\nRun 'node generate-cert.cjs' to enable HTTPS on :${HTTPS_PORT}`);
