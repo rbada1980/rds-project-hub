@@ -10185,10 +10185,10 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["attendance","📋","Attendance"],["projects","📁","Projects"],["tasks","📋","Tasks"],["timesheets","📝","Timesheets"],["capacity","📅","Capacity"]]
+      ?[["employees","👥","Employees"],["attendance","📋","Attendance"],["timesheets","📝","Timesheets"],["capacity","📅","Capacity"]]
       :(isManager||isTeamLeader)
-        ?[["myatt","🕐","My Attendance"],["projects","📁","Projects"],["tasks","📋","Tasks"],["timesheets","📝","Timesheets"]]
-        :[["myatt","🕐","My Attendance"],["tasks","📋","My Tasks"],["timesheets","📝","Timesheets"]];
+        ?[["myatt","🕐","My Attendance"],["timesheets","📝","Timesheets"]]
+        :[["myatt","🕐","My Attendance"],["timesheets","📝","Timesheets"]];
 
   const analyticsTabs=isClient
     ?[["charts","📊","Charts"]]
