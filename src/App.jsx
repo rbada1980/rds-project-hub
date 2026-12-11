@@ -8810,7 +8810,7 @@ function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
 
   // Per-employee analytics (task + attendance based)
   function empStats(name){
-    const myTasks=tasks.filter(t=>t.assignee===name);
+    const myTasks=tasks.filter(t=>[t.assignee,t.detailer,t.checker].some(f=>userMatchesStr({name:name,username:""},f)));
     const doneAll=myTasks.filter(isDoneT);
     const doneMonth=doneAll.filter(t=>(t.updated_at||"").slice(0,7)===month);
     const dueMonth=doneMonth.filter(t=>t.due_date);
@@ -9606,7 +9606,7 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
 
   // Compute metrics per employee
   function metrics(uName){
-    const myTasks=tasks.filter(t=>t.assignee===uName);
+    const myTasks=tasks.filter(t=>[t.assignee,t.detailer,t.checker].some(f=>userMatchesStr({name:uName,username:""},f)));
     const done=myTasks.filter(t=>t.status==="Completed"||t.status==="Done");
     const inProg=myTasks.filter(t=>t.status==="In Progress");
     const today=localDateStr();
@@ -10192,6 +10192,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const [tab,setTab]=useState(isClient?"projects":(isAdmin||isFinance)?"employees":"myatt");
   const [timeLogs,setTimeLogs]=useState([]);
   const [attendance,setAttendance]=useState([]);
+  const [attendanceAll,setAttendanceAll]=useState([]);
   const [loading,setLoading]=useState(true);
   const [month,setMonth]=useState(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(0,7));
   // Pagination shared by Employees / My Attendance / Projects / Tasks lists
@@ -10207,34 +10208,36 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
   async function loadData(){
     setLoading(true);
-    const from=month+"-01";
-    const toD=new Date(month);toD.setMonth(toD.getMonth()+1);toD.setDate(0);
-    const to=localDateStr(toD);
-    const projIds=[...new Set(projects.map(p=>p.id))].slice(0,60);
-    // time_logs
-    let tlUrl=SUPA_URL+"/rest/v1/time_logs?select=*&logged_date=gte."+from+"&logged_date=lte."+to+"&order=logged_date.desc&limit=3000";
-    if(isClient||isTeamLeader){if(projIds.length)tlUrl+="&project_id=in.("+projIds.join(",")+")";}
-    else if(!isAdmin&&!isManager)tlUrl+="&user_id=eq."+me.id;
-    const tlRes=await fetch(tlUrl,{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
-    const tlData=await tlRes.json();
-    setTimeLogs(Array.isArray(tlData)?tlData:[]);
-    // attendance (not client)
-    if(!isClient){
-      const adminIds=new Set(users.filter(u=>u.role==="Admin").map(u=>u.id));
-      let attData;
-      if(IS_LOCAL){
-        let q=supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:false}).limit(3000);
-        if(!isAdmin&&!isFinance)q=q.eq("user_id",me.id);
-        const{data:d}=await q;attData=d;
-      }else{
-        let attUrl=SUPA_URL+"/rest/v1/attendance?select=*&date=gte."+from+"&date=lte."+to+"&order=date.desc&limit=3000";
-        if(!isAdmin&&!isFinance)attUrl+="&user_id=eq."+me.id;
-        const attRes=await fetch(attUrl,{headers:{apikey:SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
-        attData=await attRes.json();
+    try{
+      const from=month+"-01";
+      const toD=new Date(month);toD.setMonth(toD.getMonth()+1);toD.setDate(0);
+      const to=localDateStr(toD);
+      const projIds=[...new Set(projects.map(p=>p.id))].slice(0,60);
+      // time_logs (old data only) - goes through the app client so it also works on the offline LAN server
+      try{
+        let q=supabase.from("time_logs").select("*").gte("logged_date",from).lte("logged_date",to).order("logged_date",{ascending:false}).limit(3000);
+        if(isClient||isTeamLeader){if(projIds.length)q=q.in("project_id",projIds);}
+        else if(!isAdmin&&!isManager&&!isFinance)q=q.eq("user_id",me.id);
+        const{data:tl}=await q;
+        setTimeLogs(Array.isArray(tl)?tl:[]);
+      }catch(e){setTimeLogs([]);}
+      // attendance (not client)
+      if(!isClient){
+        const adminIds=new Set(users.filter(u=>u.role==="Admin").map(u=>u.id));
+        const normAtt=arr=>(arr||[]).map(r=>({...r,date:normDate(r.date)})).filter(r=>!adminIds.has(r.user_id));
+        const own=!isAdmin&&!isFinance;
+        const from90=new Date(toD);from90.setDate(from90.getDate()-95);
+        try{
+          // last ~95 days: used for the month view AND for streak / scorecard / awards
+          let q=supabase.from("attendance").select("*").gte("date",localDateStr(from90)).lte("date",to).order("date",{ascending:false}).limit(5000);
+          if(own)q=q.eq("user_id",me.id);
+          const{data:d}=await q;
+          const all=Array.isArray(d)?normAtt(d):[];
+          setAttendanceAll(all);
+          setAttendance(all.filter(r=>(r.date||"")>=from&&(r.date||"")<=to));
+        }catch(e){setAttendance([]);setAttendanceAll([]);}
       }
-      const normAtt=arr=>(arr||[]).map(r=>({...r,date:normDate(r.date)}));
-      setAttendance(Array.isArray(attData)?normAtt(attData).filter(r=>!adminIds.has(r.user_id)):[]);
-    }
+    }catch(e){console.error("Timings load failed",e);}
     setLoading(false);
   }
 
@@ -10497,7 +10500,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── SCORECARDS TAB ── */
         ):tab==="scorecards"?(
-          <EmployeeScorecard timeLogs={timeLogs} tasks={tasks} users={users} me={me} attendance={attendance} isAdmin={isAdmin} isManager={isManager} month={month}/>
+          <EmployeeScorecard timeLogs={timeLogs} tasks={tasks} users={users} me={me} attendance={attendanceAll} isAdmin={isAdmin} isManager={isManager} month={month}/>
 
         /* ── BUDGET TAB ── */
         ):tab==="budget"?(
@@ -10513,7 +10516,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── GAMIFICATION TAB ── */
         ):tab==="gamification"?(
-          <GamificationBoard timeLogs={timeLogs} tasks={tasks} users={users} me={me} attendance={attendance} isAdmin={isAdmin} isManager={isManager} month={month}/>
+          <GamificationBoard timeLogs={timeLogs} tasks={tasks} users={users} me={me} attendance={attendanceAll} isAdmin={isAdmin} isManager={isManager} month={month}/>
         ):null
       )}
     </div>
