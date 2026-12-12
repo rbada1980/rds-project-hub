@@ -19,6 +19,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 const istMin = (ts, date) => Math.round((new Date(ts).getTime() - new Date(date + "T00:00:00+05:30").getTime()) / 60000);
 const nd = (v) => { if (!v) return ""; const s = String(v); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; return new Date(new Date(s).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); };
 const fmtHM = (m) => { m = Math.round(m || 0); return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m"; };
+const fmt12 = (t) => { if (!t) return ""; const [h, m] = String(t).slice(0, 5).split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + " " + (h >= 12 ? "PM" : "AM"); };
 const reqMins = (l) => {
   if (l.start_time && l.end_time) {
     const [a, b] = [String(l.start_time).slice(0, 5), String(l.end_time).slice(0, 5)].map((t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; });
@@ -64,6 +65,10 @@ export default async function handler(req, res) {
       supa(`/rest/v1/leave_requests?select=*&limit=3000`),
     ]);
     const holSet = new Set(hols.map((h) => nd(h.date)));
+    // Editable Saturday holiday rule (default: 2nd Saturday of every month)
+    let satCfg = { enabled: true, weeks: [2] };
+    try { const sr = await supa(`/rest/v1/settings?key=eq.saturday_holiday_rule&select=value`); if (sr[0] && sr[0].value) { const o = JSON.parse(sr[0].value); satCfg = { enabled: o.enabled !== false, weeks: Array.isArray(o.weeks) ? o.weeks : [2] }; } } catch (e) {}
+    if (satCfg.enabled) for (const ds of days) { const d = new Date(ds + "T12:00:00Z"); if (d.getUTCDay() === 6 && satCfg.weeks.includes(Math.ceil(+ds.slice(8, 10) / 7))) holSet.add(ds); }
     const emps = users.filter((u) => u.role && !["Client", "Admin", "HR & Finance"].includes(u.role) && u.is_active !== false && u.is_active !== 0 && u.is_active !== "false");
 
     const rowsOut = emps.map((u) => {
@@ -102,7 +107,7 @@ export default async function handler(req, res) {
       .filter((l) => (l.type === "Leave" || l.type === "Permission") && l.status === "Approved" && nd(l.end_date || l.start_date) >= from && nd(l.start_date) <= wkEnd)
       .sort((a, b) => nd(a.start_date).localeCompare(nd(b.start_date)));
     const apprHtml = apprList.length
-      ? `<p style="font-size:13px;color:#1e40af;margin:10px 0 4px;"><b>Approved leaves and permissions this week:</b></p><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;margin-bottom:8px;">${apprList.map((l) => `<tr><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;"><b>${l.employee_name}</b></td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${l.type === "Leave" ? (l.leave_type || "Leave") + ", " + (Number(l.duration_days) || "") + " day(s)" : "Permission, " + (Number(l.duration_hours) || "") + " h" + (l.start_time ? " (" + String(l.start_time).slice(0, 5) + " to " + String(l.end_time || "").slice(0, 5) + ")" : "")}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${nd(l.start_date)}${nd(l.end_date || l.start_date) !== nd(l.start_date) ? " to " + nd(l.end_date) : ""}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;color:#6b7280;">approved by ${l.approved_by || "-"}</td></tr>`).join("")}</table>`
+      ? `<p style="font-size:13px;color:#1e40af;margin:10px 0 4px;"><b>Approved leaves and permissions this week:</b></p><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;margin-bottom:8px;">${apprList.map((l) => `<tr><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;"><b>${l.employee_name}</b></td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${l.type === "Leave" ? (l.leave_type || "Leave") + ", " + (Number(l.duration_days) || "") + " day(s)" : "Permission, " + (Number(l.duration_hours) || "") + " h" + (l.start_time ? " (" + fmt12(l.start_time) + " to " + fmt12(l.end_time) + ")" : "")}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${nd(l.start_date)}${nd(l.end_date || l.start_date) !== nd(l.start_date) ? " to " + nd(l.end_date) : ""}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;color:#6b7280;">approved by ${l.approved_by || "-"}</td></tr>`).join("")}</table>`
       : `<p style="font-size:13px;color:#6b7280;margin:10px 0;">No approved leaves or permissions this week.</p>`;
     const td = "padding:7px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;";
     const body = rowsOut.map((r, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"}">

@@ -5432,7 +5432,7 @@ function EmailDigestCard(){
             );})}
           </div>
           <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:6}}>TIME (IST)</div>
-          <input type="time" value={editDraft.time||"01:00"} onChange={e=>setEditDraft(p=>({...p,time:e.target.value}))} style={{...inp2,marginBottom:14}}/>
+          <Time12 value={editDraft.time||"01:00"} onChange={e=>setEditDraft(p=>({...p,time:e.target.value}))} style={{...inp2,marginBottom:14}}/>
           <div style={{display:"flex",gap:8}}>
             <button onClick={saveEdit} disabled={saving2} style={{...GBtn,background:C.accent,color:"#fff",borderColor:C.accent,flex:1,padding:"8px 0"}}>{saving2?"Saving...":"Save Schedule"}</button>
             <button onClick={()=>setEditing(false)} style={GBtn}>Cancel</button>
@@ -5526,7 +5526,7 @@ function EveningDigestCard(){
             );})}
           </div>
           <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:6}}>TIME (IST)</div>
-          <input type="time" value={editDraft.time||"15:45"} onChange={e=>setEditDraft(p=>({...p,time:e.target.value}))} style={{...inp2,marginBottom:14}}/>
+          <Time12 value={editDraft.time||"15:45"} onChange={e=>setEditDraft(p=>({...p,time:e.target.value}))} style={{...inp2,marginBottom:14}}/>
           <div style={{display:"flex",gap:8}}>
             <button onClick={saveEdit} disabled={saving2} style={{...GBtn,background:C.accent,color:"#fff",borderColor:C.accent,flex:1,padding:"8px 0"}}>{saving2?"Saving...":"Save Schedule"}</button>
             <button onClick={()=>setEditing(false)} style={GBtn}>Cancel</button>
@@ -8596,6 +8596,73 @@ async function attReqPatch(id,p){
   const r=await fetch(SUPA_URL+"/rest/v1/leave_requests?id=eq."+id,{method:"PATCH",headers:ATT_HDR,body:JSON.stringify(p)});
   if(!r.ok)throw new Error("Update failed");
 }
+// ── 12-hour time helpers ──
+function fmt12(t){
+  if(!t)return"-";
+  const[h,m]=String(t).slice(0,5).split(":").map(Number);
+  if(isNaN(h))return String(t);
+  return (h%12||12)+":"+String(m||0).padStart(2,"0")+" "+(h>=12?"PM":"AM");
+}
+// 12-hour time picker (hour, minute, AM/PM). Value stays "HH:MM" (24h) so existing handlers keep working.
+function Time12({value,onChange,style}){
+  const st=style||{};
+  const has=!!value&&/^\d{1,2}:\d{2}/.test(value);
+  const[h24,mm]=has?String(value).slice(0,5).split(":").map(Number):[null,null];
+  const ap=has?(h24>=12?"PM":"AM"):"AM";
+  const h12=has?(h24%12||12):"";
+  const emit=(h,m,a)=>{let H=(+h)%12;if(a==="PM")H+=12;onChange&&onChange({target:{value:String(H).padStart(2,"0")+":"+String(m).padStart(2,"0")}});};
+  const sel={...st,width:"auto",marginBottom:0,flex:1,minWidth:0,padding:"8px 6px"};
+  const mins=[];for(let i=0;i<60;i+=5)mins.push(i);if(has&&!mins.includes(mm))mins.push(mm);mins.sort((a,b)=>a-b);
+  return(
+    <span style={{display:"inline-flex",gap:4,alignItems:"center",width:st.width,marginBottom:st.marginBottom,flex:st.flex}}>
+      <select value={h12} onChange={e=>emit(e.target.value||9,has?mm:0,ap)} style={sel}>{!has&&<option value="">--</option>}{[12,1,2,3,4,5,6,7,8,9,10,11].map(h=><option key={h} value={h}>{h}</option>)}</select>
+      <b style={{color:"#9ca3af"}}>:</b>
+      <select value={has?mm:""} onChange={e=>emit(has?h12:9,e.target.value===""?0:e.target.value,ap)} style={sel}>{!has&&<option value="">--</option>}{mins.map(m=><option key={m} value={m}>{String(m).padStart(2,"0")}</option>)}</select>
+      <select value={ap} onChange={e=>emit(has?h12:9,has?mm:0,e.target.value)} style={sel}><option>AM</option><option>PM</option></select>
+    </span>
+  );
+}
+// ── Settings (works online + offline) ──
+async function attSetGet(key){
+  try{
+    if(IS_LOCAL){const r=await fetch(LOCAL_BASE+"/api/settings");const j=await r.json();const rows=Array.isArray(j)?j:(j.data||[]);const row=rows.find(x=>x.key===key);return row?row.value:null;}
+    const r=await fetch(SUPA_URL+"/rest/v1/settings?key=eq."+key+"&select=value",{headers:ATT_HDR});
+    const d=await r.json();return Array.isArray(d)&&d[0]?d[0].value:null;
+  }catch(_){return null;}
+}
+async function attSetSave(key,value){
+  if(IS_LOCAL){const r=await fetch(LOCAL_BASE+"/api/settings/upsert",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,value})});if(!r.ok)throw new Error("Save failed");return;}
+  const p=await fetch(SUPA_URL+"/rest/v1/settings?key=eq."+key,{method:"PATCH",headers:{...ATT_HDR,Prefer:"return=representation"},body:JSON.stringify({value})});
+  const d=await p.json().catch(()=>[]);
+  if(!Array.isArray(d)||d.length===0){const r=await fetch(SUPA_URL+"/rest/v1/settings",{method:"POST",headers:{...ATT_HDR,Prefer:"return=minimal"},body:JSON.stringify({key,value})});if(!r.ok)throw new Error("Save failed");}
+}
+// Second Saturday (editable) rule: stored as JSON {enabled:true,weeks:[2]}
+const SAT_KEY="saturday_holiday_rule";
+async function attSatCfg(){
+  const v=await attSetGet(SAT_KEY);
+  try{const o=v?JSON.parse(v):null;if(o&&typeof o==="object")return{enabled:o.enabled!==false,weeks:Array.isArray(o.weeks)?o.weeks:[2]};}catch(_){}
+  return{enabled:true,weeks:[2]};
+}
+function attSatDates(from,to,cfg){
+  if(!cfg||!cfg.enabled||!cfg.weeks||!cfg.weeks.length)return[];
+  const out=[];
+  for(let t=new Date(from+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){
+    const ds=localDateStr(t);if(ds>to)break;
+    if(t.getDay()===6){const nth=Math.ceil(+ds.slice(8,10)/7);if(cfg.weeks.includes(nth))out.push(ds);}
+  }
+  return out;
+}
+// Holidays table + virtual Saturday holidays for the range, normalized {date,name,type,...}
+async function attHolidaysMerged(from,to){
+  let rows=[];
+  try{const{data}=await supabase.from("holidays").select("*").gte("date",from).lte("date",to).order("date");rows=(data||[]).map(h=>({...h,date:normDate(h.date)}));}catch(_){}
+  const cfg=await attSatCfg();
+  const have=new Set(rows.map(r=>r.date));
+  const nth=["1st","2nd","3rd","4th","5th"];
+  attSatDates(from,to,cfg).filter(d=>!have.has(d)).forEach(d=>rows.push({date:d,name:nth[Math.ceil(+d.slice(8,10)/7)-1]+" Saturday",type:"company",virtual:true}));
+  return rows.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
 // Statistics for ONE employee over a date range [from,to], shared by dashboard, Excel, payroll and "My month" card
 function attReqMins(l){
   if(l.start_time&&l.end_time){const[a,b]=[String(l.start_time).slice(0,5),String(l.end_time).slice(0,5)].map(t=>{const[h,m]=t.split(":").map(Number);return h*60+m;});return b>a?b-a:b+1440-a;}
@@ -8702,7 +8769,7 @@ function AttendanceAdvanced({users}){
       const list=(Array.isArray(a)?a:[]).map(r=>({...r,date:normDate(r.date)}));
       await attAutoCloseStale(list);
       setRows(list.map(r=>(!r.logout_at&&r.date<today&&r.login_at)?{...r,logout_at:attShiftEndIso(r.date)}:r));
-      try{const{data:h}=await supabase.from("holidays").select("*").gte("date",from).lte("date",to);setHolObjs(h||[]);setHols((h||[]).map(x=>normDate(x.date)));}catch(_){setHols([]);setHolObjs([]);}
+      try{const hl=await attHolidaysMerged(from,to);setHolObjs(hl);setHols(hl.map(x=>x.date));}catch(_){setHols([]);setHolObjs([]);}
       setReqs(await attReqList());
     }catch(e){setRows([]);}
     setLdng(false);
@@ -8776,7 +8843,7 @@ function AttendanceAdvanced({users}){
       if(c===3){const x=XSTAT[row[3]];return x?{fill:x[0],color:x[1],bold:true}:null;}
       if(c===13&&row[13]>0)return{fill:"FFEDD5",color:"9A3412",bold:true};
       return null;}),"Daily Detail");
-    const LR=approvedLR.map(l=>[l.employee_name,l.type,l.type==="Leave"?(l.leave_type||""):(l.permission_reason_type||""),normDate(l.start_date),normDate(l.end_date||l.start_date),l.type==="Leave"?(Number(l.duration_days)||""):"",l.type==="Permission"?(Number(l.duration_hours)||""):"",l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5):"",l.reason||"",l.approved_by||""]);
+    const LR=approvedLR.map(l=>[l.employee_name,l.type,l.type==="Leave"?(l.leave_type||""):(l.permission_reason_type||""),normDate(l.start_date),normDate(l.end_date||l.start_date),l.type==="Leave"?(Number(l.duration_days)||""):"",l.type==="Permission"?(Number(l.duration_hours)||""):"",l.start_time?fmt12(l.start_time)+" to "+fmt12(l.end_time):"",l.reason||"",l.approved_by||""]);
     XLSXS.utils.book_append_sheet(wb,xSheet("Approved Leaves and Permissions",sub,["Employee","Type","Category","From","To","Days","Hours","Time","Reason","Approved By"],LR,[{wch:22},{wch:12},{wch:18},{wch:12},{wch:12},{wch:8},{wch:8},{wch:16},{wch:36},{wch:18}],(row,c)=>c===1?(row[1]==="Leave"?{fill:"DBEAFE",color:"1E40AF",bold:true}:{fill:"E0F2FE",color:"075985",bold:true}):null),"Leaves & Permissions");
     const HL=holObjs.map(x=>[normDate(x.date),new Date(normDate(x.date)+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"long"}),x.name||"",x.type||""]);
     XLSXS.utils.book_append_sheet(wb,xSheet("Holidays in Period",sub,["Date","Day","Holiday","Type"],HL,[{wch:14},{wch:14},{wch:30},{wch:14}]),"Holidays");
@@ -8858,7 +8925,7 @@ function AttendanceAdvanced({users}){
                   <td style={td}>{l.type==="Leave"?(l.leave_type||"-"):(l.permission_reason_type||"-")}</td>
                   <td style={td}>{normDate(l.start_date)}</td><td style={td}>{normDate(l.end_date||l.start_date)}</td>
                   <td style={td}>{l.type==="Leave"?(Number(l.duration_days)||"-")+" d":(Number(l.duration_hours)||"-")+" h"}</td>
-                  <td style={td}>{l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5):"-"}</td>
+                  <td style={td}>{l.start_time?fmt12(l.start_time)+" to "+fmt12(l.end_time):"-"}</td>
                   <td style={{...td,fontSize:12,color:C.t2,maxWidth:260}}>{l.reason||"-"}</td><td style={td}>{l.approved_by||"-"}</td>
                 </tr>))}
                 {!approvedLR.length&&<tr><td colSpan={9} style={{padding:30,textAlign:"center",color:C.t3}}>No approved leaves or permissions in this period</td></tr>}
@@ -8960,7 +9027,7 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
   const pending=reqs.filter(l=>l.status==="Pending"&&((l.type==="OT"&&canOT)||(l.type==="Correction"&&canCorr)));
   const row=(l,actions)=>(<tr key={l.id} style={{borderBottom:"1px solid "+C.border+"55"}}>
     <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{actions?l.employee_name+" · ":""}{normDate(l.start_date)}</td>
-    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{l.type==="OT"?"OT "+(l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5)+" ("+(Number(l.duration_hours)||0)+"h)":(l.duration_hours||"")+"h"):"Logout → "+(l.end_time||"").slice(0,5)}</td>
+    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{l.type==="OT"?"OT "+(l.start_time?fmt12(l.start_time)+" to "+fmt12(l.end_time)+" ("+(Number(l.duration_hours)||0)+"h)":(l.duration_hours||"")+"h"):"Logout → "+fmt12(l.end_time)}</td>
     <td style={{padding:"8px 12px",fontSize:12,color:C.t2,maxWidth:280}}>{l.reason}</td>
     <td style={{padding:"8px 12px"}}>{actions?(<span style={{display:"flex",gap:6}}><button onClick={()=>decide(l,true)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#22c55e"}}>Approve</button><button onClick={()=>{setRejectL(l);setRejectTxt("");}} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#ef4444"}}>Reject</button></span>):<div><span style={{fontSize:11,fontWeight:700,color:stC(l.status),background:stC(l.status)+"18",borderRadius:6,padding:"2px 8px"}}>{l.status}{l.approved_by?" · "+l.approved_by:""}</span>{l.status==="Rejected"&&l.rejection_reason&&<div style={{fontSize:12,color:"#ef4444",marginTop:4}}>Manager remark: {l.rejection_reason}</div>}</div>}</td>
   </tr>);
@@ -8984,10 +9051,10 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
           <select value={kind} onChange={e=>setKind(e.target.value)} style={inp}><option value="OT">Overtime (OT) approval</option><option value="Correction">Attendance correction (logout)</option></select>
           <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={inp}/>
           {kind==="OT"?<>
-            <span style={{fontSize:12,color:C.t3}}>From (7 PM onwards)</span><input type="time" min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={inp}/>
-            <span style={{fontSize:12,color:C.t3}}>To</span><input type="time" value={otTo} onChange={e=>setOtTo(e.target.value)} style={inp}/>
+            <span style={{fontSize:12,color:C.t3}}>From (7 PM onwards)</span><Time12 min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={inp}/>
+            <span style={{fontSize:12,color:C.t3}}>To</span><Time12 value={otTo} onChange={e=>setOtTo(e.target.value)} style={inp}/>
             <span style={{fontSize:12,color:"#8b5cf6",fontWeight:700}}>{otHours}h</span>
-          </>:<input type="time" value={logoutT} onChange={e=>setLogoutT(e.target.value)} style={inp}/>}
+          </>:<Time12 value={logoutT} onChange={e=>setLogoutT(e.target.value)} style={inp}/>}
           <input placeholder="Reason" value={reason} onChange={e=>setReason(e.target.value)} style={{...inp,flex:"1 1 220px"}}/>
           <button onClick={submit} style={{...GBtn,padding:"8px 16px",fontSize:13}}>Send</button>
         </div>
@@ -9014,7 +9081,7 @@ function MyMonthCard({me,month,rows}){
   const [hols,setHols]=useState([]);
   useEffect(()=>{(async()=>{
     setReqs(await attReqList());
-    try{const{data:h}=await supabase.from("holidays").select("*").gte("date",month+"-01").lte("date",month+"-31");setHols((h||[]).map(x=>normDate(x.date)));}catch(_){}
+    try{const hl=await attHolidaysMerged(month+"-01",month+"-31");setHols(hl.map(x=>x.date));}catch(_){}
   })();},[month]);
   useEffect(()=>{const id=setInterval(async()=>{setReqs(await attReqList());},30000);return()=>clearInterval(id);},[]);
   const mFrom=month+"-01";
@@ -9054,6 +9121,10 @@ function HolidayCalendarPage({me,users}){
   const [manageKind,setManageKind]=useState(null);
   const [allPeople,setAllPeople]=useState([]);
   const [flash,setFlash]=useState("");
+  const [dayInfo,setDayInfo]=useState(null);
+  const [satModal,setSatModal]=useState(false);
+  const [satCfg,setSatCfg]=useState({enabled:true,weeks:[2]});
+  const [leaveReqs,setLeaveReqs]=useState([]);
   const canManage=!!me&&["Admin","Manager","HR & Finance"].includes(me.role);
   const canApply=!!me&&me.role!=="Client"&&me.role!=="Admin";
   useEffect(()=>{(async()=>{
@@ -9068,10 +9139,19 @@ function HolidayCalendarPage({me,users}){
   const BDC="#ec4899";
   useEffect(()=>{(async()=>{
     setLdng(true);
-    try{const{data}=await supabase.from("holidays").select("*").gte("date",year+"-01-01").lte("date",year+"-12-31").order("date");setRows((data||[]).map(h=>({...h,date:normDate(h.date)})));}catch(_){setRows([]);}
+    try{setRows(await attHolidaysMerged(year+"-01-01",year+"-12-31"));}catch(_){setRows([]);}
     setLdng(false);
   })();},[year,tick]);
   const isClientUser=me&&me.role==="Client";
+  useEffect(()=>{
+    if(isClientUser)return;
+    (async()=>{setSatCfg(await attSatCfg());const all=await attReqList();setLeaveReqs(all.filter(l=>l.type==="Leave"&&l.status==="Approved"));})();
+  },[isClientUser,tick]);
+  const leaveByDate={};
+  leaveReqs.forEach(l=>{
+    const a=normDate(l.start_date),b=normDate(l.end_date||l.start_date);
+    for(let t=new Date(a+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){const d=localDateStr(t);if(d>b||d>year+"-12-31")break;if(d>=year+"-01-01")(leaveByDate[d]=leaveByDate[d]||[]).push(l.employee_name);}
+  });
   const [people,setPeople]=useState([]);
   useEffect(()=>{
     if(isClientUser)return;
@@ -9125,13 +9205,15 @@ function HolidayCalendarPage({me,users}){
         {DOW.map(d=><div key={d} style={{textAlign:"center",fontSize:mini?9:11,fontWeight:700,color:d==="Sun"?"#ef4444":C.t3,padding:mini?"2px 0":"4px 0"}}>{mini?d[0]:d}</div>)}
         {cells.map((d,i)=>{
           if(!d)return<div key={"e"+i}/>;
-          const ds=dayKey(y,m,d);const hs=byDate[ds]||[];const isSun=dow(y,m,d)===6;const isToday=ds===today;
+          const ds=dayKey(y,m,d);const hs=byDate[ds]||[];const lv=leaveByDate[ds]||[];const isSun=dow(y,m,d)===6;const isToday=ds===today;
           const hol0=hs.find(h=>h.type!=="birthday");const c=hs.length?tcol((hol0||hs[0]).type||"public"):null;
           return(
-            <div key={ds} onClick={()=>hs.length&&setSel(hs[0])} title={hs.map(h=>h.name).join(", ")}
-              style={{position:"relative",minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:hs.length?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
+            <div key={ds} onClick={()=>(hs.length||lv.length)&&setDayInfo(ds)} title={[...hs.map(h=>h.name),...(lv.length?["On leave: "+lv.join(", ")]:[])].join(" | ")}
+              style={{position:"relative",minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:(hs.length||lv.length)?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
               <div style={{fontSize:mini?10:12,fontWeight:isToday||c?800:600,color:isToday?C.accent:isSun?"#ef4444":C.t1}}>{d}</div>
-              {!mini&&canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
+              {canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={mini?{position:"absolute",top:1,right:1,width:11,height:11,borderRadius:"50%",border:"none",background:C.accent+"55",color:C.accent,fontSize:9,fontWeight:800,lineHeight:"10px",padding:0,cursor:"pointer",fontFamily:"inherit"}:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
+              {!mini&&lv.length>0&&<div style={{fontSize:10,fontWeight:700,color:"#3b82f6",marginTop:3,lineHeight:1.25}}>🏖 {lv.slice(0,2).join(", ")}{lv.length>2?" +"+(lv.length-2):""}</div>}
+              {mini&&lv.length>0&&<div style={{width:5,height:5,borderRadius:"50%",background:"#3b82f6",margin:"1px auto 0"}}/>}
               {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday")&&<div style={{fontSize:8,lineHeight:1}}>🎂</div>}
             </div>
           );
@@ -9148,12 +9230,12 @@ function HolidayCalendarPage({me,users}){
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
             <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
           </select>
-          {canManage&&<><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button></>}
+          {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button></>}
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
       </div>
       {flash&&<div style={{background:"#22c55e18",border:"1px solid #22c55e55",color:"#22c55e",borderRadius:10,padding:"8px 14px",marginBottom:12,fontSize:13,fontWeight:600}}>✓ {flash}</div>}
-      {canApply&&mode==="month"&&<div style={{fontSize:12,color:C.t3,marginBottom:10}}>Tip: click the <b style={{color:C.accent}}>+</b> on any date to apply for Leave, Permission, OT or Holiday work (Extra OT).</div>}
+      {canApply&&<div style={{fontSize:12,color:C.t3,marginBottom:10}}>Tip: click the <b style={{color:C.accent}}>+</b> on any date to apply for Leave, Permission, OT or Holiday work (Extra OT). <span style={{color:"#3b82f6"}}>🏖 blue names</span> show who is on approved leave.{" "}{satCfg.enabled&&satCfg.weeks.length>0&&<span style={{color:"#14b8a6"}}>Saturday holiday: {satCfg.weeks.map(w=>["1st","2nd","3rd","4th","5th"][w-1]).join(", ")} Saturday of every month.</span>}</div>}
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
         <div style={{flex:"2 1 260px",background:"linear-gradient(135deg,#f9731622,#f59e0b11)",border:"1px solid #f9731655",borderRadius:12,padding:"12px 16px"}}>
           <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:"uppercase"}}>Next holiday</div>
@@ -9219,6 +9301,25 @@ function HolidayCalendarPage({me,users}){
           </div>
         </div>
       </div>}
+      {dayInfo&&(()=>{
+        const evs=(byDate[dayInfo]||[]);const lv=leaveByDate[dayInfo]||[];
+        return(<div onClick={()=>setDayInfo(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(420px,94vw)",maxHeight:"85vh",overflowY:"auto"}}>
+            <div style={{fontSize:16,fontWeight:800,color:C.t1}}>{fmtLong(dayInfo)} · {dName(dayInfo)}</div>
+            {evs.map(h=>(<div key={h.id||h.name} style={{display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 10px",borderRadius:8,background:tcol(h.type||"public")+"18",border:"1px solid "+tcol(h.type||"public")+"55"}}>
+              <span style={{fontSize:18}}>{h.type==="birthday"?"🎂":"🎉"}</span><div style={{flex:1}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{h.name}</div><div style={{fontSize:11,color:tcol(h.type||"public")}}>{h.virtual?"saturday holiday (editable under ⚙ Saturdays)":(h.type||"public")}</div></div>
+              {canManage&&h.type!=="birthday"&&h.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+h.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",h.id);setDayInfo(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"3px 10px",fontSize:12,color:"#ef4444"}}>Delete</button>}
+            </div>))}
+            <div style={{marginTop:12,fontSize:12,fontWeight:700,color:"#3b82f6",textTransform:"uppercase",letterSpacing:".05em"}}>🏖 On approved leave ({lv.length})</div>
+            {lv.length?<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:6}}>{lv.map((n,i)=><span key={n+i} style={{fontSize:12,fontWeight:600,color:C.t1,background:"#3b82f618",border:"1px solid #3b82f644",borderRadius:20,padding:"3px 10px"}}>{n}</span>)}</div>:<div style={{fontSize:12,color:C.t3,marginTop:6}}>Nobody is on approved leave.</div>}
+            <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:16}}>
+              {canApply&&<button onClick={()=>{const d=dayInfo;setDayInfo(null);setApplyDate(d);}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:C.accent}}>+ Apply for this date</button>}
+              <button onClick={()=>setDayInfo(null)} style={{...GBtn,padding:"6px 16px",fontSize:13}}>Close</button>
+            </div>
+          </div>
+        </div>);
+      })()}
+      {satModal&&<SatRuleModal cfg={satCfg} onClose={()=>setSatModal(false)} onDone={()=>{setSatModal(false);setFlash("Saturday holiday rule saved");setTick(t=>t+1);setTimeout(()=>setFlash(""),5000);}}/>}
       {applyDate&&<CalendarApplyModal me={me} date={applyDate}
         offDay={new Date(applyDate+"T12:00:00+05:30").getDay()===0||rows.some(h=>h.date===applyDate)}
         holidayName={(rows.find(h=>h.date===applyDate)||{}).name}
@@ -9243,6 +9344,19 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
   const [reason,setReason]=useState("");
   const [msg,setMsg]=useState("");
   const [busy,setBusy]=useState(false);
+  const [lreqs,setLreqs]=useState([]);
+  useEffect(()=>{(async()=>{const all=await attReqList();setLreqs(all.filter(l=>l.type==="Leave"&&(l.status==="Approved"||l.status==="Pending")&&l.employee_name!==me.name));})();},[]);
+  const crowd=(()=>{
+    if(tab!=="leave")return null;
+    let worst=null;
+    const last=endDate&&endDate>=date?endDate:date;
+    for(let t=new Date(date+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){
+      const d=localDateStr(t);if(d>last||d>date.slice(0,4)+"-12-31")break;
+      const who=lreqs.filter(l=>normDate(l.start_date)<=d&&normDate(l.end_date||l.start_date)>=d);
+      if(!worst||who.length>worst.who.length)worst={d,who};
+    }
+    return worst;
+  })();
   const mins=(a,b)=>{const f=t=>{const[h,m]=(t||"0:0").split(":").map(Number);return h*60+m;};const x=f(a),y=f(b);return y>x?y-x:y+1440-x;};
   const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"};
   const lbl={fontSize:11,fontWeight:700,color:C.t3,textTransform:"uppercase",letterSpacing:".05em",marginBottom:3,display:"block"};
@@ -9298,28 +9412,58 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
           </>}
           {tab==="perm"&&<div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
             <div style={{flex:"1 1 150px"}}><label style={lbl}>Reason type</label><select value={permType} onChange={e=>setPermType(e.target.value)} style={{...inp,width:"100%"}}>{["Late Arrival","Early Departure","Going Out","Medical"].map(o=><option key={o}>{o}</option>)}</select></div>
-            <div style={{flex:"1 1 100px"}}><label style={lbl}>From</label><input type="time" value={from} onChange={e=>setFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
-            <div style={{flex:"1 1 100px"}}><label style={lbl}>To</label><input type="time" value={to} onChange={e=>setTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 100px"}}><label style={lbl}>From</label><Time12 value={from} onChange={e=>setFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 100px"}}><label style={lbl}>To</label><Time12 value={to} onChange={e=>setTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
           </div>}
           {tab==="ot"&&<div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-end"}}>
-            <div style={{flex:"1 1 120px"}}><label style={lbl}>From (7 PM onwards)</label><input type="time" min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
-            <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><input type="time" value={otTo} onChange={e=>setOtTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 120px"}}><label style={lbl}>From (7 PM onwards)</label><Time12 min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><Time12 value={otTo} onChange={e=>setOtTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
             <div style={{fontSize:13,fontWeight:800,color:"#8b5cf6",paddingBottom:8}}>{+(mins(otFrom,otTo)/60).toFixed(2)}h</div>
           </div>}
           {tab==="extra"&&<>
             <div style={{fontSize:12,color:C.t2,background:C.surface,borderRadius:8,padding:"8px 10px"}}>Working on a Sunday or holiday counts as extra OT. 4 hours or more earns 1 comp-off day.</div>
             <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-end"}}>
-              <div style={{flex:"1 1 120px"}}><label style={lbl}>From</label><input type="time" value={xFrom} onChange={e=>setXFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
-              <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><input type="time" value={xTo} onChange={e=>setXTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+              <div style={{flex:"1 1 120px"}}><label style={lbl}>From</label><Time12 value={xFrom} onChange={e=>setXFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+              <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><Time12 value={xTo} onChange={e=>setXTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
               <div style={{fontSize:13,fontWeight:800,color:"#a855f7",paddingBottom:8}}>{+(mins(xFrom,xTo)/60).toFixed(2)}h</div>
             </div>
           </>}
           <div><label style={lbl}>Reason</label><textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (required)" style={{...inp,width:"100%",boxSizing:"border-box",resize:"vertical"}}/></div>
+          {crowd&&crowd.who.length>0&&(()=>{const warn=crowd.who.length>=3;const col=warn?"#f59e0b":"#3b82f6";return(<div style={{background:col+"18",border:"1px solid "+col+"66",borderRadius:8,padding:"8px 10px",fontSize:12,color:C.t1}}>
+            <b style={{color:col}}>{warn?"⚠ ":"ℹ "}{crowd.who.length} {crowd.who.length===1?"person":"people"} already {crowd.who.length===1?"has":"have"} leave on {crowd.d}{warn?". Please check with your manager before applying.":"."}</b>
+            <div style={{marginTop:3,color:C.t2}}>{crowd.who.map(l=>l.employee_name+(l.status==="Pending"?" (pending)":"")).join(", ")}</div></div>);})()}
           {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
           <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
             <button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
             <button disabled={busy} onClick={submit} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Sending…":"Send request"}</button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Editable "Saturday holiday" rule (Manager / HR & Finance / Admin) ───
+function SatRuleModal({cfg,onClose,onDone}){
+  const [enabled,setEnabled]=useState(cfg.enabled!==false);
+  const [weeks,setWeeks]=useState(cfg.weeks&&cfg.weeks.length?cfg.weeks:[2]);
+  const [busy,setBusy]=useState(false);
+  const [msg,setMsg]=useState("");
+  const names=["1st","2nd","3rd","4th","5th"];
+  async function save(){setBusy(true);setMsg("");try{await attSetSave(SAT_KEY,JSON.stringify({enabled,weeks}));onDone&&onDone();}catch(e){setMsg("Failed: "+e.message);}setBusy(false);}
+  return(
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(420px,96vw)"}}>
+        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:4}}>⚙ Saturday holidays</div>
+        <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Selected Saturdays of every month are company holidays: no attendance needed, and any login counts as extra OT.</div>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,color:C.t1,marginBottom:10,cursor:"pointer"}}><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> Saturday holiday rule is ON</label>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",opacity:enabled?1:.45}}>
+          {names.map((n,i)=>{const w=i+1;const on=weeks.includes(w);return(<button key={n} disabled={!enabled} onClick={()=>setWeeks(a=>a.includes(w)?a.filter(x=>x!==w):[...a,w].sort())} style={{padding:"7px 14px",borderRadius:8,border:"1px solid "+(on?"#14b8a6":C.border),background:on?"#14b8a622":"transparent",color:on?"#14b8a6":C.t2,fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{n} Saturday</button>);})}
+        </div>
+        {msg&&<div style={{fontSize:12,color:"#ef4444",marginTop:8}}>{msg}</div>}
+        <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:16}}>
+          <button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
+          <button disabled={busy} onClick={save} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Saving…":"Save"}</button>
         </div>
       </div>
     </div>
@@ -15314,11 +15458,11 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div style={{display:'flex',gap:12}}>
                   <div style={{flex:1}}>
                     <label style={lbl}>Start Time *</label>
-                    <input type="time" value={form.start_time} onChange={e=>setForm(p=>({...p,start_time:e.target.value}))} style={inp}/>
+                    <Time12 value={form.start_time} onChange={e=>setForm(p=>({...p,start_time:e.target.value}))} style={inp}/>
                   </div>
                   <div style={{flex:1}}>
                     <label style={lbl}>End Time *</label>
-                    <input type="time" value={form.end_time} onChange={e=>setForm(p=>({...p,end_time:e.target.value}))} style={inp}/>
+                    <Time12 value={form.end_time} onChange={e=>setForm(p=>({...p,end_time:e.target.value}))} style={inp}/>
                   </div>
                 </div>
                 {form.start_time&&form.end_time&&(()=>{const[sh,sm]=form.start_time.split(':').map(Number);const[eh,em]=form.end_time.split(':').map(Number);const mins=(eh*60+em)-(sh*60+sm);if(mins<=0)return null;const h=Math.floor(mins/60),m=mins%60;const lbl=h===0?m+' min':m===0?h+(h===1?' hr':' hrs'):h+(h===1?' hr ':' hrs ')+m+' min';return<div style={{background:C.teal+'18',border:`1px solid ${C.teal}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.teal,fontWeight:700}}>Duration: {lbl}</div>;})()}
@@ -15368,7 +15512,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time?fmt12(r.start_time):'-')+' – '+(r.end_time?fmt12(r.end_time):'-'):'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
@@ -15421,7 +15565,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time?fmt12(r.start_time):'-')+' – '+(r.end_time?fmt12(r.end_time):'-'):'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:120,maxWidth:200,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
@@ -15507,7 +15651,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><span style={{background:r.type==='Leave'?C.accent+'22':C.teal+'22',color:r.type==='Leave'?C.accent:C.teal,borderRadius:5,padding:'2px 8px',fontWeight:700,fontSize:11}}>{r.type}</span></td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Leave'?(r.leave_type||'-'):(r.permission_reason_type||'-')}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1}}>{r.start_date}{r.type==='Leave'&&r.end_date&&r.end_date!==r.start_date?` → ${r.end_date}`:''}</td>
-                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time||'-')+' – '+(r.end_time||'-'):'-'}</td>
+                      <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.type==='Permission'?(r.start_time?fmt12(r.start_time):'-')+' – '+(r.end_time?fmt12(r.end_time):'-'):'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t1,fontWeight:700,textAlign:'center'}}>{fmtDur(r)}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2,minWidth:120,maxWidth:200,wordBreak:'break-word',whiteSpace:'pre-wrap'}}>{r.reason||'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}><StBadge s={r.status}/></td>
