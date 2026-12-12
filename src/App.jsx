@@ -1818,7 +1818,36 @@ function EOMPickerWidget({me,users,today}){
     </div>
   );
 }
+// Special days: today's holiday(s), today's and tomorrow's birthdays (not for clients, never the person's own tomorrow banner)
+function useSpecialDays(me,users,today){
+  const [hols,setHols]=useState([]);
+  const [fetched,setFetched]=useState([]);
+  const isClientUser=!me||me.role==="Client";
+  useEffect(()=>{
+    if(isClientUser)return;
+    supabase.from("holidays").select("name,date,type").eq("date",today).then(({data})=>{setHols(data||[]);}).catch?.(()=>{});
+    supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client").then(({data})=>{if(data)setFetched(data);}).catch?.(()=>{});
+  },[today,isClientUser]);
+  if(isClientUser)return{hols:[],bToday:[],bTomorrow:[],mine:false};
+  const src=(fetched.length?fetched:(users||[])).filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.date_of_birth);
+  const md=d=>String(d).slice(5,10);
+  const t1=new Date(today+"T12:00:00+05:30");
+  const tomorrow=localDateStr(new Date(t1.getTime()+86400000));
+  const dow=t1.getDay(); // 6 = Saturday: also announce Sunday/Monday birthdays
+  const extra=dow===6?[localDateStr(new Date(t1.getTime()+2*86400000))]:[];
+  const bToday=src.filter(u=>md(u.date_of_birth)===md(today)&&u.id!==me.id);
+  const bTomorrow=src.filter(u=>u.id!==me.id&&(md(u.date_of_birth)===md(tomorrow)||extra.some(e=>md(u.date_of_birth)===md(e)))).map(u=>({...u,_when:md(u.date_of_birth)===md(tomorrow)?(dow===6?"Sunday":"Tomorrow"):"Monday"}));
+  const mine=!!(me.date_of_birth&&md(me.date_of_birth)===md(today));
+  return{hols,bToday,bTomorrow,mine};
+}
+function ensureGlowStyle(){
+  if(typeof document==="undefined"||document.getElementById("rds-glow-style"))return;
+  const s=document.createElement("style");s.id="rds-glow-style";
+  s.textContent="@keyframes rdsGlow{0%,100%{box-shadow:0 0 0 0 rgba(249,115,22,.55),0 6px 28px rgba(0,0,0,.25)}50%{box-shadow:0 0 0 8px rgba(249,115,22,0),0 6px 34px rgba(249,115,22,.45)}}.rds-glow{animation:rdsGlow 2.2s ease-in-out infinite}";
+  document.head.appendChild(s);
+}
 function HolidayBanner({today}){
+  ensureGlowStyle();
   const [hols,setHols]=useState([]);
   useEffect(()=>{
     const yr=parseInt(today.slice(0,4));
@@ -1837,7 +1866,7 @@ function HolidayBanner({today}){
       {hols.map((h,i)=>{
         const cfg=CFG[h.type]||CFG.public;
         return(
-          <div key={i} style={{background:cfg.bg,borderRadius:18,padding:"22px 28px",marginBottom:10,display:"flex",alignItems:"center",gap:18,boxShadow:"0 6px 28px rgba(0,0,0,0.18)",flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
+          <div key={i} className="rds-glow" style={{background:cfg.bg,borderRadius:18,padding:"22px 28px",marginBottom:10,display:"flex",alignItems:"center",gap:18,boxShadow:"0 6px 28px rgba(0,0,0,0.18)",flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
             <div style={{position:"absolute",right:-16,top:-12,fontSize:110,opacity:0.07,lineHeight:1,pointerEvents:"none"}}>{cfg.emoji}</div>
             <div style={{position:"absolute",top:12,right:16,background:"rgba(255,255,255,0.22)",color:"#fff",fontSize:10,fontWeight:700,padding:"3px 12px",borderRadius:20,letterSpacing:".06em",textTransform:"uppercase"}}>{cfg.badge}</div>
             <div style={{width:62,height:62,borderRadius:16,background:"rgba(255,255,255,0.2)",border:"2px solid rgba(255,255,255,0.35)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:34,flexShrink:0}}>{cfg.emoji}</div>
@@ -2048,20 +2077,19 @@ function MonthBirthdayWidget({users,today}){
   );
 }
 function BirthdayBanner({me,users,today}){
-  const todayMD=today.slice(5);
-  const tmr=new Date(today+"T00:00:00");tmr.setDate(tmr.getDate()+1);
-  const tomorrowMD=tmr.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(5);
-  const emps=(users||[]).filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.date_of_birth&&u.is_active!==false);
-  const todayBdays=emps.filter(u=>(u.date_of_birth||"").slice(5)===todayMD);
-  const tomorrowBdays=emps.filter(u=>(u.date_of_birth||"").slice(5)===tomorrowMD);
-  const isMeBday=me&&me.date_of_birth&&(me.date_of_birth||"").slice(5)===todayMD;
+  ensureGlowStyle();
+  const sp=useSpecialDays(me,users,today);
+  const todayBdays=sp.bToday;
+  const tomorrowBdays=sp.bTomorrow; // never includes the birthday person themselves
+  const isMeBday=sp.mine;
+  if(!me||me.role==="Client")return null;
   if(!isMeBday&&todayBdays.length===0&&tomorrowBdays.length===0)return null;
   const RDS_ORANGE="#f97316";
   return(
     <div style={{marginBottom:22}}>
       {/* Own birthday - big RDS-branded celebration banner */}
       {isMeBday&&(
-        <div style={{background:"linear-gradient(135deg,#f97316,#ea580c,#c2410c)",borderRadius:18,padding:"26px 32px",marginBottom:14,display:"flex",alignItems:"center",gap:20,boxShadow:"0 6px 32px #f9731644",flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
+        <div className="rds-glow" style={{background:"linear-gradient(135deg,#f97316,#ea580c,#c2410c)",borderRadius:18,padding:"26px 32px",marginBottom:14,display:"flex",alignItems:"center",gap:20,boxShadow:"0 6px 32px #f9731644",flexWrap:"wrap",position:"relative",overflow:"hidden"}}>
           {/* Background decoration */}
           <div style={{position:"absolute",right:-20,top:-20,fontSize:120,opacity:0.08,lineHeight:1,pointerEvents:"none"}}>🎂</div>
           <div style={{position:"absolute",right:80,bottom:-10,fontSize:80,opacity:0.06,lineHeight:1,pointerEvents:"none"}}>🎉</div>
@@ -2082,7 +2110,7 @@ function BirthdayBanner({me,users,today}){
       )}
       {/* Colleague birthdays today */}
       {todayBdays.filter(u=>me&&u.id!==me.id).map(u=>(
-        <div key={u.id} style={{background:"#000",border:`2px solid ${RDS_ORANGE}55`,borderRadius:14,padding:"16px 22px",marginBottom:10,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",boxShadow:`0 2px 12px ${RDS_ORANGE}22`}}>
+        <div key={u.id} className="rds-glow" style={{background:"#000",border:`2px solid ${RDS_ORANGE}`,borderRadius:14,padding:"16px 22px",marginBottom:10,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",boxShadow:`0 2px 12px ${RDS_ORANGE}22`}}>
           {/* Avatar circle */}
           <div style={{width:52,height:52,borderRadius:"50%",background:`linear-gradient(135deg,${RDS_ORANGE},#ea580c)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:900,color:"#fff",flexShrink:0}}>
             {u.name.charAt(0).toUpperCase()}
@@ -2102,10 +2130,10 @@ function BirthdayBanner({me,users,today}){
         <div key={u.id} style={{background:"#000",border:`1px solid ${RDS_ORANGE}44`,borderRadius:12,padding:"14px 20px",marginBottom:8,display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
           <div style={{width:42,height:42,borderRadius:"50%",background:RDS_ORANGE+"33",border:`1px solid ${RDS_ORANGE}55`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🎁</div>
           <div style={{flex:1,minWidth:160}}>
-            <div style={{fontSize:13,fontWeight:700,color:"#fff"}}>{"🗓️ Tomorrow - "+u.name+"'s Birthday!"}</div>
-            <div style={{fontSize:12,color:"rgba(255,255,255,0.7)",marginTop:2}}>{u.role+" · Prepare your wishes for tomorrow! 🎂"}</div>
+            <div style={{fontSize:13,fontWeight:700,color:"#fff"}}>{"🗓️ "+(u._when||"Tomorrow")+" - "+u.name+"'s Birthday!"}</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,0.7)",marginTop:2}}>{u.role+" · Prepare your wishes for "+(u._when==="Tomorrow"||!u._when?"tomorrow":u._when)+"! 🎂"}</div>
           </div>
-          <div style={{fontSize:11,fontWeight:600,color:"#fff",background:RDS_ORANGE,borderRadius:8,padding:"5px 12px"}}>Tomorrow</div>
+          <div style={{fontSize:11,fontWeight:600,color:"#fff",background:RDS_ORANGE,borderRadius:8,padding:"5px 12px"}}>{u._when||"Tomorrow"}</div>
         </div>
       ))}
     </div>
@@ -4349,7 +4377,7 @@ const VIEW_CRUMB_REGISTRY={
   projects:      {label:'📁 Projects',             href:'/projects'},
   billing:       {label:'💰 Billing',              href:'/billing'},
   leaves:        {label:'🗓 Leaves & Permissions',  href:'/leaves'},
-  holidays:      {label:'🎉 Holiday Calendar',      href:'/holidays'},
+  holidays:      {label:'🎉 Holiday & Birthday Calendar', href:'/holidays'},
   birthdays:     {label:'🎂 Birthdays',             href:'/birthdays'},
   // ↑ ADD NEW PAGES HERE - breadcrumbs will appear automatically
 };
@@ -9008,24 +9036,44 @@ function MyMonthCard({me,month,rows}){
 }
 
 // ─── Advanced Holiday Calendar (all roles including clients, read-only) ───
-function HolidayCalendarPage({me}){
+function HolidayCalendarPage({me,users}){
   const today=localDateStr();
   const [year,setYear]=useState(+today.slice(0,4));
   const [mon,setMon]=useState(+today.slice(5,7)-1);
-  const [mode,setMode]=useState("month"); // month | year | list
+  const [mode,setMode]=useState("month"); // month | year | list | bday
   const [fType,setFType]=useState("All");
   const [rows,setRows]=useState([]);
   const [ldng,setLdng]=useState(true);
-  const [sel,setSel]=useState(null);
+  const [sel,setSel]=useState(null); // selected date (YYYY-MM-DD)
+  const [showHol,setShowHol]=useState(true);
+  const [showBd,setShowBd]=useState(true);
+  const [bdUsers,setBdUsers]=useState([]);
+  useEffect(()=>{(async()=>{
+    let data=null;
+    try{const r=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");data=r.data;}catch(_){}
+    const src=(data&&data.length?data:users)||[];
+    setBdUsers(src.filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.date_of_birth));
+  })();},[]);
+  const bdByMD={};bdUsers.forEach(u=>{const k=String(u.date_of_birth).slice(5,10);(bdByMD[k]=bdByMD[k]||[]).push(u);});
+  const bdOn=ds=>showBd?(bdByMD[ds.slice(5)]||[]):[];
+  const BDC="#ec4899";
   useEffect(()=>{(async()=>{
     setLdng(true);
     try{const{data}=await supabase.from("holidays").select("*").gte("date",year+"-01-01").lte("date",year+"-12-31").order("date");setRows((data||[]).map(h=>({...h,date:normDate(h.date)})));}catch(_){setRows([]);}
     setLdng(false);
   })();},[year]);
-  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6"};
+  const isClientUser=me&&me.role==="Client";
+  const [people,setPeople]=useState([]);
+  useEffect(()=>{
+    if(isClientUser)return;
+    (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
+  },[isClientUser]);
+  const bEvents=people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}));
+  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899"};
   const tcol=t=>TC[t]||"#64748b";
-  const list=rows.filter(h=>fType==="All"||(h.type||"public")===fType);
-  const byDate={};list.forEach(h=>{(byDate[h.date]=byDate[h.date]||[]).push(h);});
+  const allEvents=[...rows,...bEvents].sort((a,b)=>a.date.localeCompare(b.date));
+  const list=allEvents.filter(h=>fType==="All"||(h.type||"public")===fType);
+  const byDate={};(showHol?list:[]).forEach(h=>{(byDate[h.date]=byDate[h.date]||[]).push(h);});
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   const pad=n=>String(n).padStart(2,"0");
@@ -9036,13 +9084,14 @@ function HolidayCalendarPage({me}){
   const daysLeft=ds=>Math.round((new Date(ds+"T00:00:00+05:30")-new Date(today+"T00:00:00+05:30"))/86400000);
   const upcoming=rows.filter(h=>h.date>=today).slice(0,5);
   const nextH=upcoming[0];
-  const typeCount={};rows.forEach(h=>{const t=h.type||"public";typeCount[t]=(typeCount[t]||0)+1;});
+  const nextB=[...bEvents].filter(b=>b.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const typeCount={};allEvents.forEach(h=>{const t=h.type||"public";typeCount[t]=(typeCount[t]||0)+1;});
   const weekdayHols=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x!==0;}).length;
   // long weekend: holiday on Fri/Mon/Sat next to Sunday, or Saturday+holiday chain
   const longWeekends=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x===1||x===5||x===6;}).map(h=>h.date);
   function exportXlsx(){
     const wb=XLSXS.utils.book_new();
-    const aoa=[["RDS Holiday Calendar "+year],["Generated "+today],["Date","Day","Holiday","Type","Status"],...rows.map(h=>[h.date,dName(h.date),h.name||"",h.type||"public",h.date<today?"Past":daysLeft(h.date)===0?"Today":"In "+daysLeft(h.date)+" days"])];
+    const aoa=[["RDS Holiday and Birthday Calendar "+year],["Generated "+today],["Date","Day","Event","Type","Status"],...allEvents.map(h=>[h.date,dName(h.date),h.name||"",h.type||"public",h.date<today?"Past":daysLeft(h.date)===0?"Today":"In "+daysLeft(h.date)+" days"])];
     const ws=XLSXS.utils.aoa_to_sheet(aoa);
     ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}}];
     ws["!cols"]=[{wch:14},{wch:14},{wch:34},{wch:14},{wch:16}];
@@ -9052,11 +9101,11 @@ function HolidayCalendarPage({me}){
       if(r===0)ws[a].s={font:{bold:true,sz:16,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"F97316"}},alignment:{vertical:"center"}};
       else if(r===1)ws[a].s={font:{italic:true,sz:10,color:{rgb:"7C2D12"}},fill:{fgColor:{rgb:"FFEDD5"}}};
       else if(r===2)ws[a].s={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center"},border:BR};
-      else{const t=aoa[r][3];const colr={national:"DBEAFE",festival:"FEF3C7",public:"DCFCE7",company:"EDE9FE"}[t]||"F3F4F6";ws[a].s={font:{sz:10},fill:{fgColor:{rgb:c===3?colr:(r%2?"FFFFFF":"F8FAFC")}},border:BR,alignment:{horizontal:c===2?"left":"center"}};}
+      else{const t=aoa[r][3];const colr={national:"DBEAFE",festival:"FEF3C7",public:"DCFCE7",company:"EDE9FE",birthday:"FCE7F3"}[t]||"F3F4F6";ws[a].s={font:{sz:10},fill:{fgColor:{rgb:c===3?colr:(r%2?"FFFFFF":"F8FAFC")}},border:BR,alignment:{horizontal:c===2?"left":"center"}};}
     }
     ws["!rows"]=[{hpt:30}];
     XLSXS.utils.book_append_sheet(wb,ws,"Holidays "+year);
-    XLSXS.writeFile(wb,"RDS_Holiday_Calendar_"+year+".xlsx");
+    XLSXS.writeFile(wb,"RDS_Holiday_Birthday_Calendar_"+year+".xlsx");
   }
   const btn=(on)=>({padding:"6px 14px",borderRadius:8,border:"1px solid "+(on?C.accent:C.border),background:on?C.accent+"22":"transparent",color:on?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"});
   function monthGrid(y,m,mini){
@@ -9068,12 +9117,12 @@ function HolidayCalendarPage({me}){
         {cells.map((d,i)=>{
           if(!d)return<div key={"e"+i}/>;
           const ds=dayKey(y,m,d);const hs=byDate[ds]||[];const isSun=dow(y,m,d)===6;const isToday=ds===today;
-          const c=hs.length?tcol(hs[0].type||"public"):null;
+          const hol0=hs.find(h=>h.type!=="birthday");const c=hs.length?tcol((hol0||hs[0]).type||"public"):null;
           return(
             <div key={ds} onClick={()=>hs.length&&setSel(hs[0])} title={hs.map(h=>h.name).join(", ")}
               style={{minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:hs.length?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
               <div style={{fontSize:mini?10:12,fontWeight:isToday||c?800:600,color:isToday?C.accent:isSun?"#ef4444":C.t1}}>{d}</div>
-              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.name}</div>)}
+              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday")&&<div style={{fontSize:8,lineHeight:1}}>🎂</div>}
             </div>
           );
         })}
@@ -9083,11 +9132,11 @@ function HolidayCalendarPage({me}){
   return(
     <div style={{maxWidth:1100,margin:"0 auto",paddingBottom:40}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:10}}>
-        <div><h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>🎉 Holiday Calendar {year}</h2><p style={{margin:"4px 0 0",fontSize:13,color:C.t2}}>Company holidays, festivals and long weekends</p></div>
+        <div><h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>🎉 Holiday and Birthday Calendar {year}</h2><p style={{margin:"4px 0 0",fontSize:13,color:C.t2}}>{isClientUser?"Company holidays, festivals and long weekends":"Company holidays, festivals, long weekends and team birthdays"}</p></div>
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
           <button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button>
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
-            <option value="All">All types</option><option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
+            <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
           </select>
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
@@ -9097,16 +9146,20 @@ function HolidayCalendarPage({me}){
           <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:"uppercase"}}>Next holiday</div>
           {nextH?<><div style={{fontSize:18,fontWeight:800,color:C.t1}}>{nextH.name}</div><div style={{fontSize:12,color:C.t2}}>{fmtLong(nextH.date)} · {dName(nextH.date)} · {daysLeft(nextH.date)===0?"Today":"in "+daysLeft(nextH.date)+" day(s)"}</div></>:<div style={{fontSize:14,color:C.t2,marginTop:4}}>No upcoming holiday this year</div>}
         </div>
+        {!isClientUser&&<div style={{flex:"2 1 260px",background:"linear-gradient(135deg,#ec489922,#f9731611)",border:"1px solid #ec489966",borderRadius:12,padding:"12px 16px"}}>
+          <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:"uppercase"}}>Next birthday</div>
+          {nextB?<><div style={{fontSize:18,fontWeight:800,color:C.t1}}>🎂 {nextB.who}</div><div style={{fontSize:12,color:C.t2}}>{fmtLong(nextB.date)} · {dName(nextB.date)} · {daysLeft(nextB.date)===0?"Today":"in "+daysLeft(nextB.date)+" day(s)"}</div></>:<div style={{fontSize:14,color:C.t2,marginTop:4}}>No more birthdays this year</div>}
+        </div>}
         {[["Total holidays",rows.length,"#64748b"],["On weekdays",weekdayHols,"#ef4444"],["Long weekends",longWeekends.length,"#14b8a6"],...Object.keys(typeCount).map(t=>[t[0].toUpperCase()+t.slice(1),typeCount[t],tcol(t)])].map(([l,v,c])=>(
           <div key={l} style={{flex:"1 1 100px",background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:"12px 14px"}}><div style={{fontSize:11,color:C.t3,fontWeight:600}}>{l}</div><div style={{fontSize:22,fontWeight:800,color:c}}>{v}</div></div>
         ))}
       </div>
       <div style={{display:"flex",gap:6,marginBottom:12}}>
-        {[["month","Month"],["year","Full year"],["list","List"]].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
+        {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
         <div style={{flex:1}}/>
         {Object.keys(TC).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
-      {ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:rows.length===0?(
+      {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
         <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
       ):mode==="month"?(
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16}}>
@@ -9144,7 +9197,7 @@ function HolidayCalendarPage({me}){
       )}
       {sel&&<div onClick={()=>setSel(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
         <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"2px solid "+tcol(sel.type||"public"),borderRadius:14,padding:22,width:"min(360px,90vw)",textAlign:"center"}}>
-          <div style={{fontSize:30}}>🎉</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
+          <div style={{fontSize:30}}>{sel.type==="birthday"?"🎂":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
           <div style={{fontSize:13,color:C.t2}}>{fmtLong(sel.date)} · {dName(sel.date)}</div>
           <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.type||"public"),background:tcol(sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
           <button onClick={()=>setSel(null)} style={{...GBtn,marginTop:14,padding:"6px 18px",fontSize:13}}>Close</button>
@@ -15484,6 +15537,8 @@ export default function App(){
   },[]);
   const today=localDateStr();
   const isClient=me?.role==="Client";
+  ensureGlowStyle();
+  const specialDays=useSpecialDays(me,users,today);
   const isAdmin=me?.role==="Admin"||me?.username===SUPER_ADMIN;
   const isManager=!isAdmin&&me?.role==="Manager";
   const isTeamLeader=!isAdmin&&!isManager&&me?.role==="Team Leader";
@@ -16730,7 +16785,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"],["birthdays","🎂","Birthdays"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"],["birthdays","🎂","Birthdays"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"],["birthdays","🎂","Birthdays"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"],["birthdays","🎂","Birthdays"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"],["birthdays","🎂","Birthdays"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -16808,6 +16863,16 @@ export default function App(){
                 <h1 className="rds-greeting" style={{margin:0,fontSize:24,fontWeight:800,color:C.t1}}>{greet}, {displayName} 👋</h1>
                 <p className="rds-page-sub" style={{margin:"3px 0 0",color:C.t2,fontSize:13,fontWeight:500}}>{pageLabel}</p>
                 <p className="rds-page-sub" style={{margin:"2px 0 0",color:C.t2,fontSize:12}}>{dateStr}</p>
+                {!isClient&&view==="dashboard"&&(()=>{
+                  const sd=specialDays;
+                  const items=[];
+                  sd.hols.forEach(h=>items.push({k:"h"+h.name,t:"🎉 Today: "+h.name,c:"#f59e0b"}));
+                  if(sd.mine)items.push({k:"me",t:"🎂 Happy Birthday, "+(me.name||"").split(" ")[0]+"! 🥳",c:"#ec4899"});
+                  sd.bToday.forEach(u=>items.push({k:"b"+u.id,t:"🎂 Today is "+u.name+"'s birthday, wish them!",c:"#ec4899"}));
+                  sd.bTomorrow.forEach(u=>items.push({k:"t"+u.id,t:"🎁 "+(u._when||"Tomorrow")+" is "+u.name+"'s birthday",c:"#f97316"}));
+                  if(!items.length)return null;
+                  return(<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>{items.map(i=>(<span key={i.k} className="rds-glow" style={{fontSize:12,fontWeight:700,color:"#fff",background:"linear-gradient(135deg,"+i.c+",#ea580c)",borderRadius:20,padding:"4px 12px"}}>{i.t}</span>))}</div>);
+                })()}
               </>);
             })()}
             </div>
@@ -17116,7 +17181,7 @@ export default function App(){
             onTaskRestored={data=>st(ts=>[...ts,data])}
             onProjectRestored={(proj,tasks)=>{sp(ps=>[...ps,proj]);st(ts=>[...ts,...tasks]);}}/>
         }{view==="backup"&&isAdmin&&<BackupCenter me={me}/>}
-        {view==="dashboard"&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
+        {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!isAdmin&&!isManager&&!isTeamLeader&&<AttendanceStats stats={attStats} attRec={attRec} attBreak={attBreak} me={me} isAdmin={isAdmin} isManager={isManager}/>}
@@ -17805,9 +17870,6 @@ export default function App(){
         )}
         {view==="holidays"&&(
           <HolidayCalendarPage me={me}/>
-        )}
-        {view==="birthdays"&&!isClient&&(
-          <BirthdaysPage users={users}/>
         )}
         {view==="leaves"&&!isClient&&(
           <LeavePermissionPage me={me} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} today={today}/>
