@@ -8626,6 +8626,7 @@ function attMonthStats(u,rows,holSet,reqs,from,to){
         // Sunday / holiday login = extra OT (no approval needed)
         const c=attCalc({...r,date:ds},null,true);
         c.otApproved=c.otMin;
+        otDone.add(ds);pendDone.add(ds);
         s.extraOT+=c.otMin;s.work+=c.otMin;
         if(c.otMin>=240)s.compOff++;
         s.days.push({date:ds,rec:r,c,off:true,permMin:pm,otStatus:"Extra OT (Sunday/Holiday)"});
@@ -9048,12 +9049,20 @@ function HolidayCalendarPage({me,users}){
   const [showHol,setShowHol]=useState(true);
   const [showBd,setShowBd]=useState(true);
   const [bdUsers,setBdUsers]=useState([]);
+  const [tick,setTick]=useState(0);
+  const [applyDate,setApplyDate]=useState(null);
+  const [manageKind,setManageKind]=useState(null);
+  const [allPeople,setAllPeople]=useState([]);
+  const [flash,setFlash]=useState("");
+  const canManage=!!me&&["Admin","Manager","HR & Finance"].includes(me.role);
+  const canApply=!!me&&me.role!=="Client"&&me.role!=="Admin";
   useEffect(()=>{(async()=>{
     let data=null;
     try{const r=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");data=r.data;}catch(_){}
     const src=(data&&data.length?data:users)||[];
     setBdUsers(src.filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.date_of_birth));
-  })();},[]);
+    setAllPeople(src.filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));
+  })();},[tick]);
   const bdByMD={};bdUsers.forEach(u=>{const k=String(u.date_of_birth).slice(5,10);(bdByMD[k]=bdByMD[k]||[]).push(u);});
   const bdOn=ds=>showBd?(bdByMD[ds.slice(5)]||[]):[];
   const BDC="#ec4899";
@@ -9061,13 +9070,13 @@ function HolidayCalendarPage({me,users}){
     setLdng(true);
     try{const{data}=await supabase.from("holidays").select("*").gte("date",year+"-01-01").lte("date",year+"-12-31").order("date");setRows((data||[]).map(h=>({...h,date:normDate(h.date)})));}catch(_){setRows([]);}
     setLdng(false);
-  })();},[year]);
+  })();},[year,tick]);
   const isClientUser=me&&me.role==="Client";
   const [people,setPeople]=useState([]);
   useEffect(()=>{
     if(isClientUser)return;
     (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
-  },[isClientUser]);
+  },[isClientUser,tick]);
   const bEvents=people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}));
   const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899"};
   const tcol=t=>TC[t]||"#64748b";
@@ -9120,8 +9129,9 @@ function HolidayCalendarPage({me,users}){
           const hol0=hs.find(h=>h.type!=="birthday");const c=hs.length?tcol((hol0||hs[0]).type||"public"):null;
           return(
             <div key={ds} onClick={()=>hs.length&&setSel(hs[0])} title={hs.map(h=>h.name).join(", ")}
-              style={{minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:hs.length?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
+              style={{position:"relative",minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:hs.length?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
               <div style={{fontSize:mini?10:12,fontWeight:isToday||c?800:600,color:isToday?C.accent:isSun?"#ef4444":C.t1}}>{d}</div>
+              {!mini&&canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
               {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday")&&<div style={{fontSize:8,lineHeight:1}}>🎂</div>}
             </div>
           );
@@ -9138,9 +9148,12 @@ function HolidayCalendarPage({me,users}){
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
             <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
           </select>
+          {canManage&&<><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button></>}
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
       </div>
+      {flash&&<div style={{background:"#22c55e18",border:"1px solid #22c55e55",color:"#22c55e",borderRadius:10,padding:"8px 14px",marginBottom:12,fontSize:13,fontWeight:600}}>✓ {flash}</div>}
+      {canApply&&mode==="month"&&<div style={{fontSize:12,color:C.t3,marginBottom:10}}>Tip: click the <b style={{color:C.accent}}>+</b> on any date to apply for Leave, Permission, OT or Holiday work (Extra OT).</div>}
       <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
         <div style={{flex:"2 1 260px",background:"linear-gradient(135deg,#f9731622,#f59e0b11)",border:"1px solid #f9731655",borderRadius:12,padding:"12px 16px"}}>
           <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:"uppercase"}}>Next holiday</div>
@@ -9200,9 +9213,167 @@ function HolidayCalendarPage({me,users}){
           <div style={{fontSize:30}}>{sel.type==="birthday"?"🎂":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
           <div style={{fontSize:13,color:C.t2}}>{fmtLong(sel.date)} · {dName(sel.date)}</div>
           <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.type||"public"),background:tcol(sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
-          <button onClick={()=>setSel(null)} style={{...GBtn,marginTop:14,padding:"6px 18px",fontSize:13}}>Close</button>
+          <div style={{display:"flex",gap:8,justifyContent:"center",marginTop:14}}>
+            {canManage&&sel.type!=="birthday"&&sel.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+sel.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",sel.id);setSel(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:"#ef4444"}}>Delete</button>}
+            <button onClick={()=>setSel(null)} style={{...GBtn,padding:"6px 18px",fontSize:13}}>Close</button>
+          </div>
         </div>
       </div>}
+      {applyDate&&<CalendarApplyModal me={me} date={applyDate}
+        offDay={new Date(applyDate+"T12:00:00+05:30").getDay()===0||rows.some(h=>h.date===applyDate)}
+        holidayName={(rows.find(h=>h.date===applyDate)||{}).name}
+        onClose={()=>setApplyDate(null)} onDone={m=>{setApplyDate(null);setFlash(m);setTimeout(()=>setFlash(""),6000);}}/>}
+      {manageKind&&<CalendarManageModal kind={manageKind} people={allPeople} year={year} defaultDate={year+"-"+pad(mon+1)+"-01"} onClose={()=>setManageKind(null)} onDone={m=>{setManageKind(null);setFlash(m);setTick(t=>t+1);setTimeout(()=>setFlash(""),5000);}}/>}
+    </div>
+  );
+}
+
+// ─── Calendar: "+" on a date → apply Leave / Permission / OT / Holiday work (Extra OT) ───
+function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
+  const [tab,setTab]=useState(offDay?"extra":"leave");
+  const [leaveType,setLeaveType]=useState("Sick Leave");
+  const [endDate,setEndDate]=useState(date);
+  const [permType,setPermType]=useState("Late Arrival");
+  const [from,setFrom]=useState("10:00");
+  const [to,setTo]=useState("11:00");
+  const [otFrom,setOtFrom]=useState("19:00");
+  const [otTo,setOtTo]=useState("21:00");
+  const [xFrom,setXFrom]=useState("09:30");
+  const [xTo,setXTo]=useState("18:30");
+  const [reason,setReason]=useState("");
+  const [msg,setMsg]=useState("");
+  const [busy,setBusy]=useState(false);
+  const mins=(a,b)=>{const f=t=>{const[h,m]=(t||"0:0").split(":").map(Number);return h*60+m;};const x=f(a),y=f(b);return y>x?y-x:y+1440-x;};
+  const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"};
+  const lbl={fontSize:11,fontWeight:700,color:C.t3,textTransform:"uppercase",letterSpacing:".05em",marginBottom:3,display:"block"};
+  const dayName=new Date(date+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"long",day:"2-digit",month:"short",year:"numeric"});
+  const TABS=[["leave","🏖 Leave",offDay],["perm","🕐 Permission",offDay],["ot","⏰ OT",offDay],["extra","🎯 Holiday work (Extra OT)",!offDay]];
+  async function submit(){
+    setMsg("");
+    if(!reason.trim()){setMsg("Please enter a reason.");return;}
+    const base={employee_name:me.name||me.username||"Unknown",employee_role:me.role||"",status:"Pending",reason:reason.trim()};
+    let p;
+    if(tab==="leave"){
+      if(endDate<date){setMsg("End date must be on or after the start date.");return;}
+      const days=Math.round((new Date(endDate)-new Date(date))/86400000)+1;
+      p={...base,type:"Leave",leave_type:leaveType,start_date:date,end_date:endDate,duration_days:days};
+    }else if(tab==="perm"){
+      if(!from||!to||to<=from){setMsg("Enter a valid from and to time.");return;}
+      p={...base,type:"Permission",permission_reason_type:permType,start_date:date,end_date:date,start_time:from,end_time:to,duration_hours:+(mins(from,to)/60).toFixed(2)};
+    }else if(tab==="ot"){
+      if(!otFrom||!otTo||otFrom===otTo){setMsg("Enter OT from and to time.");return;}
+      if(otFrom<"19:00"){setMsg("OT can start from 7:00 PM onwards only.");return;}
+      p={...base,type:"OT",start_date:date,end_date:date,start_time:otFrom,end_time:otTo,duration_hours:+(mins(otFrom,otTo)/60).toFixed(2)};
+    }else{
+      if(!xFrom||!xTo||xFrom===xTo){setMsg("Enter work from and to time.");return;}
+      p={...base,type:"OT",reason:"[Holiday/Sunday work] "+reason.trim(),start_date:date,end_date:date,start_time:xFrom,end_time:xTo,duration_hours:+(mins(xFrom,xTo)/60).toFixed(2)};
+    }
+    setBusy(true);
+    try{
+      const all=await attReqList();
+      const dupType=p.type;
+      if(all.some(l=>l.employee_name===p.employee_name&&l.type===dupType&&l.status==="Pending"&&normDate(l.start_date)===date)){setMsg("You already have a pending "+(dupType==="OT"?"OT":dupType)+" request for this date.");setBusy(false);return;}
+      await attReqCreate(p);
+      onDone&&onDone("Request sent for "+date+". It appears under your requests once approved or rejected.");
+    }catch(e){setMsg("Failed: "+e.message);}
+    setBusy(false);
+  }
+  return(
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(520px,96vw)",maxHeight:"92vh",overflowY:"auto"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:4}}>
+          <div><div style={{fontSize:16,fontWeight:800,color:C.t1}}>Apply for {dayName}</div>
+            <div style={{fontSize:12,color:C.t3,marginTop:2}}>{holidayName?("Holiday: "+holidayName):offDay?"Weekly off":"Working day"}</div></div>
+          <button onClick={onClose} style={{background:"transparent",border:"none",color:C.t2,fontSize:20,cursor:"pointer"}}>✕</button>
+        </div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"12px 0"}}>
+          {TABS.map(([k,l,dis])=>(<button key={k} disabled={dis} onClick={()=>{setTab(k);setMsg("");}} title={dis?(k==="extra"?"Only for Sunday or holiday":"Only for working days"):""} style={{padding:"6px 12px",borderRadius:8,border:"1px solid "+(tab===k?C.accent:C.border),background:tab===k?C.accent+"22":"transparent",color:dis?C.t3:tab===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:dis?"not-allowed":"pointer",opacity:dis?.45:1,fontFamily:"inherit"}}>{l}</button>))}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {tab==="leave"&&<>
+            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+              <div style={{flex:"1 1 150px"}}><label style={lbl}>Leave type</label><select value={leaveType} onChange={e=>setLeaveType(e.target.value)} style={{...inp,width:"100%"}}>{["Sick Leave","Casual Leave","Earned Leave","Emergency Leave"].map(o=><option key={o}>{o}</option>)}</select></div>
+              <div style={{flex:"1 1 150px"}}><label style={lbl}>To date (for more days)</label><input type="date" min={date} value={endDate} onChange={e=>setEndDate(e.target.value)} style={{...inp,width:"100%",colorScheme:"dark"}}/></div>
+            </div>
+          </>}
+          {tab==="perm"&&<div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+            <div style={{flex:"1 1 150px"}}><label style={lbl}>Reason type</label><select value={permType} onChange={e=>setPermType(e.target.value)} style={{...inp,width:"100%"}}>{["Late Arrival","Early Departure","Going Out","Medical"].map(o=><option key={o}>{o}</option>)}</select></div>
+            <div style={{flex:"1 1 100px"}}><label style={lbl}>From</label><input type="time" value={from} onChange={e=>setFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 100px"}}><label style={lbl}>To</label><input type="time" value={to} onChange={e=>setTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+          </div>}
+          {tab==="ot"&&<div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-end"}}>
+            <div style={{flex:"1 1 120px"}}><label style={lbl}>From (7 PM onwards)</label><input type="time" min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><input type="time" value={otTo} onChange={e=>setOtTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+            <div style={{fontSize:13,fontWeight:800,color:"#8b5cf6",paddingBottom:8}}>{+(mins(otFrom,otTo)/60).toFixed(2)}h</div>
+          </div>}
+          {tab==="extra"&&<>
+            <div style={{fontSize:12,color:C.t2,background:C.surface,borderRadius:8,padding:"8px 10px"}}>Working on a Sunday or holiday counts as extra OT. 4 hours or more earns 1 comp-off day.</div>
+            <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-end"}}>
+              <div style={{flex:"1 1 120px"}}><label style={lbl}>From</label><input type="time" value={xFrom} onChange={e=>setXFrom(e.target.value)} style={{...inp,width:"100%"}}/></div>
+              <div style={{flex:"1 1 120px"}}><label style={lbl}>To</label><input type="time" value={xTo} onChange={e=>setXTo(e.target.value)} style={{...inp,width:"100%"}}/></div>
+              <div style={{fontSize:13,fontWeight:800,color:"#a855f7",paddingBottom:8}}>{+(mins(xFrom,xTo)/60).toFixed(2)}h</div>
+            </div>
+          </>}
+          <div><label style={lbl}>Reason</label><textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (required)" style={{...inp,width:"100%",boxSizing:"border-box",resize:"vertical"}}/></div>
+          {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
+            <button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
+            <button disabled={busy} onClick={submit} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Sending…":"Send request"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Calendar: add holiday / add birthday (Manager, HR & Finance, Admin) ───
+function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
+  const [name,setName]=useState("");
+  const [date,setDate]=useState(defaultDate||localDateStr());
+  const [type,setType]=useState("festival");
+  const [uid,setUid]=useState("");
+  const [msg,setMsg]=useState("");
+  const [busy,setBusy]=useState(false);
+  const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
+  const lbl={fontSize:11,fontWeight:700,color:C.t3,textTransform:"uppercase",letterSpacing:".05em",marginBottom:3,display:"block"};
+  async function save(){
+    setMsg("");setBusy(true);
+    try{
+      if(kind==="holiday"){
+        if(!name.trim()||!date){setMsg("Enter holiday name and date.");setBusy(false);return;}
+        const{error}=await supabase.from("holidays").insert([{name:name.trim(),date,type,year:+date.slice(0,4)}]);
+        if(error)throw new Error(error.message||"Could not save");
+      }else{
+        if(!uid||!date){setMsg("Select an employee and the birth date.");setBusy(false);return;}
+        const{error}=await supabase.from("users").update({date_of_birth:date}).eq("id",uid);
+        if(error)throw new Error(error.message||"Could not save");
+      }
+      onDone&&onDone(kind==="holiday"?"Holiday added":"Birthday saved");
+    }catch(e){setMsg("Failed: "+e.message);}
+    setBusy(false);
+  }
+  return(
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(420px,96vw)"}}>
+        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:12}}>{kind==="holiday"?"🎉 Add holiday":"🎂 Add / update birthday"}</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {kind==="holiday"?<>
+            <div><label style={lbl}>Holiday name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Diwali" style={inp}/></div>
+            <div style={{display:"flex",gap:10}}>
+              <div style={{flex:1}}><label style={lbl}>Date</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp,colorScheme:"dark"}}/></div>
+              <div style={{flex:1}}><label style={lbl}>Type</label><select value={type} onChange={e=>setType(e.target.value)} style={inp}><option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option></select></div>
+            </div>
+          </>:<>
+            <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>setUid(e.target.value)} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+String(u.date_of_birth).slice(0,10)+")":" (no birthday yet)"}</option>)}</select></div>
+            <div><label style={lbl}>Date of birth</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp,colorScheme:"dark"}}/></div>
+          </>}
+          {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
+            <button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
+            <button disabled={busy} onClick={save} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Saving…":"Save"}</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
