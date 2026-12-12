@@ -8250,7 +8250,7 @@ function AttendanceBar({attRec,attBreak,onStartBreak,onEndBreak,onClockOut,onClo
   const blockOnline=!IS_LOCAL&&!canClockInOnline;
   if(!attRec){
     if(blockOnline)return(
-      <span style={{fontSize:12,color:"#f97316",background:"#f9731618",border:"1px solid #f9731644",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Use office network to login attendance</span>
+      <span style={{fontSize:12,color:"#f97316",background:"#f9731618",border:"1px solid #f9731644",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Use offline website to login attendance</span>
     );
     return(
       <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
@@ -8264,7 +8264,7 @@ function AttendanceBar({attRec,attBreak,onStartBreak,onEndBreak,onClockOut,onClo
   }
   if(attRec.logout_at){
     if(blockOnline)return(
-      <span style={{fontSize:12,color:"#f97316",background:"#f9731618",border:"1px solid #f9731644",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Use office network to login attendance</span>
+      <span style={{fontSize:12,color:"#f97316",background:"#f9731618",border:"1px solid #f9731644",borderRadius:8,padding:"5px 12px",fontWeight:600,whiteSpace:"nowrap"}}>🏢 Use offline website to login attendance</span>
     );
     return(
       <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
