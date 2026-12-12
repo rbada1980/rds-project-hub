@@ -9505,7 +9505,7 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
             <div><label style={lbl}>Holiday name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Diwali" style={inp}/></div>
             <div style={{display:"flex",gap:10}}>
               <div style={{flex:1}}><label style={lbl}>Date</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp,colorScheme:"dark"}}/></div>
-              <div style={{flex:1}}><label style={lbl}>Type</label><select value={type} onChange={e=>setType(e.target.value)} style={inp}><option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option></select></div>
+              <div style={{flex:1}}><label style={lbl}>Type</label><select value={type} onChange={e=>setType(e.target.value)} style={inp}><option value="festival">Festival</option><option value="company">Company</option></select></div>
             </div>
           </>:<>
             <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>setUid(e.target.value)} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+String(u.date_of_birth).slice(0,10)+")":" (no birthday yet)"}</option>)}</select></div>
@@ -11982,9 +11982,8 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
                 <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:0.4}}>Type</div>
                 <select value={editHol.type||"public"} onChange={e=>setEditHol(p=>({...p,type:e.target.value}))}
                   style={{width:"100%",padding:"9px 12px",borderRadius:8,border:`1px solid ${C.border}`,background:C.bg,color:C.t1,fontSize:13}}>
-                  <option value="national">National</option>
+                  {["national","public"].includes(editHol.type)&&<option value={editHol.type}>{editHol.type==="national"?"National":"Public"} (existing)</option>}
                   <option value="festival">Festival</option>
-                  <option value="public">Public</option>
                   <option value="company">Company</option>
                 </select>
               </div>
@@ -15414,6 +15413,23 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
         ))}
       </div>
 
+      {(isAdmin||isFinance||isManager)&&(()=>{
+        const onLeave=records.filter(r=>r.type==='Leave'&&r.status==='Approved'&&normDate(r.start_date)<=today&&normDate(r.end_date||r.start_date)>=today);
+        const onPerm=records.filter(r=>r.type==='Permission'&&r.status==='Approved'&&normDate(r.start_date)===today);
+        return(
+          <div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:16}}>
+            <div style={{flex:'1 1 280px',background:'#3b82f610',border:'1px solid #3b82f655',borderRadius:12,padding:'12px 16px'}}>
+              <div style={{fontSize:12,fontWeight:800,color:'#3b82f6',textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>🏖 On leave today ({onLeave.length})</div>
+              {onLeave.length?<div style={{display:'flex',flexWrap:'wrap',gap:6}}>{onLeave.map(r=><span key={r.id} style={{fontSize:12,fontWeight:600,color:C.t1,background:'#3b82f618',border:'1px solid #3b82f644',borderRadius:20,padding:'3px 10px'}}>{r.employee_name}{r.leave_type?' · '+r.leave_type:''}</span>)}</div>:<div style={{fontSize:12,color:C.t3}}>Nobody is on approved leave today.</div>}
+            </div>
+            <div style={{flex:'1 1 280px',background:'#0ea5e910',border:'1px solid #0ea5e955',borderRadius:12,padding:'12px 16px'}}>
+              <div style={{fontSize:12,fontWeight:800,color:'#0ea5e9',textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>🕐 Permission today ({onPerm.length})</div>
+              {onPerm.length?<div style={{display:'flex',flexWrap:'wrap',gap:6}}>{onPerm.map(r=><span key={r.id} style={{fontSize:12,fontWeight:600,color:C.t1,background:'#0ea5e918',border:'1px solid #0ea5e944',borderRadius:20,padding:'3px 10px'}}>{r.employee_name}{r.start_time?' · '+fmt12(r.start_time)+' to '+fmt12(r.end_time):''}</span>)}</div>:<div style={{fontSize:12,color:C.t3}}>No approved permissions today.</div>}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ── APPLY TAB ── */}
       {tab==='apply'&&!isAdmin&&(
         <div style={{maxWidth:600}}>
@@ -18460,6 +18476,11 @@ export default function App(){
                             </div>
                           ))}
                         </div>
+                        {(()=>{const wt=pt.reduce((x,t)=>x+(parseFloat(t.det_weight)||0),0);const hr=pt.reduce((x,t)=>x+(parseFloat(t.hours)||0),0);return(
+                          <div style={{marginTop:8,display:"flex",gap:6}}>
+                            <div style={{flex:1,textAlign:"center",background:C.teal+"15",borderRadius:5,padding:"4px 2px"}}><div style={{fontSize:13,fontWeight:800,color:C.teal,lineHeight:1}}>{wt?+wt.toFixed(2):0} T</div><div style={{fontSize:9,color:C.t3,marginTop:1}}>Total weight</div></div>
+                            <div style={{flex:1,textAlign:"center",background:"#8b5cf615",borderRadius:5,padding:"4px 2px"}}><div style={{fontSize:13,fontWeight:800,color:"#8b5cf6",lineHeight:1}}>{hr?+hr.toFixed(1):0} Hrs</div><div style={{fontSize:9,color:C.t3,marginTop:1}}>Total hours</div></div>
+                          </div>);})()}
                         <div style={{marginTop:8,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
                           <div style={{display:"flex",gap:3,flexWrap:"wrap"}}>
                             {assignees.slice(0,4).map(a=><Av key={a} name={a} size={16}/>)}
@@ -18639,6 +18660,13 @@ export default function App(){
                   return rows;
                 });
               })()}</tbody>
+              {activePid&&filtered.length>0&&(()=>{const wt=filtered.reduce((x,t)=>x+(parseFloat(t.det_weight)||0),0);const hr=filtered.reduce((x,t)=>x+(parseFloat(t.hours)||0),0);return(
+                <tfoot><tr><td colSpan={canEdit?(isClient?12:13):(isClient?10:11)} style={{padding:"12px 16px",borderTop:`2px solid ${C.border}`,background:C.bg}}>
+                  <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:18,flexWrap:"wrap",fontSize:13,fontWeight:700}}>
+                    <span style={{color:C.t3,fontSize:11,textTransform:"uppercase",letterSpacing:".06em"}}>Total ({filtered.length} tasks)</span>
+                    <span style={{color:C.teal}}>⚖ Total weight: {wt?+wt.toFixed(2):0} T</span>
+                    <span style={{color:"#8b5cf6"}}>⏱ Total hours: {hr?+hr.toFixed(1):0} Hrs</span>
+                  </div></td></tr></tfoot>);})()}
             </table>
           </div>
           )}
