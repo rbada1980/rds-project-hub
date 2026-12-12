@@ -4302,6 +4302,7 @@ function stateToUrl(v,pid,client,projs=[]){
   if(v==='projects')return'/projects';
   if(v==='billing')return'/billing';
   if(v==='leaves')return'/leaves';
+  if(v==='holidays')return'/holidays';
   if(v==='clientprojects'&&client)return`/clients/${encodeURIComponent(client)}`;
   return'/';
 }
@@ -4321,6 +4322,7 @@ function urlToState(path,projs=[]){
   if(path==='/projects')return{view:'projects',pid:null,client:null};
   if(path==='/billing')return{view:'billing',pid:null,client:null};
   if(path==='/leaves')return{view:'leaves',pid:null,client:null};
+  if(path==='/holidays')return{view:'holidays',pid:null,client:null};
   const pm=path.match(/^\/projects\/([^/]+)$/);
   if(pm){
     const slug=decodeURIComponent(pm[1]);
@@ -4349,6 +4351,7 @@ const VIEW_CRUMB_REGISTRY={
   projects:      {label:'📁 Projects',             href:'/projects'},
   billing:       {label:'💰 Billing',              href:'/billing'},
   leaves:        {label:'🗓 Leaves & Permissions',  href:'/leaves'},
+  holidays:      {label:'🎉 Holiday Calendar',      href:'/holidays'},
   // ↑ ADD NEW PAGES HERE - breadcrumbs will appear automatically
 };
 // ── Breadcrumb ───────────────────────────────────────────────────────────────
@@ -8662,9 +8665,9 @@ function AttendanceAdvanced({users}){
   const [ldng,setLdng]=useState(true);
   const [fEmp,setFEmp]=useState("All");
   const [view,setView]=useState("summary");
-  useEffect(()=>{load();},[range.from,range.to]);
-  async function load(){
-    setLdng(true);
+  useEffect(()=>{load();const id=setInterval(()=>load(true),60000);return()=>clearInterval(id);},[range.from,range.to]);
+  async function load(quiet){
+    if(!quiet)setLdng(true);
     try{
       const from=range.from,to=range.to;
       const{data:a}=await supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:true}).limit(20000);
@@ -8799,7 +8802,7 @@ function AttendanceAdvanced({users}){
           {card("Comp-off",sum("compOff"),"#14b8a6","days earned")}
         </div>
         <div style={{display:"flex",gap:6,marginBottom:10}}>
-          {[["summary","Employee Summary"],["payroll","Payroll"],["daily","Daily Detail"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
+          {[["summary","Employee Summary"],["payroll","Payroll"],["daily","Daily Detail"],["leaves","Leaves & Permissions ("+approvedLR.length+")"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
         </div>
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
           {view==="summary"?(
@@ -8815,6 +8818,22 @@ function AttendanceAdvanced({users}){
                   <td style={td}>{fmtHM(p.brk)}</td><td style={td}>{p.permCnt?p.permCnt+" · "+fmtHM(p.permMin):"-"}</td><td style={td}>{p.compOff||"-"}</td>
                 </tr>))}
                 {!shown.length&&<tr><td colSpan={14} style={{padding:30,textAlign:"center",color:C.t3}}>No employees</td></tr>}
+              </tbody>
+            </table>
+          ):view==="leaves"?(
+            <table style={{width:"100%",borderCollapse:"collapse"}}>
+              <thead><tr style={{background:C.surface}}>{["Employee","Type","Category","From","To","Days / Hours","Time","Reason","Approved by"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {approvedLR.filter(l=>fEmp==="All"||l.employee_name===fEmp).sort((a,b)=>normDate(b.start_date).localeCompare(normDate(a.start_date))).map(l=>(<tr key={l.id} style={{borderBottom:"1px solid "+C.border+"55"}}>
+                  <td style={{...td,fontWeight:600}}>{l.employee_name}</td>
+                  <td style={td}><span style={{fontSize:11,fontWeight:700,color:l.type==="Leave"?"#3b82f6":"#0ea5e9",background:(l.type==="Leave"?"#3b82f6":"#0ea5e9")+"18",borderRadius:6,padding:"2px 8px"}}>{l.type}</span></td>
+                  <td style={td}>{l.type==="Leave"?(l.leave_type||"-"):(l.permission_reason_type||"-")}</td>
+                  <td style={td}>{normDate(l.start_date)}</td><td style={td}>{normDate(l.end_date||l.start_date)}</td>
+                  <td style={td}>{l.type==="Leave"?(Number(l.duration_days)||"-")+" d":(Number(l.duration_hours)||"-")+" h"}</td>
+                  <td style={td}>{l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5):"-"}</td>
+                  <td style={{...td,fontSize:12,color:C.t2,maxWidth:260}}>{l.reason||"-"}</td><td style={td}>{l.approved_by||"-"}</td>
+                </tr>))}
+                {!approvedLR.length&&<tr><td colSpan={9} style={{padding:30,textAlign:"center",color:C.t3}}>No approved leaves or permissions in this period</td></tr>}
               </tbody>
             </table>
           ):view==="payroll"?(
@@ -8858,17 +8877,19 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
   const [ldng,setLdng]=useState(true);
   const [kind,setKind]=useState("OT");
   const [date,setDate]=useState(localDateStr());
-  const [otFrom,setOtFrom]=useState("18:30");
-  const [otTo,setOtTo]=useState("20:30");
+  const [otFrom,setOtFrom]=useState("19:00"); // OT starts from 7 PM onwards
+  const [otTo,setOtTo]=useState("21:00");
   const [logoutT,setLogoutT]=useState("18:30");
+  const [rejectL,setRejectL]=useState(null);
+  const [rejectTxt,setRejectTxt]=useState("");
   const otHours=(()=>{const[a,b]=[otFrom,otTo].map(t=>{const[h,m]=(t||"0:0").split(":").map(Number);return h*60+m;});const d=b>a?b-a:b+1440-a;return +(d/60).toFixed(2);})();
   const [reason,setReason]=useState("");
   const [msg,setMsg]=useState("");
   const canOT=isAdmin||isManager;
   const canCorr=isAdmin||isFinance;
-  useEffect(()=>{load();},[]);
-  async function load(){
-    setLdng(true);
+  useEffect(()=>{load();const id=setInterval(()=>load(true),30000);return()=>clearInterval(id);},[]);
+  async function load(quiet){
+    if(!quiet)setLdng(true);
     const all=await attReqList();
     setReqs(all.filter(l=>l.type==="OT"||l.type==="Correction"));
     try{const from=localDateStr(new Date(Date.now()-45*86400000));const{data}=await supabase.from("attendance").select("*").eq("user_id",me.id).gte("date",from);setAtt((data||[]).map(r=>({...r,date:normDate(r.date)})));}catch(_){}
@@ -8879,6 +8900,7 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
     setMsg("");
     if(!reason.trim()){setMsg("Please enter a reason.");return;}
     if(kind==="OT"&&(!otFrom||!otTo||otFrom===otTo)){setMsg("Enter OT from and to time.");return;}
+    if(kind==="OT"&&otFrom<"19:00"){setMsg("OT can start from 7:00 PM onwards only.");return;}
     if(mine.some(l=>l.type===kind&&l.status==="Pending"&&normDate(l.start_date)===date)){setMsg("A pending "+kind+" request already exists for this date.");return;}
     try{
       await attReqCreate({employee_name:me.name,employee_role:me.role,type:kind,start_date:date,end_date:date,
@@ -8886,9 +8908,8 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
       setReason("");setMsg("✅ Request sent.");load();
     }catch(e){setMsg("❌ "+e.message);}
   }
-  async function decide(l,ok){
+  async function decide(l,ok,note){
     try{
-      const note=ok?null:(window.prompt("Reason for rejecting?")||"Rejected");
       const patch={status:ok?"Approved":"Rejected",approved_by:me.name,approved_at:new Date().toISOString(),rejection_reason:note};
       if(ok&&l.type==="Correction"){
         const d=normDate(l.start_date);
@@ -8913,10 +8934,21 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
     <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{actions?l.employee_name+" · ":""}{normDate(l.start_date)}</td>
     <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{l.type==="OT"?"OT "+(l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5)+" ("+(Number(l.duration_hours)||0)+"h)":(l.duration_hours||"")+"h"):"Logout → "+(l.end_time||"").slice(0,5)}</td>
     <td style={{padding:"8px 12px",fontSize:12,color:C.t2,maxWidth:280}}>{l.reason}</td>
-    <td style={{padding:"8px 12px"}}>{actions?(<span style={{display:"flex",gap:6}}><button onClick={()=>decide(l,true)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#22c55e"}}>Approve</button><button onClick={()=>decide(l,false)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#ef4444"}}>Reject</button></span>):<span style={{fontSize:11,fontWeight:700,color:stC(l.status),background:stC(l.status)+"18",borderRadius:6,padding:"2px 8px"}}>{l.status}{l.approved_by?" · "+l.approved_by:""}</span>}</td>
+    <td style={{padding:"8px 12px"}}>{actions?(<span style={{display:"flex",gap:6}}><button onClick={()=>decide(l,true)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#22c55e"}}>Approve</button><button onClick={()=>{setRejectL(l);setRejectTxt("");}} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#ef4444"}}>Reject</button></span>):<div><span style={{fontSize:11,fontWeight:700,color:stC(l.status),background:stC(l.status)+"18",borderRadius:6,padding:"2px 8px"}}>{l.status}{l.approved_by?" · "+l.approved_by:""}</span>{l.status==="Rejected"&&l.rejection_reason&&<div style={{fontSize:12,color:"#ef4444",marginTop:4}}>Manager remark: {l.rejection_reason}</div>}</div>}</td>
   </tr>);
   return(
     <div>
+      {rejectL&&<div style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:20,width:"min(440px,92vw)"}}>
+          <div style={{fontWeight:700,fontSize:15,color:C.t1,marginBottom:4}}>Reject request</div>
+          <div style={{fontSize:12,color:C.t3,marginBottom:10}}>{rejectL.employee_name} · {normDate(rejectL.start_date)}. Your remark is sent to the employee.</div>
+          <textarea autoFocus rows={3} placeholder="Remark (required)" value={rejectTxt} onChange={e=>setRejectTxt(e.target.value)} style={{...inp,width:"100%",boxSizing:"border-box",resize:"vertical"}}/>
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:12}}>
+            <button onClick={()=>setRejectL(null)} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
+            <button disabled={!rejectTxt.trim()} onClick={async()=>{const l=rejectL;setRejectL(null);await decide(l,false,rejectTxt.trim());}} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ef4444",opacity:rejectTxt.trim()?1:.5}}>Reject and send</button>
+          </div>
+        </div>
+      </div>}
       <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16,marginBottom:16}}>
         <div style={{fontWeight:700,fontSize:14,color:C.t1,marginBottom:4}}>📝 New request</div>
         <div style={{fontSize:12,color:C.t3,marginBottom:10}}>OT counts only after you give a reason and your manager approves. Missed/wrong logout? Ask HR to correct it.</div>
@@ -8924,7 +8956,7 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
           <select value={kind} onChange={e=>setKind(e.target.value)} style={inp}><option value="OT">Overtime (OT) approval</option><option value="Correction">Attendance correction (logout)</option></select>
           <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={inp}/>
           {kind==="OT"?<>
-            <span style={{fontSize:12,color:C.t3}}>From</span><input type="time" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={inp}/>
+            <span style={{fontSize:12,color:C.t3}}>From (7 PM onwards)</span><input type="time" min="19:00" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={inp}/>
             <span style={{fontSize:12,color:C.t3}}>To</span><input type="time" value={otTo} onChange={e=>setOtTo(e.target.value)} style={inp}/>
             <span style={{fontSize:12,color:"#8b5cf6",fontWeight:700}}>{otHours}h</span>
           </>:<input type="time" value={logoutT} onChange={e=>setLogoutT(e.target.value)} style={inp}/>}
@@ -8972,6 +9004,153 @@ function MyMonthCard({me,month,rows}){
       <div style={{fontSize:12,color:s.lateCnt>=3?"#ef4444":C.t3,marginTop:10}}>
         💡 Hint: log in by 9:45 AM. Every 4 late logins in a month = 1 day deducted ({s.lateCnt} so far{s.lateDeduct?", "+s.lateDeduct+" day deducted":""}). Doing OT? Send an OT request with a reason in the Requests tab - OT counts only after approval. A missed logout is closed at 6:30 PM.
       </div>
+    </div>
+  );
+}
+
+// ─── Advanced Holiday Calendar (all roles including clients, read-only) ───
+function HolidayCalendarPage({me}){
+  const today=localDateStr();
+  const [year,setYear]=useState(+today.slice(0,4));
+  const [mon,setMon]=useState(+today.slice(5,7)-1);
+  const [mode,setMode]=useState("month"); // month | year | list
+  const [fType,setFType]=useState("All");
+  const [rows,setRows]=useState([]);
+  const [ldng,setLdng]=useState(true);
+  const [sel,setSel]=useState(null);
+  useEffect(()=>{(async()=>{
+    setLdng(true);
+    try{const{data}=await supabase.from("holidays").select("*").gte("date",year+"-01-01").lte("date",year+"-12-31").order("date");setRows((data||[]).map(h=>({...h,date:normDate(h.date)})));}catch(_){setRows([]);}
+    setLdng(false);
+  })();},[year]);
+  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6"};
+  const tcol=t=>TC[t]||"#64748b";
+  const list=rows.filter(h=>fType==="All"||(h.type||"public")===fType);
+  const byDate={};list.forEach(h=>{(byDate[h.date]=byDate[h.date]||[]).push(h);});
+  const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const pad=n=>String(n).padStart(2,"0");
+  const dayKey=(y,m,d)=>y+"-"+pad(m+1)+"-"+pad(d);
+  const dow=(y,m,d)=>{const x=new Date(y,m,d).getDay();return x===0?6:x-1;}; // Mon=0
+  const dName=ds=>new Date(ds+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"long"});
+  const fmtLong=ds=>new Date(ds+"T12:00:00+05:30").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+  const daysLeft=ds=>Math.round((new Date(ds+"T00:00:00+05:30")-new Date(today+"T00:00:00+05:30"))/86400000);
+  const upcoming=rows.filter(h=>h.date>=today).slice(0,5);
+  const nextH=upcoming[0];
+  const typeCount={};rows.forEach(h=>{const t=h.type||"public";typeCount[t]=(typeCount[t]||0)+1;});
+  const weekdayHols=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x!==0;}).length;
+  // long weekend: holiday on Fri/Mon/Sat next to Sunday, or Saturday+holiday chain
+  const longWeekends=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x===1||x===5||x===6;}).map(h=>h.date);
+  function exportXlsx(){
+    const wb=XLSXS.utils.book_new();
+    const aoa=[["RDS Holiday Calendar "+year],["Generated "+today],["Date","Day","Holiday","Type","Status"],...rows.map(h=>[h.date,dName(h.date),h.name||"",h.type||"public",h.date<today?"Past":daysLeft(h.date)===0?"Today":"In "+daysLeft(h.date)+" days"])];
+    const ws=XLSXS.utils.aoa_to_sheet(aoa);
+    ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:4}},{s:{r:1,c:0},e:{r:1,c:4}}];
+    ws["!cols"]=[{wch:14},{wch:14},{wch:34},{wch:14},{wch:16}];
+    const B={style:"thin",color:{rgb:"D1D5DB"}};const BR={top:B,bottom:B,left:B,right:B};
+    for(let r=0;r<aoa.length;r++)for(let c=0;c<5;c++){
+      const a=XLSXS.utils.encode_cell({r,c});if(!ws[a])ws[a]={t:"s",v:""};
+      if(r===0)ws[a].s={font:{bold:true,sz:16,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"F97316"}},alignment:{vertical:"center"}};
+      else if(r===1)ws[a].s={font:{italic:true,sz:10,color:{rgb:"7C2D12"}},fill:{fgColor:{rgb:"FFEDD5"}}};
+      else if(r===2)ws[a].s={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center"},border:BR};
+      else{const t=aoa[r][3];const colr={national:"DBEAFE",festival:"FEF3C7",public:"DCFCE7",company:"EDE9FE"}[t]||"F3F4F6";ws[a].s={font:{sz:10},fill:{fgColor:{rgb:c===3?colr:(r%2?"FFFFFF":"F8FAFC")}},border:BR,alignment:{horizontal:c===2?"left":"center"}};}
+    }
+    ws["!rows"]=[{hpt:30}];
+    XLSXS.utils.book_append_sheet(wb,ws,"Holidays "+year);
+    XLSXS.writeFile(wb,"RDS_Holiday_Calendar_"+year+".xlsx");
+  }
+  const btn=(on)=>({padding:"6px 14px",borderRadius:8,border:"1px solid "+(on?C.accent:C.border),background:on?C.accent+"22":"transparent",color:on?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer",fontFamily:"inherit"});
+  function monthGrid(y,m,mini){
+    const n=new Date(y,m+1,0).getDate();const lead=dow(y,m,1);
+    const cells=[];for(let i=0;i<lead;i++)cells.push(null);for(let d=1;d<=n;d++)cells.push(d);
+    return(
+      <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:mini?2:6}}>
+        {DOW.map(d=><div key={d} style={{textAlign:"center",fontSize:mini?9:11,fontWeight:700,color:d==="Sun"?"#ef4444":C.t3,padding:mini?"2px 0":"4px 0"}}>{mini?d[0]:d}</div>)}
+        {cells.map((d,i)=>{
+          if(!d)return<div key={"e"+i}/>;
+          const ds=dayKey(y,m,d);const hs=byDate[ds]||[];const isSun=dow(y,m,d)===6;const isToday=ds===today;
+          const c=hs.length?tcol(hs[0].type||"public"):null;
+          return(
+            <div key={ds} onClick={()=>hs.length&&setSel(hs[0])} title={hs.map(h=>h.name).join(", ")}
+              style={{minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:hs.length?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
+              <div style={{fontSize:mini?10:12,fontWeight:isToday||c?800:600,color:isToday?C.accent:isSun?"#ef4444":C.t1}}>{d}</div>
+              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.name}</div>)}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return(
+    <div style={{maxWidth:1100,margin:"0 auto",paddingBottom:40}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:10}}>
+        <div><h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>🎉 Holiday Calendar {year}</h2><p style={{margin:"4px 0 0",fontSize:13,color:C.t2}}>Company holidays, festivals and long weekends</p></div>
+        <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+          <button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button>
+          <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
+            <option value="All">All types</option><option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
+          </select>
+          <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
+        <div style={{flex:"2 1 260px",background:"linear-gradient(135deg,#f9731622,#f59e0b11)",border:"1px solid #f9731655",borderRadius:12,padding:"12px 16px"}}>
+          <div style={{fontSize:11,color:C.t3,fontWeight:700,textTransform:"uppercase"}}>Next holiday</div>
+          {nextH?<><div style={{fontSize:18,fontWeight:800,color:C.t1}}>{nextH.name}</div><div style={{fontSize:12,color:C.t2}}>{fmtLong(nextH.date)} · {dName(nextH.date)} · {daysLeft(nextH.date)===0?"Today":"in "+daysLeft(nextH.date)+" day(s)"}</div></>:<div style={{fontSize:14,color:C.t2,marginTop:4}}>No upcoming holiday this year</div>}
+        </div>
+        {[["Total holidays",rows.length,"#64748b"],["On weekdays",weekdayHols,"#ef4444"],["Long weekends",longWeekends.length,"#14b8a6"],...Object.keys(typeCount).map(t=>[t[0].toUpperCase()+t.slice(1),typeCount[t],tcol(t)])].map(([l,v,c])=>(
+          <div key={l} style={{flex:"1 1 100px",background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:"12px 14px"}}><div style={{fontSize:11,color:C.t3,fontWeight:600}}>{l}</div><div style={{fontSize:22,fontWeight:800,color:c}}>{v}</div></div>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:6,marginBottom:12}}>
+        {[["month","Month"],["year","Full year"],["list","List"]].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
+        <div style={{flex:1}}/>
+        {Object.keys(TC).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
+      </div>
+      {ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:rows.length===0?(
+        <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
+      ):mode==="month"?(
+        <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
+            <button onClick={()=>setMon(m=>m===0?11:m-1)} style={btn(false)}>◀ Prev</button>
+            <b style={{fontSize:16,color:C.t1}}>{MONTHS[mon]} {year}</b>
+            <button onClick={()=>setMon(m=>m===11?0:m+1)} style={btn(false)}>Next ▶</button>
+          </div>
+          {monthGrid(year,mon,false)}
+          <div style={{marginTop:12}}>
+            {list.filter(h=>+h.date.slice(5,7)-1===mon).map(h=>(<div key={h.id||h.date} style={{display:"flex",gap:10,alignItems:"center",padding:"6px 0",borderTop:"1px solid "+C.border+"55",fontSize:13}}>
+              <span style={{width:8,height:8,borderRadius:"50%",background:tcol(h.type||"public")}}/><b style={{color:C.t1,minWidth:92}}>{fmtLong(h.date)}</b><span style={{color:C.t3,minWidth:80}}>{dName(h.date)}</span><span style={{color:C.t1,fontWeight:600}}>{h.name}</span>
+            </div>))}
+          </div>
+        </div>
+      ):mode==="year"?(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(230px,1fr))",gap:12}}>
+          {MONTHS.map((nm,m)=>(<div key={nm} style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:10}}>
+            <div style={{fontWeight:700,fontSize:13,color:C.t1,marginBottom:6,cursor:"pointer"}} onClick={()=>{setMon(m);setMode("month");}}>{nm} <span style={{color:C.t3,fontWeight:600,fontSize:11}}>({list.filter(h=>+h.date.slice(5,7)-1===m).length})</span></div>
+            {monthGrid(year,m,true)}
+          </div>))}
+        </div>
+      ):(
+        <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse"}}>
+            <thead><tr style={{background:C.surface}}>{["Date","Day","Holiday","Type","When"].map(h=><th key={h} style={{padding:"9px 12px",textAlign:"left",color:C.t2,fontWeight:600,fontSize:12,borderBottom:"1px solid "+C.border}}>{h}</th>)}</tr></thead>
+            <tbody>{list.map(h=>(<tr key={h.id||h.date} style={{borderBottom:"1px solid "+C.border+"55",opacity:h.date<today?.55:1}}>
+              <td style={{padding:"8px 12px",fontSize:13,color:C.t1,fontWeight:600}}>{fmtLong(h.date)}</td><td style={{padding:"8px 12px",fontSize:13,color:C.t2}}>{dName(h.date)}</td>
+              <td style={{padding:"8px 12px",fontSize:13,color:C.t1,fontWeight:600}}>{h.name}{longWeekends.includes(h.date)&&<span style={{marginLeft:8,fontSize:10,fontWeight:700,color:"#14b8a6",background:"#14b8a618",borderRadius:6,padding:"1px 6px"}}>long weekend</span>}</td>
+              <td style={{padding:"8px 12px"}}><span style={{fontSize:11,fontWeight:700,color:tcol(h.type||"public"),background:tcol(h.type||"public")+"18",borderRadius:6,padding:"2px 8px"}}>{h.type||"public"}</span></td>
+              <td style={{padding:"8px 12px",fontSize:12,color:C.t3}}>{h.date<today?"Past":daysLeft(h.date)===0?"Today":"in "+daysLeft(h.date)+" days"}</td>
+            </tr>))}</tbody>
+          </table>
+        </div>
+      )}
+      {sel&&<div onClick={()=>setSel(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"2px solid "+tcol(sel.type||"public"),borderRadius:14,padding:22,width:"min(360px,90vw)",textAlign:"center"}}>
+          <div style={{fontSize:30}}>🎉</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
+          <div style={{fontSize:13,color:C.t2}}>{fmtLong(sel.date)} · {dName(sel.date)}</div>
+          <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.type||"public"),background:tcol(sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
+          <button onClick={()=>setSel(null)} style={{...GBtn,marginTop:14,padding:"6px 18px",fontSize:13}}>Close</button>
+        </div>
+      </div>}
     </div>
   );
 }
@@ -9824,16 +10003,6 @@ function AutomatedReports({timeLogs,projects,users,tasks,me,attendance,isAdmin,i
       action:downloadPayrollCsv,actionLabel:"⬇ Download CSV",color:"#059669",
     },
     {
-      icon:"📁",title:"Project Summary",desc:"Monthly breakdown by project - print / PDF",
-      badge:null,badgeClr:"#60a5fa",
-      action:printProjectSummary,actionLabel:"🖨️ Print / PDF",color:"#3b82f6",
-    },
-    {
-      icon:"⚠️",title:"Overtime Report",desc:overtimeCount+" day"+(overtimeCount!==1?"s":"")+">8hrs logged",
-      badge:overtimeCount>0?overtimeCount:null,badgeClr:"#f87171",
-      action:printOvertime,actionLabel:"🖨️ Print / PDF",color:overtimeCount>0?"#ef4444":"#6b7280",
-    },
-    {
       icon:"📊",title:"Employee Summary",desc:"Hours, projects, tasks per person this month",
       badge:null,badgeClr:"#a78bfa",
       action:downloadEmployeeSummary,actionLabel:"⬇ Download CSV",color:"#7c3aed",
@@ -10486,7 +10655,6 @@ function TimesheetApprovals({timeLogs,me,users,isAdmin,isManager,isClient}){
                     <span style={{fontSize:12,color:"#34d399",display:"flex",alignItems:"center",gap:4}}>🔒 Approved by {ts.approved_by} · {new Date(ts.approved_at).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})}</span>
                   )}
                   <div style={{marginLeft:"auto"}}>
-                    <button onClick={e=>{e.stopPropagation();printTs(empName);}} style={{background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"7px 14px",color:C.t2,cursor:"pointer",fontSize:12}}>🖨️ Print / PDF</button>
                   </div>
                 </div>
 
@@ -10762,13 +10930,15 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]]),["attendance","📋","Attendance"]]
-      :[["myatt","🕐","My Attendance"],["attreq","📝","Requests"]];
+      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]])]
+      :isManager
+        ?[["myatt","🕐","My Attendance"],["advatt","📊","Advanced Attendance"],["attreq","📝","Requests"]]
+        :[["myatt","🕐","My Attendance"],["attreq","📝","Requests"]];
 
   const analyticsTabs=isClient
     ?[["scorecards","🏅","Scorecards"]]
     :(isAdmin||isFinance)
-      ?[["scorecards","🏅","Scorecards"],["budget","💰","Budget"],["reports","📤","Reports"],["gamification","🏆","Awards"]]
+      ?[["scorecards","🏅","Scorecards"],...(isAdmin?[]:[["budget","💰","Budget"]]),["reports","📤","Reports"],["gamification","🏆","Awards"]]
       :[["scorecards","🏅","Scorecards"],["gamification","🏆","Awards"]];
 
   const tabs=group==="timings"?timingsTabs:analyticsTabs;
@@ -10842,7 +11012,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── ATTENDANCE TAB (admin/manager full report) ── */
         ):tab==="advatt"?(
-          (isAdmin||isFinance)?<AttendanceAdvanced users={users}/>:null
+          (isAdmin||isFinance||isManager)?<AttendanceAdvanced users={users}/>:null
         ):tab==="attreq"?(
           <AttRequests me={me} users={users} isAdmin={isAdmin} isManager={isManager} isFinance={isFinance}/>
         ):tab==="attendance"?(
@@ -12633,7 +12803,6 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
         </div>
         <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
           <button onClick={()=>setInvoiceModal(null)} style={{...GBtn,padding:"8px 20px"}}>Cancel</button>
-          <button disabled={generatingPdf} onClick={()=>{const args={...invoiceModal,opts:invoiceOpts};setInvoiceModal(null);downloadPdf(args);}} style={{...SBtn,padding:"8px 24px",opacity:generatingPdf?.6:1}}>{generatingPdf?"Generating…":"Download PDF"}</button>
         </div>
       </div>
     </div>
@@ -12777,7 +12946,6 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
             <select value={year} onChange={e=>setYear(e.target.value)} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none"}}>
               {years.map(y=><option key={y} value={y}>{y}</option>)}
             </select>
-            <button onClick={pdfAll} style={{...GBtn,display:"flex",alignItems:"center",gap:5}}>🖨️ Full PDF</button>
             <button onClick={exportExcel} style={{...SBtn,background:C.green,display:"flex",alignItems:"center",gap:5}}>⬇ Excel</button>
           </>}
         </div>
@@ -12842,7 +13010,6 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
                         <td style={{...td2,textAlign:"center"}} onClick={e=>e.stopPropagation()}>
                           <div style={{display:"flex",gap:4,justifyContent:"center"}}>
                             {!isReadOnly&&<button onClick={()=>openEdit("client",cl,cl)} title="Edit client details" style={{...GBtn,padding:"3px 8px",fontSize:11}}>✏️</button>}
-                            {!isReadOnly&&<button onClick={()=>pdfClient(cl)} title="Generate invoice PDF" style={{...GBtn,padding:"3px 8px",fontSize:11}}>📄</button>}
                           </div>
                         </td>
                       </tr>
@@ -14578,7 +14745,7 @@ function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,isFin
 
 // ─── LeavePermissionPage ──────────────────────────────────────────────────────
 function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,today}){
-  const canApprove=isManager||isFinance;
+  const canApprove=isManager; // only the Manager approves/rejects leaves and permissions (HR & Finance is view-only)
   const initTab=isAdmin?'overview':'apply';
   const [tab,setTab]=useState(initTab);
   const [records,setRecords]=useState([]);
@@ -14775,7 +14942,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
 
   const tabs=isAdmin
     ?[['overview','📋','Overview']]
-    :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals']]:[]),(isTeamLeader||canApprove)?['overview','📋','Overview']:null].filter(Boolean);
+    :[['apply','📝','Apply'],['my_requests','📂','My Requests'],...(canApprove?[['approvals','✅','Approvals']]:[]),(isTeamLeader||canApprove||isFinance)?['overview','📋','Overview']:null].filter(Boolean);
 
   return(
     <div style={{padding:'18px 20px',maxWidth:'100%',margin:'0 auto'}}>
@@ -14975,7 +15142,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
       )}
 
       {/* ── OVERVIEW TAB (admin read-only + manager/HR/TL) ── */}
-      {tab==='overview'&&(isAdmin||canApprove||isTeamLeader)&&(
+      {tab==='overview'&&(isAdmin||canApprove||isTeamLeader||isFinance)&&(
         <div>
           {/* Summary cards */}
           {(()=>{
@@ -15026,7 +15193,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <thead>
                   <tr style={{background:C.surface}}>
                     {['Employee','Role','Type','Category','Date(s)','Time','Duration','Reason','Status','Approved By','Approval Date','Rejection Reason'].map(h=><th key={h} style={{padding:'7px 6px',textAlign:'left',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{h}</th>)}
-                    {(!isAdmin&&!isTeamLeader)&&<th style={{padding:'7px 6px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
+                    {(!isAdmin&&!isTeamLeader&&canApprove)&&<th style={{padding:'7px 6px',color:C.t3,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -15044,7 +15211,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t2}}>{r.approved_by||'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.t3,fontSize:11,whiteSpace:'nowrap'}}>{r.approved_at?r.approved_at.slice(0,10):'-'}</td>
                       <td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`,color:C.red,fontSize:11}}>{r.rejection_reason||'-'}</td>
-                      {(!isAdmin&&!isTeamLeader)&&<td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}>
+                      {(!isAdmin&&!isTeamLeader&&canApprove)&&<td style={{padding:'7px 6px',borderBottom:`1px solid ${C.border}22`}}>
                         {r.status==='Pending'&&r.employee_name!==myName&&<div style={{display:'flex',gap:5}}>
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗</button>
@@ -16484,7 +16651,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday Calendar"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -17564,6 +17731,9 @@ export default function App(){
         )}
         {view==="timings"&&!isClient&&(
           <TimingsPage me={me} tasks={tasks} projects={accessibleProjects} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isClient={isClient} isFinance={isFinance}/>
+        )}
+        {view==="holidays"&&(
+          <HolidayCalendarPage me={me}/>
         )}
         {view==="leaves"&&!isClient&&(
           <LeavePermissionPage me={me} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} today={today}/>

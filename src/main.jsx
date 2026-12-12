@@ -27,6 +27,15 @@ class RootBoundary extends Component {
   }
 }
 
+// Printing / PDF-by-print is disabled everywhere (only Excel export is allowed)
+try {
+  window.print = () => {};
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) e.preventDefault(); }, true);
+  const st = document.createElement('style');
+  st.textContent = '@media print{html,body{display:none!important}}';
+  document.head.appendChild(st);
+} catch {}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <RootBoundary>

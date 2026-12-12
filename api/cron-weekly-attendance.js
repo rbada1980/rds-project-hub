@@ -96,6 +96,14 @@ export default async function handler(req, res) {
     const lates = rowsOut.filter((r) => r.late > 0);
     const top = [...rowsOut].sort((a, b) => b.otOk + b.otPend + b.extra - (a.otOk + a.otPend + a.extra))[0];
     const label = `${from} to ${days[5]}`;
+    // Approved leaves / permissions (approved by the Manager) overlapping this week
+    const wkEnd = days[5];
+    const apprList = reqs
+      .filter((l) => (l.type === "Leave" || l.type === "Permission") && l.status === "Approved" && nd(l.end_date || l.start_date) >= from && nd(l.start_date) <= wkEnd)
+      .sort((a, b) => nd(a.start_date).localeCompare(nd(b.start_date)));
+    const apprHtml = apprList.length
+      ? `<p style="font-size:13px;color:#1e40af;margin:10px 0 4px;"><b>Approved leaves and permissions this week:</b></p><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;margin-bottom:8px;">${apprList.map((l) => `<tr><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;"><b>${l.employee_name}</b></td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${l.type === "Leave" ? (l.leave_type || "Leave") + ", " + (Number(l.duration_days) || "") + " day(s)" : "Permission, " + (Number(l.duration_hours) || "") + " h" + (l.start_time ? " (" + String(l.start_time).slice(0, 5) + " to " + String(l.end_time || "").slice(0, 5) + ")" : "")}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;">${nd(l.start_date)}${nd(l.end_date || l.start_date) !== nd(l.start_date) ? " to " + nd(l.end_date) : ""}</td><td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #e5e7eb;color:#6b7280;">approved by ${l.approved_by || "-"}</td></tr>`).join("")}</table>`
+      : `<p style="font-size:13px;color:#6b7280;margin:10px 0;">No approved leaves or permissions this week.</p>`;
     const td = "padding:7px 10px;border-bottom:1px solid #e5e7eb;font-size:12px;text-align:center;";
     const body = rowsOut.map((r, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"}">
       <td style="${td}text-align:left;font-weight:600;color:#111827;">${r.u.name}</td>
@@ -116,6 +124,7 @@ export default async function handler(req, res) {
 <td style="padding:8px 12px;background:#ede9fe;border-radius:8px;font-size:12px;"><b style="font-size:18px;color:#5b21b6;">${fmtHM(tot("otOk"))}</b><br>OT approved</td></tr></table>
 ${absent.length ? `<p style="font-size:13px;color:#991b1b;margin:6px 0;"><b>Absent without approval:</b> ${absent.map((r) => `${r.u.name} (${r.absentDates.join(", ")})`).join("; ")}</p>` : ""}
 ${lates.length ? `<p style="font-size:13px;color:#c2410c;margin:6px 0;"><b>Late logins:</b> ${lates.map((r) => `${r.u.name} (${r.late})`).join(", ")}</p>` : ""}
+${apprHtml}
 ${top && (top.otOk + top.otPend + top.extra) > 0 ? `<p style="font-size:13px;color:#5b21b6;margin:6px 0;"><b>Top OT:</b> ${top.u.name} - ${fmtHM(top.otOk + top.otPend + top.extra)}</p>` : ""}
 <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;margin-top:12px;"><tr>
 <th style="${th}text-align:left;">Employee</th><th style="${th}">Full</th><th style="${th}">Half</th><th style="${th}">Partial</th><th style="${th}">Absent</th><th style="${th}">Late</th><th style="${th}">Working</th><th style="${th}">OT</th><th style="${th}">Extra OT</th><th style="${th}">Permission</th></tr>${body}</table>
