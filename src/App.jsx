@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo, useCallback, createContext, useCo
 import { createClient } from "@supabase/supabase-js";
 import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
+import * as XLSXS from "xlsx-js-style";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -8565,67 +8566,72 @@ async function attReqPatch(id,p){
   const r=await fetch(SUPA_URL+"/rest/v1/leave_requests?id=eq."+id,{method:"PATCH",headers:ATT_HDR,body:JSON.stringify(p)});
   if(!r.ok)throw new Error("Update failed");
 }
-// Month statistics for ONE employee, shared by dashboard, Excel, payroll and "My month" card
-function attMonthStats(u,rows,holSet,reqs,month){
+// Statistics for ONE employee over a date range [from,to], shared by dashboard, Excel, payroll and "My month" card
+function attReqMins(l){
+  if(l.start_time&&l.end_time){const[a,b]=[String(l.start_time).slice(0,5),String(l.end_time).slice(0,5)].map(t=>{const[h,m]=t.split(":").map(Number);return h*60+m;});return b>a?b-a:b+1440-a;}
+  return Math.round((Number(l.duration_hours)||0)*60);
+}
+function attMonthStats(u,rows,holSet,reqs,from,to){
   const today=localDateStr();
-  const [y,m]=month.split("-").map(Number);
-  const n=new Date(y,m,0).getDate();
   const mine={};(rows||[]).filter(r=>r.user_id===u.id).forEach(r=>{mine[normDate(r.date)]=r;});
   const myReq=(reqs||[]).filter(l=>l.employee_name===u.name);
-  // Approved OT = the hours the employee requested (from-to) and the manager approved
-  const otMinBy={};
-  myReq.filter(l=>l.type==="OT"&&l.status==="Approved").forEach(l=>{
-    const d=normDate(l.start_date);
-    let mins=0;
-    if(l.start_time&&l.end_time){const [a,b]=[String(l.start_time).slice(0,5),String(l.end_time).slice(0,5)].map(t=>{const[h,m]=t.split(":").map(Number);return h*60+m;});mins=b>a?b-a:b+1440-a;}
-    else mins=Math.round((Number(l.duration_hours)||0)*60);
-    otMinBy[d]=(otMinBy[d]||0)+mins;
-  });
-  const otOk=new Set(Object.keys(otMinBy));
-  const otDone=new Set();
-  const otAsked=new Set(myReq.filter(l=>l.type==="OT"&&l.status==="Pending").map(l=>normDate(l.start_date)));
-  const s={u,days:[],workingDays:0,full:0,half:0,partial:0,leave:0,apprLeave:0,lateCnt:0,work:0,reg:0,otOk:0,otPending:0,brk:0,permCnt:0,permMin:0,compOff:0,payFrac:0};
-  for(let d=1;d<=n;d++){
-    const ds=month+"-"+String(d).padStart(2,"0");
-    if(ds>today)break;
+  const otMinBy={},otPendBy={},permBy={};
+  myReq.filter(l=>l.type==="OT"&&l.status==="Approved").forEach(l=>{const d=normDate(l.start_date);otMinBy[d]=(otMinBy[d]||0)+attReqMins(l);});
+  myReq.filter(l=>l.type==="OT"&&l.status==="Pending").forEach(l=>{const d=normDate(l.start_date);otPendBy[d]=(otPendBy[d]||0)+attReqMins(l);});
+  myReq.filter(l=>l.type==="Permission"&&l.status==="Approved").forEach(l=>{const d=normDate(l.start_date);permBy[d]=(permBy[d]||0)+Math.round((Number(l.duration_hours)||0)*60);});
+  const apprLeaves=myReq.filter(l=>l.type==="Leave"&&l.status==="Approved");
+  const leaveOn=ds=>apprLeaves.find(l=>normDate(l.start_date)<=ds&&normDate(l.end_date||l.start_date)>=ds);
+  const otDone=new Set(),pendDone=new Set(),lateByMonth={};
+  const s={u,days:[],workingDays:0,full:0,half:0,partial:0,leave:0,apprLeave:0,lateCnt:0,work:0,reg:0,otOk:0,otPending:0,otUnreq:0,extraOT:0,brk:0,permCnt:0,permMin:0,compOff:0,payFrac:0,holidayCnt:0,leaveDates:[]};
+  const end=to>today?today:to;
+  for(let t=new Date(from+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){
+    const ds=localDateStr(t);
+    if(ds>end)break;
     const r=mine[ds];
     const working=attWorkingDay(ds,holSet);
+    const pm=permBy[ds]||0;
     if(!working){
+      if(holSet.has(ds))s.holidayCnt++;
       if(r&&r.login_at){
+        // Sunday / holiday login = extra OT (no approval needed)
         const c=attCalc({...r,date:ds},null,true);
-        const ok=otOk.has(ds);
-        c.otApproved=ok?otMinBy[ds]:0;
-        if(ok){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];otDone.add(ds);if(otMinBy[ds]>=240)s.compOff++;}else s.otPending+=c.otMin;
-        s.days.push({date:ds,rec:r,c,off:true,otStatus:ok?"Approved":otAsked.has(ds)?"Requested":"Not requested"});
+        c.otApproved=c.otMin;
+        s.extraOT+=c.otMin;s.work+=c.otMin;
+        if(c.otMin>=240)s.compOff++;
+        s.days.push({date:ds,rec:r,c,off:true,permMin:pm,otStatus:"Extra OT (Sunday/Holiday)"});
       }
       continue;
     }
     s.workingDays++;
     if(r&&r.login_at){
       const c=attCalc({...r,date:ds});
-      const ok=otOk.has(ds);
+      const ok=otMinBy[ds]!=null;
       c.otApproved=ok?otMinBy[ds]:0;
       if(c.status==="Full Day"){s.full++;s.payFrac+=1;}
       else if(c.status==="Half Day"){s.half++;s.payFrac+=0.5;}
       else if(c.status==="Partial"){s.partial++;s.payFrac+=Math.min(0.49,c.regMin/ATT_RULES.fullNet);}
       else if(c.status==="Working"){s.payFrac+=1;}
-      if(c.lateMin>ATT_RULES.grace)s.lateCnt++;
+      if(c.lateMin>ATT_RULES.grace){s.lateCnt++;const mk=ds.slice(0,7);lateByMonth[mk]=(lateByMonth[mk]||0)+1;}
       s.reg+=c.regMin;s.brk+=c.breakMin;s.work+=c.regMin;
-      if(ok){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];otDone.add(ds);}else if(c.otMin>0)s.otPending+=c.otMin;
-      s.days.push({date:ds,rec:r,c,otStatus:ok?"Approved":c.otMin>0?(otAsked.has(ds)?"Requested":"Not requested"):"-"});
+      let st="-";
+      if(ok){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];otDone.add(ds);st="Approved";}
+      if(otPendBy[ds]){s.otPending+=otPendBy[ds];pendDone.add(ds);if(!ok)st="Awaiting approval";}
+      else if(!ok&&c.otMin>0){s.otUnreq+=c.otMin;st="Not requested";}
+      s.days.push({date:ds,rec:r,c,permMin:pm,otStatus:st});
     }else if(ds===today){
-      s.days.push({date:ds,rec:null,c:{status:"Not Yet",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},otStatus:"-"});
+      s.days.push({date:ds,rec:null,c:{status:"Not Yet",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},permMin:pm,otStatus:"-"});
     }else{
-      const al=myReq.find(l=>l.type==="Leave"&&l.status==="Approved"&&normDate(l.start_date)<=ds&&normDate(l.end_date||l.start_date)>=ds);
-      s.leave++;if(al){s.apprLeave++;s.payFrac+=1;}
-      s.days.push({date:ds,rec:null,c:{status:al?"Leave (Approved)":"Leave",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},otStatus:"-"});
+      const al=leaveOn(ds);
+      s.leave++;if(al){s.apprLeave++;s.payFrac+=1;s.leaveDates.push(ds);}
+      s.days.push({date:ds,rec:null,c:{status:al?"Leave (Approved)":"Leave",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},permMin:pm,leaveType:al?(al.leave_type||"Leave"):"",otStatus:"-"});
     }
   }
-  // approved OT on a day with no attendance row (or not yet counted) still counts
-  Object.keys(otMinBy).forEach(ds=>{if(ds.slice(0,7)===month&&ds<=today&&!otDone.has(ds)){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];}});
-  myReq.filter(l=>l.type==="Permission"&&l.status==="Approved"&&normDate(l.start_date).slice(0,7)===month).forEach(l=>{s.permCnt++;s.permMin+=Math.round((Number(l.duration_hours)||0)*60);});
-  s.lateDeduct=Math.floor(s.lateCnt/4);          // every 4 late logins = 1 day deducted
-  s.halfDeduct=s.half*0.5;                       // each Half Day = 0.5 day leave deducted
+  // approved / pending OT on days not yet counted (no attendance row) still show
+  Object.keys(otMinBy).forEach(ds=>{if(ds>=from&&ds<=end&&!otDone.has(ds)){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];}});
+  Object.keys(otPendBy).forEach(ds=>{if(ds>=from&&ds<=to&&!pendDone.has(ds))s.otPending+=otPendBy[ds];});
+  Object.keys(permBy).forEach(ds=>{if(ds>=from&&ds<=to){s.permCnt++;s.permMin+=permBy[ds];}});
+  s.lateDeduct=Object.values(lateByMonth).reduce((t,c)=>t+Math.floor(c/4),0); // every 4 late logins in a month = 1 day
+  s.halfDeduct=s.half*0.5;
   s.unapprLeave=s.leave-s.apprLeave;
   s.present=s.full+s.half+s.partial;
   s.payable=Math.max(0,+(s.payFrac-s.lateDeduct).toFixed(2));
@@ -8636,32 +8642,43 @@ function attMonthStats(u,rows,holSet,reqs,month){
 // ─── Advanced attendance dashboard (Admin + HR & Finance only) ──────────────
 function AttendanceAdvanced({users}){
   const today=localDateStr();
-  const [month,setMonth]=useState(today.slice(0,7));
+  const [preset,setPreset]=useState("this");
+  const [cFrom,setCFrom]=useState(today.slice(0,8)+"01");
+  const [cTo,setCTo]=useState(today);
+  const range=(()=>{
+    const y=+today.slice(0,4),m=+today.slice(5,7);
+    const ymd=d=>localDateStr(d);
+    if(preset==="last"){return{from:ymd(new Date(y,m-2,1)),to:ymd(new Date(y,m-1,0))};}
+    if(preset==="6m"){return{from:ymd(new Date(y,m-6,1)),to:today};}
+    if(preset==="1y"){return{from:ymd(new Date(y-1,m-1,1)),to:today};}
+    if(preset==="custom"){return{from:cFrom<=cTo?cFrom:cTo,to:cFrom<=cTo?cTo:cFrom};}
+    return{from:today.slice(0,8)+"01",to:ymd(new Date(y,m,0))};
+  })();
+  const month=range.from+"_"+range.to;
   const [rows,setRows]=useState([]);
   const [reqs,setReqs]=useState([]);
   const [hols,setHols]=useState([]);
+  const [holObjs,setHolObjs]=useState([]);
   const [ldng,setLdng]=useState(true);
   const [fEmp,setFEmp]=useState("All");
   const [view,setView]=useState("summary");
-  useEffect(()=>{load();},[month]);
+  useEffect(()=>{load();},[range.from,range.to]);
   async function load(){
     setLdng(true);
     try{
-      const from=month+"-01";
-      const toD=new Date(month+"-01T12:00:00");toD.setMonth(toD.getMonth()+1);toD.setDate(0);
-      const to=localDateStr(toD);
-      const{data:a}=await supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:true}).limit(5000);
+      const from=range.from,to=range.to;
+      const{data:a}=await supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:true}).limit(20000);
       const list=(Array.isArray(a)?a:[]).map(r=>({...r,date:normDate(r.date)}));
       await attAutoCloseStale(list);
       setRows(list.map(r=>(!r.logout_at&&r.date<today&&r.login_at)?{...r,logout_at:attShiftEndIso(r.date)}:r));
-      try{const{data:h}=await supabase.from("holidays").select("*").gte("date",from).lte("date",to);setHols((h||[]).map(x=>normDate(x.date)));}catch(_){setHols([]);}
+      try{const{data:h}=await supabase.from("holidays").select("*").gte("date",from).lte("date",to);setHolObjs(h||[]);setHols((h||[]).map(x=>normDate(x.date)));}catch(_){setHols([]);setHolObjs([]);}
       setReqs(await attReqList());
     }catch(e){setRows([]);}
     setLdng(false);
   }
   const emps=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="HR & Finance");
   const holSet=new Set(hols);
-  const perEmp=emps.map(u=>attMonthStats(u,rows,holSet,reqs,month));
+  const perEmp=emps.map(u=>attMonthStats(u,rows,holSet,reqs,range.from,range.to));
   const shown=fEmp==="All"?perEmp:perEmp.filter(p=>p.u.name===fEmp);
   const sum=k=>shown.reduce((t,p)=>t+(p[k]||0),0);
   // today live
@@ -8671,38 +8688,71 @@ function AttendanceAdvanced({users}){
   const notIn=Math.max(0,emps.length-todayRows.length);
   // ── Alerts ──
   const yd=localDateStr(new Date(Date.now()-86400000));
-  const ydAbsent=(yd.slice(0,7)===month&&attWorkingDay(yd,holSet))?perEmp.filter(p=>p.days.some(d=>d.date===yd&&d.c.status==="Leave")).map(p=>p.u.name):[];
+  const ydAbsent=(yd>=range.from&&yd<=range.to&&attWorkingDay(yd,holSet))?perEmp.filter(p=>p.days.some(d=>d.date===yd&&d.c.status==="Leave")).map(p=>p.u.name):[];
   const lateToday=perEmp.filter(p=>p.days.some(d=>d.date===today&&d.c.lateMin>ATT_RULES.grace)).map(p=>p.u.name+" ("+fmtIstTime(p.days.find(d=>d.date===today).rec.login_at)+")");
   const late4=perEmp.filter(p=>p.lateCnt>=4).map(p=>p.u.name+" ("+p.lateCnt+" lates)");
   const pendOT=reqs.filter(l=>l.type==="OT"&&l.status==="Pending").length;
   const pendCorr=reqs.filter(l=>l.type==="Correction"&&l.status==="Pending").length;
-  function exportXlsx(){
-    const wb=XLSX.utils.book_new();
-    const S=[["Employee","Role","Working Days","Present","Full Days","Half Days","Partial Days","Leave (no login)","Approved Leave","Late Logins (>9:45)","Late Deduction (days)","Working Hours (OT approved only)","Regular Hours","OT Hours Approved","OT Hours Pending","Lunch/Break Hours","Permissions","Permission Hours","Comp-off Days Earned"]];
-    perEmp.forEach(p=>S.push([p.u.name,p.u.role,p.workingDays,p.present,p.full,p.half,p.partial,p.leave,p.apprLeave,p.lateCnt,p.lateDeduct,+(p.work/60).toFixed(2),+(p.reg/60).toFixed(2),+(p.otOk/60).toFixed(2),+(p.otPending/60).toFixed(2),+(p.brk/60).toFixed(2),p.permCnt,+(p.permMin/60).toFixed(2),p.compOff]));
-    const w1=XLSX.utils.aoa_to_sheet(S);w1["!cols"]=S[0].map((_,i)=>({wch:i<2?22:17}));
-    XLSX.utils.book_append_sheet(wb,w1,"Summary "+month);
-    const P=[["Employee","Role","Working Days","Payable Days","LOP Days","Unapproved Leave","Late Deduction (days)","Half-day Deduction (days)","OT Hours (approved)","Permissions (hrs)","Comp-off Days"]];
-    perEmp.forEach(p=>P.push([p.u.name,p.u.role,p.workingDays,p.payable,p.lop,p.unapprLeave,p.lateDeduct,p.halfDeduct,+(p.otOk/60).toFixed(2),+(p.permMin/60).toFixed(2),p.compOff]));
-    const w2=XLSX.utils.aoa_to_sheet(P);w2["!cols"]=P[0].map((_,i)=>({wch:i<2?22:18}));
-    XLSX.utils.book_append_sheet(wb,w2,"Payroll");
-    const D=[["Date","Day","Employee","Status","Login","Logout","Working Hours","Regular Hours","OT Hours","OT Status","Lunch/Break (min)","Late (min)","Early Leave (min)"]];
-    const all=[];perEmp.forEach(p=>p.days.forEach(d=>all.push([d.date,new Date(d.date+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"short"}),p.u.name,d.c.status,d.rec?fmtIstTime(d.rec.login_at):"-",d.rec?fmtIstTime(d.rec.logout_at):"-",+(d.c.workMin/60).toFixed(2),+(d.c.regMin/60).toFixed(2),+(d.c.otMin/60).toFixed(2),d.otStatus,d.c.breakMin,d.c.lateMin,d.c.earlyMin])));
-    all.sort((a,b)=>(a[0]+a[2]).localeCompare(b[0]+b[2]));
-    const w3=XLSX.utils.aoa_to_sheet([D[0],...all]);w3["!cols"]=D[0].map((_,i)=>({wch:i===2?22:15}));
-    XLSX.utils.book_append_sheet(wb,w3,"Daily Detail");
-    const R=[["RDS Attendance Rules"],["Office timing","09:30 AM – 06:30 PM (Mon–Sat; Sunday & company holidays off)"],["Lunch","45 min mandatory (Break button time counts as lunch; if less than 45 min recorded on a 5h+ day, 45 min is applied)"],["Overtime (OT)","Time before 09:30 / after 06:30. Counted ONLY after employee gives a reason and manager approves"],["Full Day","Login by 09:45 and logout at/after 06:15 (15 min grace)"],["Half Day","Net regular hours 4h or more but not a full day (0.5 day)"],["Partial","Less than 4h net – paid by hours"],["Leave","No login on a working day (approved leave = paid)"],["Late login","After 09:45. Every 4 late logins in a month = 1 day deducted"],["Forgot to logout","Open at 11:59 PM → logout set to 06:30 PM that day (no OT)"],["Comp-off","Approved OT of 4h+ on Sunday/holiday = 1 comp-off day"],["Payable days","Full 1 + Half 0.5 + Partial (hours/8.25) + Approved leave − Late deduction. LOP = Working days − Payable"]];
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(R),"Rules");
-    XLSX.writeFile(wb,"RDS_Attendance_"+month+".xlsx");
+  const approvedLR=reqs.filter(l=>(l.type==="Leave"||l.type==="Permission")&&l.status==="Approved"&&normDate(l.end_date||l.start_date)>=range.from&&normDate(l.start_date)<=range.to);
+  // ── Styled Excel (RDS theme) ──
+  const XB={style:"thin",color:{rgb:"D1D5DB"}};
+  const XBORDER={top:XB,bottom:XB,left:XB,right:XB};
+  const XSTAT={"Full Day":["DCFCE7","166534"],"Half Day":["FEF9C3","854D0E"],"Partial":["FFEDD5","9A3412"],"Leave":["FEE2E2","991B1B"],"Leave (Approved)":["DBEAFE","1E40AF"],"Off-day Work":["EDE9FE","5B21B6"],"Working":["E0F2FE","075985"],"Not Yet":["F3F4F6","6B7280"]};
+  function xSheet(title,sub,header,data,widths,colorFn){
+    const nc=header.length;
+    const ws=XLSXS.utils.aoa_to_sheet([[title],[sub],header,...data]);
+    ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:nc-1}},{s:{r:1,c:0},e:{r:1,c:nc-1}}];
+    ws["!cols"]=widths||header.map(()=>({wch:16}));
+    ws["!rows"]=[{hpt:30},{hpt:18},{hpt:36}];
+    ws["!autofilter"]={ref:XLSXS.utils.encode_range({s:{r:2,c:0},e:{r:2+Math.max(1,data.length),c:nc-1}})};
+    for(let r=0;r<data.length+3;r++)for(let c=0;c<nc;c++){
+      const a=XLSXS.utils.encode_cell({r,c});
+      if(!ws[a])ws[a]={t:"s",v:""};
+      if(r===0)ws[a].s={font:{bold:true,sz:16,color:{rgb:"FFFFFF"},name:"Calibri"},fill:{fgColor:{rgb:"F97316"}},alignment:{horizontal:"left",vertical:"center"}};
+      else if(r===1)ws[a].s={font:{italic:true,sz:10,color:{rgb:"7C2D12"},name:"Calibri"},fill:{fgColor:{rgb:"FFEDD5"}},alignment:{horizontal:"left",vertical:"center"}};
+      else if(r===2)ws[a].s={font:{bold:true,sz:11,color:{rgb:"FFFFFF"},name:"Calibri"},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:XBORDER};
+      else{
+        const st={font:{sz:10,name:"Calibri",color:{rgb:"1F2937"}},fill:{fgColor:{rgb:r%2?"FFFFFF":"F8FAFC"}},alignment:{horizontal:c<=(colorFn&&colorFn.leftCols||1)?"left":"center",vertical:"center"},border:XBORDER};
+        const o=colorFn&&colorFn(data[r-3],c);
+        if(o){if(o.fill)st.fill={fgColor:{rgb:o.fill}};st.font={...st.font,color:{rgb:o.color||"1F2937"},bold:!!o.bold};}
+        ws[a].s=st;
+      }
+    }
+    return ws;
   }
-  function copyDigest(){
-    const wk=localDateStr(new Date(Date.now()-6*86400000));
-    const lines=["RDS Weekly Attendance Digest ("+wk+" to "+today+")",""];
-    const topOT=[...perEmp].sort((a,b)=>b.otOk+b.otPending-(a.otOk+a.otPending)).slice(0,3).filter(p=>p.otOk+p.otPending>0).map(p=>p.u.name+" "+fmtHM(p.otOk+p.otPending));
-    perEmp.forEach(p=>{const w=p.days.filter(d=>d.date>=wk);const ab=w.filter(d=>d.c.status==="Leave").length;const lt=w.filter(d=>d.c.lateMin>ATT_RULES.grace).length;if(ab||lt)lines.push("• "+p.u.name+": "+(ab?ab+" absent ":"")+(lt?lt+" late":""));});
-    lines.push("","Top OT: "+(topOT.join(", ")||"-"));
-    navigator.clipboard&&navigator.clipboard.writeText(lines.join("\n"));
-    alert(lines.join("\n")+"\n\n(Copied)");
+  function exportXlsx(){
+    const wb=XLSXS.utils.book_new();
+    const sub="Period "+range.from+" to "+range.to+"  |  Generated "+today+"  |  RDS TechServ";
+    const h=v=>+(v/60).toFixed(2);
+    const S=perEmp.map(p=>[p.u.name,p.u.role,p.workingDays,p.holidayCnt,p.present,p.full,p.half,p.partial,p.leave,p.apprLeave,p.unapprLeave,p.lateCnt,p.lateDeduct,h(p.work),h(p.reg),h(p.otOk),h(p.otPending),h(p.otUnreq),h(p.extraOT),h(p.brk),p.permCnt,h(p.permMin),p.compOff]);
+    XLSXS.utils.book_append_sheet(wb,xSheet("Attendance Summary",sub,["Employee","Role","Working Days","Holidays","Present","Full Days","Half Days","Partial Days","Leave Days (no login)","Approved Leave Days","Unapproved Leave","Late Logins (after 9:45)","Late Deduction (days)","Total Working Hrs","Regular Hrs","OT Approved Hrs","OT Awaiting Approval Hrs","OT Not Requested Hrs","Extra OT Sun/Holiday Hrs","Lunch/Break Hrs","Permissions","Permission Hrs","Comp-off Days"],S,[{wch:22},{wch:16},...Array(21).fill({wch:14})],(row,c)=>{
+      if(c===8&&row[8]>0)return{fill:"FEE2E2",color:"991B1B",bold:true};
+      if(c===9&&row[9]>0)return{fill:"DBEAFE",color:"1E40AF",bold:true};
+      if(c===11&&row[11]>=4)return{fill:"FEE2E2",color:"991B1B",bold:true};
+      if(c===15&&row[15]>0)return{fill:"EDE9FE",color:"5B21B6",bold:true};
+      if(c===18&&row[18]>0)return{fill:"EDE9FE",color:"5B21B6",bold:true};
+      if(c===20&&row[20]>0)return{fill:"E0F2FE",color:"075985",bold:true};
+      return null;}),"Summary");
+    const P=perEmp.map(p=>[p.u.name,p.u.role,p.workingDays,p.payable,p.lop,p.apprLeave,p.unapprLeave,p.lateDeduct,p.halfDeduct,h(p.otOk),h(p.extraOT),h(p.permMin),p.compOff]);
+    XLSXS.utils.book_append_sheet(wb,xSheet("Payroll Sheet",sub,["Employee","Role","Working Days","Payable Days","LOP Days","Approved Leave (paid)","Unapproved Leave","Late Deduction (days)","Half-day Deduction (days)","OT Approved Hrs","Extra OT Sun/Holiday Hrs","Permission Hrs","Comp-off Days"],P,[{wch:22},{wch:16},...Array(11).fill({wch:15})],(row,c)=>{
+      if(c===3)return{fill:"DCFCE7",color:"166534",bold:true};
+      if(c===4&&row[4]>0)return{fill:"FEE2E2",color:"991B1B",bold:true};
+      return null;}),"Payroll");
+    const D=[];
+    perEmp.forEach(p=>p.days.forEach(d=>D.push([d.date,new Date(d.date+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"short"}),p.u.name,d.c.status,d.leaveType||"",d.rec?fmtIstTime(d.rec.login_at):"-",d.rec?fmtIstTime(d.rec.logout_at):"-",h(d.c.workMin),h(d.c.regMin),h(d.c.otMin),d.otStatus,d.permMin?h(d.permMin):"",d.c.breakMin,d.c.lateMin>ATT_RULES.grace?d.c.lateMin:0,d.c.earlyMin])));
+    D.sort((a,b)=>(a[0]+a[2]).localeCompare(b[0]+b[2]));
+    XLSXS.utils.book_append_sheet(wb,xSheet("Daily Attendance Detail",sub,["Date","Day","Employee","Status","Leave Type","Login","Logout","Working Hrs","Regular Hrs","OT Hrs","OT Status","Permission Hrs","Lunch/Break (min)","Late (min)","Early Leave (min)"],D,[{wch:12},{wch:7},{wch:22},{wch:17},{wch:14},{wch:11},{wch:11},...Array(8).fill({wch:14})],(row,c)=>{
+      if(c===3){const x=XSTAT[row[3]];return x?{fill:x[0],color:x[1],bold:true}:null;}
+      if(c===13&&row[13]>0)return{fill:"FFEDD5",color:"9A3412",bold:true};
+      return null;}),"Daily Detail");
+    const LR=approvedLR.map(l=>[l.employee_name,l.type,l.type==="Leave"?(l.leave_type||""):(l.permission_reason_type||""),normDate(l.start_date),normDate(l.end_date||l.start_date),l.type==="Leave"?(Number(l.duration_days)||""):"",l.type==="Permission"?(Number(l.duration_hours)||""):"",l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5):"",l.reason||"",l.approved_by||""]);
+    XLSXS.utils.book_append_sheet(wb,xSheet("Approved Leaves and Permissions",sub,["Employee","Type","Category","From","To","Days","Hours","Time","Reason","Approved By"],LR,[{wch:22},{wch:12},{wch:18},{wch:12},{wch:12},{wch:8},{wch:8},{wch:16},{wch:36},{wch:18}],(row,c)=>c===1?(row[1]==="Leave"?{fill:"DBEAFE",color:"1E40AF",bold:true}:{fill:"E0F2FE",color:"075985",bold:true}):null),"Leaves & Permissions");
+    const HL=holObjs.map(x=>[normDate(x.date),new Date(normDate(x.date)+"T12:00:00+05:30").toLocaleDateString("en-IN",{weekday:"long"}),x.name||"",x.type||""]);
+    XLSXS.utils.book_append_sheet(wb,xSheet("Holidays in Period",sub,["Date","Day","Holiday","Type"],HL,[{wch:14},{wch:14},{wch:30},{wch:14}]),"Holidays");
+    const R=[["Office timing","09:30 AM to 06:30 PM, Monday to Saturday. Sunday and company holidays are off."],["Lunch","45 min mandatory. Break button time counts as lunch; if less than 45 min recorded on a 5h+ day, 45 min is applied."],["Overtime (OT)","Time before 09:30 or after 06:30. Counted only after the employee gives a reason and the manager approves."],["Extra OT","Any login on a Sunday or company holiday is counted as extra OT (no approval needed). 4h or more earns 1 comp-off day."],["Full Day","Login by 09:45 and logout at or after 06:15 (15 min grace)."],["Half Day","Net regular hours 4h or more but not a full day (0.5 day)."],["Partial","Less than 4h net, paid by hours."],["Leave","No login on a working day. Approved leave is paid."],["Late login","After 09:45. Every 4 late logins in a month = 1 day deducted."],["Forgot to logout","Still open at 11:59 PM: logout is set to 06:30 PM that day (no OT)."],["Payable days","Full 1 + Half 0.5 + Partial (hours/8.25) + Approved leave - Late deduction. LOP = Working days - Payable days."]];
+    const wr=xSheet("RDS Attendance Rules",sub,["Rule","Details"],R,[{wch:20},{wch:110}]);
+    XLSXS.utils.book_append_sheet(wb,wr,"Rules");
+    XLSXS.writeFile(wb,"RDS_Attendance_"+range.from+"_to_"+range.to+".xlsx");
   }
   const card=(label,val,color,sub)=>(<div key={label} style={{background:C.card,border:"1px solid "+C.border,borderRadius:10,padding:"12px 16px",flex:"1 1 130px",minWidth:120}}><div style={{fontSize:11,color:C.t3,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>{label}</div><div style={{fontSize:22,fontWeight:800,color}}>{val}</div>{sub&&<div style={{fontSize:11,color:C.t3,marginTop:2}}>{sub}</div>}</div>);
   const alertBox=(color,title,body)=>(<div key={title} style={{background:color+"14",border:"1px solid "+color+"55",borderRadius:10,padding:"10px 14px",marginBottom:8}}><div style={{fontSize:13,fontWeight:700,color}}>{title}</div><div style={{fontSize:12,color:C.t2,marginTop:2}}>{body}</div></div>);
@@ -8714,11 +8764,13 @@ function AttendanceAdvanced({users}){
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,flexWrap:"wrap",gap:8}}>
         <h2 style={{margin:0,fontSize:16,fontWeight:700,color:C.t1}}>📊 Advanced Attendance</h2>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
-          <input type="month" value={month} onChange={e=>setMonth(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none"}}/>
+          <select value={preset} onChange={e=>setPreset(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
+            <option value="this">This month</option><option value="last">Last month</option><option value="6m">Last 6 months</option><option value="1y">Last 1 year</option><option value="custom">Custom dates</option>
+          </select>
+          {preset==="custom"&&<><input type="date" value={cFrom} onChange={e=>setCFrom(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",colorScheme:"dark"}}/><span style={{color:C.t3,fontSize:13}}>to</span><input type="date" value={cTo} onChange={e=>setCTo(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",colorScheme:"dark"}}/></>}
           <select value={fEmp} onChange={e=>setFEmp(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
             <option value="All">All Employees</option>{emps.map(u=><option key={u.id} value={u.name}>{u.name}</option>)}
           </select>
-          <button onClick={copyDigest} style={{...GBtn,padding:"7px 14px",fontSize:13}}>📨 Weekly digest</button>
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
       </div>
@@ -8732,12 +8784,15 @@ function AttendanceAdvanced({users}){
           {card("Working now",onNow,"#3b82f6","today")}
           {card("Logged out",loggedOutToday,"#22c55e","today")}
           {card("Not logged in",notIn,"#f59e0b","today")}
-          {card("Full days",sum("full"),"#22c55e",month)}
+          {card("Full days",sum("full"),"#22c55e",range.from+" to "+range.to)}
           {card("Half days",sum("half"),"#eab308")}
           {card("Partial days",sum("partial"),"#f59e0b")}
           {card("Leave days",sum("leave"),"#ef4444","no login")}
-          {card("Late logins",sum("lateCnt"),"#f97316","−"+sum("lateDeduct")+" day(s)")}
-          {card("OT approved",fmtHM(sum("otOk")),"#8b5cf6","pending "+fmtHM(sum("otPending")))}
+          {card("Approved leave",sum("apprLeave"),"#3b82f6","days (paid)")}
+          {card("Late logins",sum("lateCnt"),"#f97316","-"+sum("lateDeduct")+" day(s)")}
+          {card("OT approved",fmtHM(sum("otOk")),"#8b5cf6","awaiting "+fmtHM(sum("otPending")))}
+          {card("Extra OT",fmtHM(sum("extraOT")),"#a855f7","Sunday/Holiday")}
+          {card("Holidays",holObjs.length,"#64748b","in period")}
           {card("Working hours",fmtHM(sum("work")),"#059669")}
           {card("Lunch/Break",fmtHM(sum("brk")),C.t2)}
           {card("Permissions",sum("permCnt"),"#0ea5e9",fmtHM(sum("permMin")))}
@@ -8749,17 +8804,17 @@ function AttendanceAdvanced({users}){
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
           {view==="summary"?(
             <table style={{width:"100%",borderCollapse:"collapse"}}>
-              <thead><tr style={{background:C.surface}}>{["Employee","Present","Full","Half","Partial","Leave","Late","Working","OT ✓ / pending","Lunch/Break","Permission","Comp-off"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <thead><tr style={{background:C.surface}}>{["Employee","Present","Full","Half","Partial","Leave","Late","Working","OT approved","OT awaiting","Extra OT","Lunch/Break","Permission","Comp-off"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {shown.map(p=>(<tr key={p.u.id} style={{borderBottom:"1px solid "+C.border+"55"}}>
                   <td style={{...td,fontWeight:600}}>{p.u.name}</td><td style={td}>{p.present}/{p.workingDays}</td>
                   <td style={{...td,color:"#22c55e",fontWeight:700}}>{p.full}</td><td style={{...td,color:"#eab308",fontWeight:700}}>{p.half}</td><td style={{...td,color:"#f59e0b",fontWeight:700}}>{p.partial}</td>
                   <td style={{...td,color:p.leave?"#ef4444":C.t3,fontWeight:700}}>{p.leave}{p.apprLeave?" ("+p.apprLeave+" appr.)":""}</td>
                   <td style={{...td,color:p.lateCnt>=4?"#ef4444":C.t1}}>{p.lateCnt}{p.lateDeduct?" (−"+p.lateDeduct+"d)":""}</td>
-                  <td style={{...td,color:"#059669",fontWeight:700}}>{fmtHM(p.work)}</td><td style={{...td,color:"#8b5cf6",fontWeight:700}}>{fmtHM(p.otOk)} / {fmtHM(p.otPending)}</td>
+                  <td style={{...td,color:"#059669",fontWeight:700}}>{fmtHM(p.work)}</td><td style={{...td,color:"#8b5cf6",fontWeight:700}}>{fmtHM(p.otOk)}</td><td style={{...td,color:"#3b82f6"}}>{p.otPending?fmtHM(p.otPending):"-"}</td><td style={{...td,color:"#a855f7"}}>{p.extraOT?fmtHM(p.extraOT):"-"}</td>
                   <td style={td}>{fmtHM(p.brk)}</td><td style={td}>{p.permCnt?p.permCnt+" · "+fmtHM(p.permMin):"-"}</td><td style={td}>{p.compOff||"-"}</td>
                 </tr>))}
-                {!shown.length&&<tr><td colSpan={12} style={{padding:30,textAlign:"center",color:C.t3}}>No employees</td></tr>}
+                {!shown.length&&<tr><td colSpan={14} style={{padding:30,textAlign:"center",color:C.t3}}>No employees</td></tr>}
               </tbody>
             </table>
           ):view==="payroll"?(
@@ -8776,14 +8831,15 @@ function AttendanceAdvanced({users}){
             </table>
           ):(
             <table style={{width:"100%",borderCollapse:"collapse"}}>
-              <thead><tr style={{background:C.surface}}>{["Date","Employee","Status","Login","Logout","Working","OT","OT status","Lunch/Break"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <thead><tr style={{background:C.surface}}>{["Date","Employee","Status","Login","Logout","Working","OT","OT status","Permission","Lunch/Break"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {shown.flatMap(p=>p.days.map(d=>({p,d}))).sort((a,b)=>b.d.date.localeCompare(a.d.date)||a.p.u.name.localeCompare(b.p.u.name)).map(({p,d})=>(<tr key={p.u.id+d.date} style={{borderBottom:"1px solid "+C.border+"55"}}>
                   <td style={{...td,fontWeight:600}}>{d.date}</td><td style={td}>{p.u.name}</td>
-                  <td style={td}><span style={{fontSize:11,fontWeight:700,color:stColor(d.c.status),background:stColor(d.c.status)+"18",border:"1px solid "+stColor(d.c.status)+"44",borderRadius:6,padding:"2px 8px"}}>{d.c.status}</span>{d.c.lateMin>ATT_RULES.grace&&<span style={{marginLeft:6,fontSize:11,color:"#f97316"}}>late</span>}</td>
+                  <td style={td}><span style={{fontSize:11,fontWeight:700,color:stColor(d.c.status),background:stColor(d.c.status)+"18",border:"1px solid "+stColor(d.c.status)+"44",borderRadius:6,padding:"2px 8px"}}>{d.c.status}</span>{d.leaveType&&<span style={{marginLeft:6,fontSize:11,color:C.t3}}>{d.leaveType}</span>}{d.c.lateMin>ATT_RULES.grace&&<span style={{marginLeft:6,fontSize:11,color:"#f97316"}}>late</span>}</td>
                   <td style={td}>{d.rec?fmtIstTime(d.rec.login_at):"-"}</td><td style={td}>{d.rec?fmtIstTime(d.rec.logout_at):"-"}</td>
                   <td style={{...td,color:"#059669",fontWeight:700}}>{d.c.workMin?fmtHM(d.c.workMin):"-"}</td><td style={{...td,color:"#8b5cf6"}}>{d.c.otMin?fmtHM(d.c.otMin):"-"}</td>
-                  <td style={{...td,fontSize:12,color:d.otStatus==="Approved"?"#22c55e":d.otStatus==="Requested"?"#3b82f6":C.t3}}>{d.otStatus}</td>
+                  <td style={{...td,fontSize:12,color:d.otStatus==="Approved"?"#22c55e":d.otStatus==="Awaiting approval"?"#3b82f6":C.t3}}>{d.otStatus}</td>
+                  <td style={{...td,color:"#0ea5e9"}}>{d.permMin?fmtHM(d.permMin):"-"}</td>
                   <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}</td>
                 </tr>))}
               </tbody>
@@ -8900,10 +8956,13 @@ function MyMonthCard({me,month,rows}){
     setReqs(await attReqList());
     try{const{data:h}=await supabase.from("holidays").select("*").gte("date",month+"-01").lte("date",month+"-31");setHols((h||[]).map(x=>normDate(x.date)));}catch(_){}
   })();},[month]);
-  const s=attMonthStats(me,rows.map(r=>({...r,user_id:me.id})),new Set(hols),reqs,month);
+  useEffect(()=>{const id=setInterval(async()=>{setReqs(await attReqList());},30000);return()=>clearInterval(id);},[]);
+  const mFrom=month+"-01";
+  const mTo=localDateStr(new Date(+month.slice(0,4),+month.slice(5,7),0));
+  const s=attMonthStats(me,rows.map(r=>({...r,user_id:me.id})),new Set(hols),reqs,mFrom,mTo);
   const lb=me.leave_balance;
   const left=lb?((lb.annual||0)-(lb.annual_used||0))+((lb.sick||0)-(lb.sick_used||0))+((lb.casual||0)-(lb.casual_used||0)):null;
-  const items=[["Full days",s.full,"#22c55e"],["Half days",s.half,"#eab308"],["Leave (no login)",s.leave,"#ef4444"],["Late logins",s.lateCnt+" / 4",s.lateCnt>=3?"#ef4444":"#f97316"],["OT approved",fmtHM(s.otOk),"#8b5cf6"],["OT awaiting",fmtHM(s.otPending),"#3b82f6"],["Leave balance",left==null?"-":left+" d","#0ea5e9"],["Comp-off",s.compOff,"#14b8a6"]];
+  const items=[["Full days",s.full,"#22c55e"],["Half days",s.half,"#eab308"],["Leave (no login)",s.leave-s.apprLeave,"#ef4444"],["Approved leave",s.apprLeave+" d","#3b82f6"],["Permission",s.permCnt?s.permCnt+" / "+fmtHM(s.permMin):"0","#0ea5e9"],["Late logins",s.lateCnt+" / 4",s.lateCnt>=3?"#ef4444":"#f97316"],["OT approved",fmtHM(s.otOk),"#8b5cf6"],["OT awaiting approval",fmtHM(s.otPending),"#6366f1"],["Extra OT (Sun/Holiday)",fmtHM(s.extraOT),"#a855f7"],["Holidays",s.holidayCnt,"#64748b"],["Leave balance",left==null?"-":left+" d","#0ea5e9"],["Comp-off",s.compOff,"#14b8a6"]];
   return(
     <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16,marginBottom:16}}>
       <div style={{fontWeight:700,fontSize:14,color:C.t1,marginBottom:10}}>📅 My month - {month}</div>
@@ -10703,7 +10762,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]]),["attendance","📋","Attendance"],["capacity","📅","Capacity"]]
+      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]]),["attendance","📋","Attendance"]]
       :[["myatt","🕐","My Attendance"],["attreq","📝","Requests"]];
 
   const analyticsTabs=isClient
@@ -10944,10 +11003,6 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
         /* ── REPORTS TAB ── */
         ):tab==="reports"?(
           <AutomatedReports timeLogs={timeLogs} projects={projects} users={users} tasks={tasks} me={me} attendance={attendance} isAdmin={isAdmin} isManager={isManager} month={month}/>
-
-        /* ── CAPACITY TAB ── */
-        ):tab==="capacity"?(
-          <CapacityPlanner timeLogs={timeLogs} tasks={tasks} projects={projects} users={users} me={me} attendance={attendance} isAdmin={isAdmin} isManager={isManager} month={month}/>
 
         /* ── GAMIFICATION TAB ── */
         ):tab==="gamification"?(
