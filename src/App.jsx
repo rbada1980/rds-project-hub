@@ -1282,7 +1282,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
 function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canMove=true,canDelete=true,selected=false,onSelect=null,selectMode=true,fileCount=0,onFiles=null}){
   const [h,sh]=useState(false),[d,sd]=useState(false);
   return(
-    <div draggable={canMove&&!readonly&&!onSelect} onDragStart={e=>{if(onSelect||!canMove)return;sd(true);e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
+    <div draggable={canMove&&!readonly} onDragStart={e=>{if(!canMove||readonly)return;sd(true);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
       onMouseEnter={()=>sh(true)} onMouseLeave={()=>sh(false)}
       style={{background:selected?C.accent+"18":C.card,border:`1px solid ${selected?C.accent:h?C.border:C.surface}`,borderRadius:10,padding:"12px 14px",marginBottom:8,cursor:"default",opacity:d?.4:1,boxShadow:h?"0 4px 16px #00000050":"none",borderLeft:`3px solid ${selected?C.accent:project?.color||C.accent}`,transition:"all .15s",position:"relative"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -1308,7 +1308,7 @@ function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canMove
           {task.assignee?<Av name={task.assignee} size={22}/>:<span style={{fontSize:10,color:C.yellow}}>Unassigned</span>}
         </div>
       </div>
-      {canMove&&!readonly&&!onSelect&&<MobileKMove task={task} onDrop={onDrop}/>}
+      {canMove&&!readonly&&<MobileKMove task={task} onDrop={onDrop}/>}
     </div>
   );
 }
@@ -1333,8 +1333,8 @@ function KCol({status,tasks,projects,onEdit,onDelete,onDrop,onDuplicate,canEditF
   const [ov,so]=useState(false);
   const selectMode=!!onToggleTask;
   return(
-    <div className="rds-kcol" onDragOver={e=>{if(selectMode||!canMove)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
-      onDrop={e=>{if(selectMode||!canMove)return;e.preventDefault();so(false);onDrop(e.dataTransfer.getData("tid"),status);}}
+    <div className="rds-kcol" onDragOver={e=>{if(!canMove)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
+      onDrop={e=>{if(!canMove)return;e.preventDefault();so(false);const tid=e.dataTransfer.getData("tid");if(tid)onDrop(tid,status);}}
       style={{minWidth:220,flex:1,background:ov?C.surface+"88":"transparent",border:`2px dashed ${ov?getStatusColor(status):C.border}`,borderRadius:12,padding:12,transition:"all .15s"}}>
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
         <div style={{width:8,height:8,borderRadius:"50%",background:getStatusColor(status)}}/>
