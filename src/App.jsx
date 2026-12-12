@@ -18025,6 +18025,21 @@ export default function App(){
             })()}
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
               <h2 style={{margin:0,fontSize:16,fontWeight:700,color:C.t1}}>Projects Overview</h2>
+              {(()=>{
+                const ids=new Set(accessibleProjects.filter(p=>{
+                  if(dashClient!=="All"&&(p.client||"Unassigned")!==dashClient)return false;
+                  if(dashProject!=="All"&&p.id!==dashProject)return false;
+                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.assignee===dashUser))return false;
+                  if(dashTask!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.id===dashTask))return false;
+                  if(dashStatus!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&(dashStatus==="Not Yet Started"?(t.status==="Not Yet Started"||t.status==="To Be Started"):t.status===dashStatus)))return false;
+                  return true;}).map(p=>p.id));
+                let w=0,h=0;tasks.forEach(t=>{if(ids.has(t.project_id)){w+=parseFloat(t.det_weight)||0;h+=parseFloat(t.hours)||0;}});
+                return(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",flex:1,justifyContent:"center"}}>
+                  {dashClient!=="All"&&<span style={{fontSize:11,color:C.t3,fontWeight:600}}>{dashClient}:</span>}
+                  <span style={{background:C.teal+"18",border:`1px solid ${C.teal}55`,color:C.teal,borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⚖ Total weight: {w?+w.toFixed(2):0} T</span>
+                  <span style={{background:"#8b5cf618",border:"1px solid #8b5cf655",color:"#8b5cf6",borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⏱ Total hours: {h?+h.toFixed(1):0} Hrs</span>
+                </div>);
+              })()}
               {canEdit&&<GmailSelect selectedCount={selProjects.size} total={accessibleProjects.length} label="Select Projects"
                 onSelectAll={()=>{setBSO(true);setSelProjs(new Set(accessibleProjects.map(p=>p.id)));}}
                 onSelectNone={()=>{setSelProjs(new Set());setBSO(false);}}/>}
@@ -18371,6 +18386,9 @@ export default function App(){
             });
             filteredProjs.sort((a,b)=>rank.get(a.id)-rank.get(b.id));
           }
+          const _pIds=new Set(filteredProjs.map(p=>p.id));let _tw=0,_th=0;
+          tasks.forEach(t=>{if(_pIds.has(t.project_id)){_tw+=parseFloat(t.det_weight)||0;_th+=parseFloat(t.hours)||0;}});
+          const TotChips=(wt,hr,label)=>(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>{label&&<span style={{fontSize:11,color:C.t3,fontWeight:600}}>{label}</span>}<span style={{background:C.teal+"18",border:`1px solid ${C.teal}55`,color:C.teal,borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⚖ Total weight: {wt?+wt.toFixed(2):0} T</span><span style={{background:"#8b5cf618",border:"1px solid #8b5cf655",color:"#8b5cf6",borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⏱ Total hours: {hr?+hr.toFixed(1):0} Hrs</span></div>);
           const projTotalPages=Math.max(1,Math.ceil(filteredProjs.length/PROJ_PAGE_SIZE));
           const safeProjPage=Math.min(projPage,projTotalPages-1);
           const projPageStart=safeProjPage*PROJ_PAGE_SIZE;
@@ -18383,6 +18401,7 @@ export default function App(){
                   <h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>📁 Projects</h2>
                   <span style={{background:C.accent+"22",color:C.accent,border:`1px solid ${C.accent}44`,borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:700}}>{filteredProjs.length} / {accessibleProjects.length}</span>
                 </div>
+                <div style={{flex:1,display:"flex",justifyContent:"center"}}>{TotChips(_tw,_th,filterClient!=="All"?filterClient+":":"All filtered projects:")}</div>
                 {canEdit&&<button onClick={()=>spm(true)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.green,borderColor:C.green}}>＋ New Project</button>}
               </div>
               {/* Advanced Filter Bar */}
