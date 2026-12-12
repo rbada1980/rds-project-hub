@@ -2125,6 +2125,44 @@ app.get(/.*/, (req, res) => {
 });
 
 // ══════════════════════════════════════════════════════════════
+// ATTENDANCE — 11:59 PM auto-close (employee forgot to click Out)
+// Open session at 23:59 IST (or any older open session) → logout = 18:30 IST of that day, no OT.
+// Rules mirror attCalc() in App.jsx: office 09:30–18:30, lunch 45 min mandatory.
+// ══════════════════════════════════════════════════════════════
+async function closeForgottenAttendance(label) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, date::text AS d, login_at, COALESCE(total_break_minutes,0) AS brk
+         FROM attendance WHERE logout_at IS NULL AND login_at IS NOT NULL
+          AND date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date`);
+    const nowIst = new Date(Date.now() + 330 * 60000);
+    const todayIst = nowIst.toISOString().slice(0, 10);
+    const minsIst = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+    let n = 0;
+    for (const r of rows) {
+      const d = String(r.d).slice(0, 10);
+      if (d === todayIst && minsIst < 23 * 60 + 59) continue; // today's session stays open until 23:59
+      const base = new Date(d + "T00:00:00+05:30").getTime();
+      const li = Math.round((new Date(r.login_at).getTime() - base) / 60000);
+      const lo = Math.max(li, 1110);
+      const logoutIso = lo === 1110 ? new Date(base + 1110 * 60000).toISOString() : new Date(r.login_at).toISOString();
+      const span = lo - li;
+      const brk = span >= 300 ? Math.max(Number(r.brk), 45) : Math.min(Number(r.brk), span);
+      const otBefore = Math.max(0, Math.min(lo, 570) - li);
+      const otAfter = Math.max(0, lo - Math.max(li, 1110));
+      const reg = Math.max(0, Math.min(lo, 1110) - Math.max(li, 570) - brk);
+      await pool.query(
+        `UPDATE attendance SET logout_at=$1, total_work_minutes=$2, total_break_minutes=$3 WHERE id=$4`,
+        [logoutIso, reg + otBefore + otAfter, brk, r.id]);
+      n++;
+    }
+    if (n) console.log(`🕛 Attendance auto-close (${label}): ${n} forgotten session(s) set to 6:30 PM`);
+  } catch (e) { console.warn("Attendance auto-close failed:", e.message); }
+}
+cron.schedule("59 23 * * *", () => closeForgottenAttendance("11:59 PM"), { timezone: "Asia/Kolkata" });
+setTimeout(() => closeForgottenAttendance("startup"), 20000);
+
+// ══════════════════════════════════════════════════════════════
 // START — HTTPS on 8443 (primary); HTTP fallback on 3000 if no cert
 // ══════════════════════════════════════════════════════════════
 
@@ -2134,6 +2172,43 @@ const HTTPS_PORT = 8443;
 const BIND_HOST = fs.existsSync(path.join(__dirname, "lan-gate.on")) ? "127.0.0.1" : "0.0.0.0";
 const certPath   = path.join(__dirname, "certs", "cert.pem");
 const keyPath    = path.join(__dirname, "certs",  "key.pem");
+
+// ── Attendance auto-close: session still open at 11:59 PM IST → logout = 6:30 PM that day (no OT) ──
+const ATT_CLOSE_SQL = `
+WITH o AS (
+  SELECT id, login_at, COALESCE(total_break_minutes,0) AS brk,
+    ((date::date::timestamp + time '18:30') AT TIME ZONE 'Asia/Kolkata') AS e,
+    ((date::date::timestamp + time '09:30') AT TIME ZONE 'Asia/Kolkata') AS s
+  FROM attendance
+  WHERE logout_at IS NULL AND login_at IS NOT NULL
+    AND date::date <= (now() AT TIME ZONE 'Asia/Kolkata')::date
+), c AS (
+  SELECT id, login_at, brk, e, s, GREATEST(login_at, e) AS lo FROM o
+), m AS (
+  SELECT id, lo, e, s, login_at,
+    EXTRACT(EPOCH FROM (lo - login_at))/60 AS span, brk FROM c
+), r AS (
+  SELECT id, lo,
+    CASE WHEN span >= 300 THEN GREATEST(brk,45) ELSE LEAST(brk, span) END AS b,
+    GREATEST(0, EXTRACT(EPOCH FROM (LEAST(lo,e) - GREATEST(login_at,s)))/60) AS regspan,
+    GREATEST(0, EXTRACT(EPOCH FROM (LEAST(lo,s) - login_at))/60) AS otb
+  FROM m
+)
+UPDATE attendance a
+SET logout_at = r.lo,
+    total_break_minutes = ROUND(r.b)::int,
+    total_work_minutes = FLOOR(GREATEST(0, r.regspan - r.b) + r.otb)::int
+FROM r WHERE a.id = r.id`;
+async function closeForgottenAttendance(tag, includeToday = true) {
+  try {
+    const r = await pool.query(includeToday ? ATT_CLOSE_SQL : ATT_CLOSE_SQL.replace("date::date <= (now()", "date::date < (now()"));
+    if (r.rowCount) console.log(`🕛 Attendance auto-close (${tag}): ${r.rowCount} forgotten session(s) set to 6:30 PM`);
+  } catch (e) { console.warn("Attendance auto-close failed:", e.message); }
+}
+function startAttendanceAutoClose() {
+  cron.schedule("59 23 * * *", () => closeForgottenAttendance("11:59 PM"), { timezone: "Asia/Kolkata" });
+  setTimeout(() => closeForgottenAttendance("startup", false), 20000);
+}
 
 if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
   try {
@@ -2150,6 +2225,7 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
       cron.schedule("0 2 * * *", () => doSync("2AM"), { timezone: "Asia/Kolkata" });
       console.log("🔄 Auto-sync: every 60s + on-write (500ms debounce) + 2:00 AM IST daily\n");
       setTimeout(() => doSync("startup"), 30000);
+      startAttendanceAutoClose();
     });
   } catch (e) {
     console.error("HTTPS failed:", e.message);
@@ -2162,5 +2238,6 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
     console.log(`\nRun 'node generate-cert.cjs' to enable HTTPS on :${HTTPS_PORT}`);
     console.log(`📦 Database: rds_local (PostgreSQL 16)`);
     console.log(`📁 Uploads:  ${UPLOAD_DIR}\n`);
+    startAttendanceAutoClose();
   });
 }
