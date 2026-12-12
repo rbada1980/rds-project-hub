@@ -1,6 +1,6 @@
 // email-notifications/notifications.js
 // ─────────────────────────────────────────────────────────────────────────────
-// RDS Project Hub — React Notification Utility
+// RDS Project Hub - React Notification Utility
 // Calls your Supabase Edge Function to send emails.
 // Import this into App.jsx and call notify() at the right event points.
 //
@@ -21,7 +21,7 @@ const NOTIFY_URL  = `${SUPA_URL}/functions/v1/notify`;
 
 /**
  * Send an email notification via the Supabase Edge Function.
- * Fails silently — never breaks the main app flow.
+ * Fails silently - never breaks the main app flow.
  *
  * @param {"task_completed"|"status_change"|"deadline"|"task_assigned"} type
  * @param {Object} data   - Payload fields (see each notify* helper below)
@@ -42,14 +42,14 @@ export async function notify(type, data) {
       },
       body: JSON.stringify({ type, data: { ...data, recipientEmail: data.recipientEmail || ADMIN_EMAIL } }),
     });
-    // Fire-and-forget — don't await result in most cases
+    // Fire-and-forget - don't await result in most cases
   } catch {
-    // Silently ignore — email failure must never interrupt task saves
+    // Silently ignore - email failure must never interrupt task saves
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Convenience wrappers — pass these directly to notify() in App.jsx
+// Convenience wrappers - pass these directly to notify() in App.jsx
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**

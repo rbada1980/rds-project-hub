@@ -121,7 +121,7 @@ html, body, #root {
   overflow: hidden;
 }
 
-/* Date/time input — force white calendar icon on dark-themed app */
+/* Date/time input - force white calendar icon on dark-themed app */
 input[type="date"],
 input[type="time"],
 input[type="datetime-local"],
@@ -130,7 +130,7 @@ input[type="week"] {
   color-scheme: dark;
 }
 
-/* Chat message list — scrollable but no visible scrollbar */
+/* Chat message list - scrollable but no visible scrollbar */
 .rds-msg-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;

@@ -1,4 +1,4 @@
-// RDS Project Hub — Service Worker
+// RDS Project Hub - Service Worker
 // Web Push notifications for ALL browsers (Chrome, Firefox, Edge, Safari 16.4+)
 
 self.addEventListener("install", () => self.skipWaiting());

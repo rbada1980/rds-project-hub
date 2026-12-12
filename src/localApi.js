@@ -1,5 +1,5 @@
 // ============================================================
-// localApi.js — Drop-in Supabase replacement for local LAN mode
+// localApi.js - Drop-in Supabase replacement for local LAN mode
 // Used when app runs at http://192.168.0.159:3000
 // Mirrors the Supabase JS client API: .from().select().eq()...
 // ============================================================
@@ -25,7 +25,7 @@ class QueryBuilder {
   select(cols = "*") {
     this._columns = cols;
     if (this._op === "select") this._op = "select";
-    // else: write op already set — .select() just means "return data" (which we always do)
+    // else: write op already set - .select() just means "return data" (which we always do)
     return this;
   }
   insert(data)       { this._op = "insert"; this._data = data; return this; }
@@ -130,7 +130,7 @@ function createSSEChannel(base) {
           } catch {}
         };
         source.onerror = () => {
-          // Browser auto-reconnects EventSource on error — no manual retry needed
+          // Browser auto-reconnects EventSource on error - no manual retry needed
         };
       } catch {}
       return ch;
@@ -165,7 +165,7 @@ export function createLocalClient(base = "") {
       }
     },
 
-    // Storage stubs — file uploads use dedicated fetch calls in App.jsx
+    // Storage stubs - file uploads use dedicated fetch calls in App.jsx
     storage: {
       from: () => ({
         upload:       async () => ({ error: null }),

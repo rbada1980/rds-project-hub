@@ -67,7 +67,7 @@ const getStatusColor=s=>STATUS_CLR[s]||C.t3;
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
 // Task is effectively done if DB status is Done/Completed OR both detailer+checker are done (auto-computed Completed)
 const isTaskDone=t=>isDone(t.status)||(isDone(t.detailer_status)&&isDone(t.checker_status));
-// Due date urgency badge — returns {text, color, bg} or null (null = no badge needed)
+// Due date urgency badge - returns {text, color, bg} or null (null = no badge needed)
 const getDueBadge=(due_date,today,status,t)=>{
   if(!due_date||isDone(status)||status==="On Hold"||(t&&isTaskDone(t)))return null;
   const dd=String(due_date).slice(0,10);
@@ -368,7 +368,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const [saveErr,setSaveErr]=useState("");
   const touch=k=>setTouched(p=>{const n=new Set(p);n.add(k);return n;});
   function touchAll(){setTouched(new Set(['client','project_id','title','drawing_number','assignee','detailer','detailer_status','checker','checker_status','client_sub_date']));}
-  // Reset form whenever the task being edited changes — fetch fresh data from DB if editing
+  // Reset form whenever the task being edited changes - fetch fresh data from DB if editing
   useEffect(()=>{
     setTouched(new Set());
     function applyTask(t){
@@ -469,7 +469,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
     if(initial.id&&isDone(initial.status)&&!isDone(autoSt)){alert("⛔ Completed tasks cannot have their status changed.");return;}const finalSt=autoSt;onSave({...f,status:finalSt,assignee:f.assignee||"",custName:"",tags:f.tags.split(",").map(t=>t.trim()).filter(Boolean)});}
     return(
       <button onClick={handleSave}
-        title={clientLocked?"🔒 Locked — client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
+        title={clientLocked?"🔒 Locked - client has reviewed this task":!isDirty?"No changes to save":invalid?"Fill required fields to save":""}
         style={{...SBtn,opacity:isHighlighted?1:0.5,cursor:isHighlighted?"pointer":"default",
           boxShadow:isHighlighted?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",
           transition:"opacity 0.2s,box-shadow 0.2s",
@@ -585,9 +585,9 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
         const dIP=f.detailer_status==="In Progress";
         const cIP=f.checker_status==="In Progress";
         const steps=[
-          {icon:"👤",label:"Assigned",sublabel:f.assignee||"—",done:!!f.assignee,active:!!f.assignee&&!dIP&&!dDone,color:"#3b82f6"},
-          {icon:"✏️",label:"Detailing",sublabel:f.detailer||(f.assignee?"Waiting…":"—"),done:dDone,active:dIP,color:"#14b8a6"},
-          {icon:"✅",label:"QC Check",sublabel:f.checker||(dDone?"Waiting…":"—"),done:cDone,active:cIP||(dDone&&!cDone),color:"#8b5cf6"},
+          {icon:"👤",label:"Assigned",sublabel:f.assignee||"-",done:!!f.assignee,active:!!f.assignee&&!dIP&&!dDone,color:"#3b82f6"},
+          {icon:"✏️",label:"Detailing",sublabel:f.detailer||(f.assignee?"Waiting…":"-"),done:dDone,active:dIP,color:"#14b8a6"},
+          {icon:"✅",label:"QC Check",sublabel:f.checker||(dDone?"Waiting…":"-"),done:cDone,active:cIP||(dDone&&!cDone),color:"#8b5cf6"},
           {icon:"🎉",label:"Complete",sublabel:cDone?"All done!":"Pending",done:cDone,active:false,color:"#22c55e"},
         ];
         return(
@@ -606,7 +606,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
                 </div>
               ))}
             </div>
-            {dDone&&!cDone&&<div style={{marginTop:10,fontSize:11,background:"#8b5cf618",border:"1px solid #8b5cf644",borderRadius:7,padding:"7px 12px",color:"#8b5cf6",fontWeight:600}}>⚡ Detailing complete — awaiting QC Check.</div>}
+            {dDone&&!cDone&&<div style={{marginTop:10,fontSize:11,background:"#8b5cf618",border:"1px solid #8b5cf644",borderRadius:7,padding:"7px 12px",color:"#8b5cf6",fontWeight:600}}>⚡ Detailing complete - awaiting QC Check.</div>}
           </div>
         );
       })()}
@@ -857,7 +857,7 @@ function ClientsModal({clients,users,tasks,projects,onAdd,onEdit,onDelete,onSave
                       const cProjects=(projects||[]).filter(p=>(p.client||"").toLowerCase()===(c.name||"").toLowerCase());
                       const cTasks=(tasks||[]).filter(t=>(t.client||"").toLowerCase()===(c.name||"").toLowerCase());
                       const total=cProjects.length+cTasks.length;
-                      if(total>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${cProjects.length} project(s) and ${cTasks.length} task(s) — cannot delete`}>🔒 {cProjects.length}P {cTasks.length}T</span>;
+                      if(total>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${cProjects.length} project(s) and ${cTasks.length} task(s) - cannot delete`}>🔒 {cProjects.length}P {cTasks.length}T</span>;
                       return<IBtn icon="🗑" title="Delete" color={C.red} onClick={()=>{if(window.confirm(`Delete client "${c.name}"?`))onDelete(c.id);}}/>;
                     })()}
                   </div>
@@ -1039,7 +1039,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
             {selUsers.size>0&&(
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,padding:"8px 14px",background:C.accent+"18",border:`1px solid ${C.accent}44`,borderRadius:8}}>
                 <span style={{fontSize:13,fontWeight:700,color:C.accent}}>{selUsers.size} selected</span>
-                {(()=>{const selArr=[...selUsers];const hasTaskIds=selArr.filter(id=>{const u=users.find(x=>x.id===id);if(!u)return false;return(tasks||[]).some(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);});const safeIds=selArr.filter(id=>!hasTaskIds.includes(id));return safeIds.length>0?<button onClick={async()=>{if(!window.confirm(`Delete ${safeIds.length} employee(s) with no tasks? This cannot be undone.`))return;for(const id of safeIds)await onDelete(id);setSU(new Set());}} style={{background:C.red+"22",color:C.red,border:`1px solid ${C.red}44`,borderRadius:7,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🗑 Delete ({safeIds.length}){hasTaskIds.length>0?` · ${hasTaskIds.length} skipped (have tasks)`:""}</button>:<span style={{fontSize:12,color:C.t3}}>Selected employees have tasks — cannot delete</span>;})()}
+                {(()=>{const selArr=[...selUsers];const hasTaskIds=selArr.filter(id=>{const u=users.find(x=>x.id===id);if(!u)return false;return(tasks||[]).some(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);});const safeIds=selArr.filter(id=>!hasTaskIds.includes(id));return safeIds.length>0?<button onClick={async()=>{if(!window.confirm(`Delete ${safeIds.length} employee(s) with no tasks? This cannot be undone.`))return;for(const id of safeIds)await onDelete(id);setSU(new Set());}} style={{background:C.red+"22",color:C.red,border:`1px solid ${C.red}44`,borderRadius:7,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🗑 Delete ({safeIds.length}){hasTaskIds.length>0?` · ${hasTaskIds.length} skipped (have tasks)`:""}</button>:<span style={{fontSize:12,color:C.t3}}>Selected employees have tasks - cannot delete</span>;})()}
                 <button onClick={()=>setSU(new Set())} style={{background:"transparent",color:C.t2,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 10px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>✕ Clear</button>
               </div>
             )}
@@ -1067,7 +1067,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
                   {(()=>{
                     if(u.id===currentUser.id||u.username===SUPER_ADMIN)return<span style={{fontSize:18,opacity:0.3}} title="Protected">🔒</span>;
                     const uTasks=(tasks||[]).filter(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);
-                    if(uTasks.length>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) — cannot delete`}>🔒 {uTasks.length} tasks</span>;
+                    if(uTasks.length>0)return<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) - cannot delete`}>🔒 {uTasks.length} tasks</span>;
                     return<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"? This cannot be undone."))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>;
                   })()}
                 </div>
@@ -1102,7 +1102,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
                   </div>
                   <Bdg color={C.teal}>Client</Bdg>
                   <button onClick={e=>{e.stopPropagation();startEdit(u);}} style={{background:C.blue,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit",whiteSpace:"nowrap"}}>✏️ Edit</button>
-                  {(()=>{const uTasks=(tasks||[]).filter(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);return uTasks.length>0?<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) — cannot delete`}>🔒 {uTasks.length} tasks</span>:<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"? This cannot be undone."))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>;})()}
+                  {(()=>{const uTasks=(tasks||[]).filter(t=>t.assignee===u.name||t.assignee===u.username||t.detailer===u.name||t.detailer===u.username||t.checker===u.name||t.checker===u.username);return uTasks.length>0?<span style={{fontSize:11,color:C.t3,padding:"7px 10px",whiteSpace:"nowrap"}} title={`Has ${uTasks.length} task(s) - cannot delete`}>🔒 {uTasks.length} tasks</span>:<button onClick={e=>{e.stopPropagation();if(window.confirm("Delete "+u.name+"? This cannot be undone."))onDelete(u.id);}} style={{background:C.red,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>🗑</button>;})()}
                 </div>
               ))}
             </div>
@@ -2182,7 +2182,7 @@ function WorkAnniversaryBanner({me,users,today}){
               <span style={{fontSize:9,fontWeight:800,color:TEAL}}>{ordinal(y)}</span>
             </div>
             <div style={{flex:1,minWidth:160}}>
-              <div style={{fontSize:13,fontWeight:700,color:TEAL}}>{"🗓️ Tomorrow — "+u.name+"'s "+ordinal(y)+" Work Anniversary!"}</div>
+              <div style={{fontSize:13,fontWeight:700,color:TEAL}}>{"🗓️ Tomorrow - "+u.name+"'s "+ordinal(y)+" Work Anniversary!"}</div>
               <div style={{fontSize:12,color:C.t2,marginTop:2}}>{u.role+" · Wish them tomorrow! 🥂"}</div>
             </div>
             <div style={{fontSize:11,fontWeight:600,color:TEAL,background:TEAL+"15",borderRadius:8,padding:"5px 12px",border:`1px solid ${TEAL}33`}}>Tomorrow</div>
@@ -2455,7 +2455,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
               {/* Dept type badges */}
               {(p.dept_type||[]).length>0
                 ?<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}</div>
-                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set — click Edit to assign</span></div>}
+                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set - click Edit to assign</span></div>}
               {/* Overall progress bar */}
               <Pb v={overallPct} color={p.color} h={7}/>
               {/* My task breakdown */}
@@ -3452,7 +3452,7 @@ function ClientFeedbackPage({tasks,projects,users,onEditTask}){
     if(search&&!t.title.toLowerCase().includes(search.toLowerCase())&&!(proj?.name||"").toLowerCase().includes(search.toLowerCase())&&!(proj?.client||"").toLowerCase().includes(search.toLowerCase()))return false;
     return true;
   });
-  // Group by client — paginated: sort by client, slice the current page, then group that slice
+  // Group by client - paginated: sort by client, slice the current page, then group that slice
   const _cn=t=>projectById.get(t.project_id)?.client||"Unassigned";
   const fullCounts={};
   filtered.forEach(t=>{const c=_cn(t);fullCounts[c]=(fullCounts[c]||0)+1;});
@@ -3869,7 +3869,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
               {/* Dept type badges */}
               {(p.dept_type||[]).length>0
                 ?<div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:10}}>{(p.dept_type||[]).map(d=>{const cfg=DEPT_TYPE_CFG[d];if(!cfg)return null;return<span key={d} style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:cfg.color+"22",color:cfg.color,border:`1px solid ${cfg.color}44`}}>{cfg.icon} {d}</span>;})}</div>
-                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set — click Edit to assign</span></div>}
+                :<div style={{marginBottom:10}}><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:5,background:C.yellow+"22",color:C.yellow,border:`1px solid ${C.yellow}66`}}>⚠ No dept set - click Edit to assign</span></div>}
               {/* Progress bar */}
               <Pb v={pp} color={p.color} h={7}/>
               {/* 4-stat breakdown */}
@@ -4348,7 +4348,7 @@ const VIEW_CRUMB_REGISTRY={
   projects:      {label:'📁 Projects',             href:'/projects'},
   billing:       {label:'💰 Billing',              href:'/billing'},
   leaves:        {label:'🗓 Leaves & Permissions',  href:'/leaves'},
-  // ↑ ADD NEW PAGES HERE — breadcrumbs will appear automatically
+  // ↑ ADD NEW PAGES HERE - breadcrumbs will appear automatically
 };
 // ── Breadcrumb ───────────────────────────────────────────────────────────────
 function Breadcrumb({view,activePid,activeClient,projects,activeTask,onDashboard,onTasks,onProjects,onProject}){
@@ -4699,7 +4699,7 @@ function SubmissionsPage({projects,tasks,today,isClient,clientName,onEdit,canEdi
     // For overdue period: only use due_date (matches dashboard logic); skip completed/on-hold/client-reviewed tasks
     if(period==="overdue"){
       if(isTaskDone(t)||t.status==="On Hold") return false;
-      // If client has already given feedback, track via Client Feedback page — not overdue submissions
+      // If client has already given feedback, track via Client Feedback page - not overdue submissions
       if(t.client_approval&&t.client_approval!=="Pending Review") return false;
       return !!(d2&&d2>=f&&d2<=to);
     }
@@ -5859,7 +5859,7 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
   const ALL_DEPTS=[{key:"Rebar",icon:"🔩",color:"#f97316"},{key:"Rebar Estimation",icon:"📐",color:"#e11d48"},{key:"Tekla",icon:"🖥",color:"#8b5cf6"},{key:"Precast",icon:"🏗",color:"#14b8a6"},{key:"Cobiox",icon:"🏢",color:"#06b6d4"},{key:"MEP",icon:"⚙️",color:"#ec4899"}];
   function toggleDept(key){setSelDepts(prev=>prev.includes(key)?prev.filter(k=>k!==key):[...prev,key]);}
   const activeDept=selDepts.length===0?"All":selDepts.length===1?selDepts[0]:"Multi"; // compat alias
-  // Filter tasks by department — based on PROJECT's dept_type field, not user roles
+  // Filter tasks by department - based on PROJECT's dept_type field, not user roles
   const dTasks=useMemo(()=>{
     if(selDepts.length===0)return tasks;
     const deptProjectIds=new Set(projects.filter(p=>(p.dept_type||[]).some(d=>selDepts.includes(d))).map(p=>p.id));
@@ -6104,18 +6104,18 @@ function WeeklyReportModal({tasks,projects,clients,users=[],allRevisions=[],toda
         <div style={{fontSize:22,fontWeight:900,color:clr}}>{tl.length}</div>
         {wt>0&&<div style={{fontSize:10,color:C.t3,marginTop:1}}>{wt.toFixed(1)} T</div>}
         {hrs>0&&<div style={{fontSize:10,color:C.teal,marginTop:1}}>{hrs.toFixed(1)} Hrs</div>}
-        {wt===0&&hrs===0&&<div style={{fontSize:10,color:C.t3,marginTop:1}}>—</div>}
+        {wt===0&&hrs===0&&<div style={{fontSize:10,color:C.t3,marginTop:1}}>-</div>}
       </div>
     </div>
   );};
   const periodLabel=period==="last_week"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:period==="custom"?`${fmtD2(curStart)} → ${fmtD2(curEnd)}`:`${fmtD2(curStart)} (Tue) → ${fmtD2(curEnd)} (Mon)`;
   return(
-    <Modal title={`🗓 Weekly Report${selDepts.length===0?"":" — "+selDepts.join(" + ")}`} onClose={onClose} wide>
+    <Modal title={`🗓 Weekly Report${selDepts.length===0?"":" - "+selDepts.join(" + ")}`} onClose={onClose} wide>
       {/* Department multi-select tabs */}
       <div style={{marginBottom:14}}>
-        <div style={{fontSize:11,fontWeight:700,color:C.t3,letterSpacing:".06em",textTransform:"uppercase",marginBottom:8}}>Select Department(s) — tick one or more</div>
+        <div style={{fontSize:11,fontWeight:700,color:C.t3,letterSpacing:".06em",textTransform:"uppercase",marginBottom:8}}>Select Department(s) - tick one or more</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:6,borderBottom:`1px solid ${C.border}`,paddingBottom:12}}>
-          {/* All button — clears selection */}
+          {/* All button - clears selection */}
           <button onClick={()=>setSelDepts([])} style={{padding:"6px 14px",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",border:`2px solid ${selDepts.length===0?"#3b82f6":C.border}`,background:selDepts.length===0?"#3b82f618":C.surface,color:selDepts.length===0?"#3b82f6":C.t2,display:"flex",alignItems:"center",gap:5,transition:"all .15s",whiteSpace:"nowrap"}}>
             <span>🏢</span><span>All</span>
           </button>
@@ -6498,7 +6498,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
 
       {/* ── Row 3: Rework Rate ── */}
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1.3fr",gap:isMobile?12:18,marginBottom:isMobile?12:18}}>
-        <Panel title="🔁 Rework Rate — by Project">
+        <Panel title="🔁 Rework Rate - by Project">
           {reworkByProject.length===0?(
             <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"22px 0"}}>
               <div style={{fontSize:36}}>✅</div>
@@ -6526,7 +6526,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
             </>
           )}
         </Panel>
-        <Panel title="🔁 Rework Rate — by Employee">
+        <Panel title="🔁 Rework Rate - by Employee">
           {reworkByDetailer.length===0?(
             <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"22px 0"}}>
               <div style={{fontSize:36}}>🌟</div>
@@ -6536,7 +6536,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
           ):(
             <div style={{display:"flex",flexDirection:"column",gap:12}}>
               {reworkByDetailer.map((u,i)=>(
-                <div key={u.name} className="rds-perf-row" onClick={u.taskList.length>0?()=>openModal(`${u.name} — Reworked Tasks`,u.taskList):undefined}
+                <div key={u.name} className="rds-perf-row" onClick={u.taskList.length>0?()=>openModal(`${u.name} - Reworked Tasks`,u.taskList):undefined}
                   style={{cursor:u.taskList.length>0?"pointer":"default",borderRadius:8,padding:"6px 8px",transition:"background .15s"}}
                   onMouseEnter={e=>{if(u.taskList.length>0)e.currentTarget.style.background=C.surface;}}
                   onMouseLeave={e=>{e.currentTarget.style.background="transparent";}}>
@@ -7539,7 +7539,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
       {isStaff&&!showForm&&(
         <div style={{marginBottom:16}}>
           {taskStatus==="On Hold"
-            ?<div style={{display:"inline-flex",alignItems:"center",gap:7,background:"#f9731622",border:"1px solid #f9731644",borderRadius:8,padding:"8px 14px",fontSize:12,color:"#f97316",fontWeight:600}}>⏸ Task is On Hold — revisions cannot be added</div>
+            ?<div style={{display:"inline-flex",alignItems:"center",gap:7,background:"#f9731622",border:"1px solid #f9731644",borderRadius:8,padding:"8px 14px",fontSize:12,color:"#f97316",fontWeight:600}}>⏸ Task is On Hold - revisions cannot be added</div>
             :<button onClick={openAdd} style={{background:C.accent,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>+ Add Revision</button>
           }
         </div>
@@ -8572,8 +8572,18 @@ function attMonthStats(u,rows,holSet,reqs,month){
   const n=new Date(y,m,0).getDate();
   const mine={};(rows||[]).filter(r=>r.user_id===u.id).forEach(r=>{mine[normDate(r.date)]=r;});
   const myReq=(reqs||[]).filter(l=>l.employee_name===u.name);
-  const otOk=new Set(myReq.filter(l=>l.type==="OT"&&l.status==="Approved").map(l=>(l.start_date||"").slice(0,10)));
-  const otAsked=new Set(myReq.filter(l=>l.type==="OT"&&l.status==="Pending").map(l=>(l.start_date||"").slice(0,10)));
+  // Approved OT = the hours the employee requested (from-to) and the manager approved
+  const otMinBy={};
+  myReq.filter(l=>l.type==="OT"&&l.status==="Approved").forEach(l=>{
+    const d=normDate(l.start_date);
+    let mins=0;
+    if(l.start_time&&l.end_time){const [a,b]=[String(l.start_time).slice(0,5),String(l.end_time).slice(0,5)].map(t=>{const[h,m]=t.split(":").map(Number);return h*60+m;});mins=b>a?b-a:b+1440-a;}
+    else mins=Math.round((Number(l.duration_hours)||0)*60);
+    otMinBy[d]=(otMinBy[d]||0)+mins;
+  });
+  const otOk=new Set(Object.keys(otMinBy));
+  const otDone=new Set();
+  const otAsked=new Set(myReq.filter(l=>l.type==="OT"&&l.status==="Pending").map(l=>normDate(l.start_date)));
   const s={u,days:[],workingDays:0,full:0,half:0,partial:0,leave:0,apprLeave:0,lateCnt:0,work:0,reg:0,otOk:0,otPending:0,brk:0,permCnt:0,permMin:0,compOff:0,payFrac:0};
   for(let d=1;d<=n;d++){
     const ds=month+"-"+String(d).padStart(2,"0");
@@ -8584,8 +8594,8 @@ function attMonthStats(u,rows,holSet,reqs,month){
       if(r&&r.login_at){
         const c=attCalc({...r,date:ds},null,true);
         const ok=otOk.has(ds);
-        c.otApproved=ok?c.otMin:0;
-        if(ok){s.otOk+=c.otMin;s.work+=c.otMin;if(c.otMin>=240)s.compOff++;}else s.otPending+=c.otMin;
+        c.otApproved=ok?otMinBy[ds]:0;
+        if(ok){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];otDone.add(ds);if(otMinBy[ds]>=240)s.compOff++;}else s.otPending+=c.otMin;
         s.days.push({date:ds,rec:r,c,off:true,otStatus:ok?"Approved":otAsked.has(ds)?"Requested":"Not requested"});
       }
       continue;
@@ -8594,24 +8604,26 @@ function attMonthStats(u,rows,holSet,reqs,month){
     if(r&&r.login_at){
       const c=attCalc({...r,date:ds});
       const ok=otOk.has(ds);
-      c.otApproved=ok?c.otMin:0;
+      c.otApproved=ok?otMinBy[ds]:0;
       if(c.status==="Full Day"){s.full++;s.payFrac+=1;}
       else if(c.status==="Half Day"){s.half++;s.payFrac+=0.5;}
       else if(c.status==="Partial"){s.partial++;s.payFrac+=Math.min(0.49,c.regMin/ATT_RULES.fullNet);}
       else if(c.status==="Working"){s.payFrac+=1;}
       if(c.lateMin>ATT_RULES.grace)s.lateCnt++;
       s.reg+=c.regMin;s.brk+=c.breakMin;s.work+=c.regMin;
-      if(c.otMin>0){if(ok){s.otOk+=c.otMin;s.work+=c.otMin;}else s.otPending+=c.otMin;}
-      s.days.push({date:ds,rec:r,c,otStatus:c.otMin>0?(ok?"Approved":otAsked.has(ds)?"Requested":"Not requested"):"-"});
+      if(ok){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];otDone.add(ds);}else if(c.otMin>0)s.otPending+=c.otMin;
+      s.days.push({date:ds,rec:r,c,otStatus:ok?"Approved":c.otMin>0?(otAsked.has(ds)?"Requested":"Not requested"):"-"});
     }else if(ds===today){
       s.days.push({date:ds,rec:null,c:{status:"Not Yet",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},otStatus:"-"});
     }else{
-      const al=myReq.find(l=>l.type==="Leave"&&l.status==="Approved"&&(l.start_date||"").slice(0,10)<=ds&&(l.end_date||l.start_date||"").slice(0,10)>=ds);
+      const al=myReq.find(l=>l.type==="Leave"&&l.status==="Approved"&&normDate(l.start_date)<=ds&&normDate(l.end_date||l.start_date)>=ds);
       s.leave++;if(al){s.apprLeave++;s.payFrac+=1;}
       s.days.push({date:ds,rec:null,c:{status:al?"Leave (Approved)":"Leave",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,otApproved:0},otStatus:"-"});
     }
   }
-  myReq.filter(l=>l.type==="Permission"&&l.status==="Approved"&&(l.start_date||"").slice(0,7)===month).forEach(l=>{s.permCnt++;s.permMin+=Math.round((Number(l.duration_hours)||0)*60);});
+  // approved OT on a day with no attendance row (or not yet counted) still counts
+  Object.keys(otMinBy).forEach(ds=>{if(ds.slice(0,7)===month&&ds<=today&&!otDone.has(ds)){s.otOk+=otMinBy[ds];s.work+=otMinBy[ds];}});
+  myReq.filter(l=>l.type==="Permission"&&l.status==="Approved"&&normDate(l.start_date).slice(0,7)===month).forEach(l=>{s.permCnt++;s.permMin+=Math.round((Number(l.duration_hours)||0)*60);});
   s.lateDeduct=Math.floor(s.lateCnt/4);          // every 4 late logins = 1 day deducted
   s.halfDeduct=s.half*0.5;                       // each Half Day = 0.5 day leave deducted
   s.unapprLeave=s.leave-s.apprLeave;
@@ -8715,7 +8727,7 @@ function AttendanceAdvanced({users}){
         {ydAbsent.length>0&&alertBox("#ef4444","⚠ Absent yesterday without approval ("+ydAbsent.length+")",ydAbsent.join(", "))}
         {lateToday.length>0&&alertBox("#f59e0b","⏰ Late login today (after 9:45)",lateToday.join(", "))}
         {late4.length>0&&alertBox("#f59e0b","📉 4+ late logins this month → 1 day deducted per 4",late4.join(", "))}
-        {(pendOT>0||pendCorr>0)&&alertBox("#3b82f6","📝 Pending requests",pendOT+" OT approval(s) · "+pendCorr+" correction(s) — see the Requests tab")}
+        {(pendOT>0||pendCorr>0)&&alertBox("#3b82f6","📝 Pending requests",pendOT+" OT approval(s) · "+pendCorr+" correction(s) - see the Requests tab")}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
           {card("Working now",onNow,"#3b82f6","today")}
           {card("Logged out",loggedOutToday,"#22c55e","today")}
@@ -8790,8 +8802,10 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
   const [ldng,setLdng]=useState(true);
   const [kind,setKind]=useState("OT");
   const [date,setDate]=useState(localDateStr());
-  const [hours,setHours]=useState("");
+  const [otFrom,setOtFrom]=useState("18:30");
+  const [otTo,setOtTo]=useState("20:30");
   const [logoutT,setLogoutT]=useState("18:30");
+  const otHours=(()=>{const[a,b]=[otFrom,otTo].map(t=>{const[h,m]=(t||"0:0").split(":").map(Number);return h*60+m;});const d=b>a?b-a:b+1440-a;return +(d/60).toFixed(2);})();
   const [reason,setReason]=useState("");
   const [msg,setMsg]=useState("");
   const canOT=isAdmin||isManager;
@@ -8808,12 +8822,12 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
   async function submit(){
     setMsg("");
     if(!reason.trim()){setMsg("Please enter a reason.");return;}
-    if(kind==="OT"&&!(Number(hours)>0)){setMsg("Enter OT hours.");return;}
-    if(mine.some(l=>l.type===kind&&l.status==="Pending"&&(l.start_date||"").slice(0,10)===date)){setMsg("A pending "+kind+" request already exists for this date.");return;}
+    if(kind==="OT"&&(!otFrom||!otTo||otFrom===otTo)){setMsg("Enter OT from and to time.");return;}
+    if(mine.some(l=>l.type===kind&&l.status==="Pending"&&normDate(l.start_date)===date)){setMsg("A pending "+kind+" request already exists for this date.");return;}
     try{
       await attReqCreate({employee_name:me.name,employee_role:me.role,type:kind,start_date:date,end_date:date,
-        duration_hours:kind==="OT"?Number(hours):null,end_time:kind==="Correction"?logoutT:null,reason:reason.trim(),status:"Pending"});
-      setReason("");setHours("");setMsg("✅ Request sent.");load();
+        duration_hours:kind==="OT"?otHours:null,start_time:kind==="OT"?otFrom:null,end_time:kind==="OT"?otTo:logoutT,reason:reason.trim(),status:"Pending"});
+      setReason("");setMsg("✅ Request sent.");load();
     }catch(e){setMsg("❌ "+e.message);}
   }
   async function decide(l,ok){
@@ -8821,7 +8835,7 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
       const note=ok?null:(window.prompt("Reason for rejecting?")||"Rejected");
       const patch={status:ok?"Approved":"Rejected",approved_by:me.name,approved_at:new Date().toISOString(),rejection_reason:note};
       if(ok&&l.type==="Correction"){
-        const d=(l.start_date||"").slice(0,10);
+        const d=normDate(l.start_date);
         const{data:rs}=await supabase.from("attendance").select("*").eq("date",d);
         const u=users.find(x=>x.name===l.employee_name);
         const rec=(rs||[]).find(r=>u&&r.user_id===u.id);
@@ -8840,8 +8854,8 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
   const stC=s=>s==="Approved"?"#22c55e":s==="Rejected"?"#ef4444":"#f59e0b";
   const pending=reqs.filter(l=>l.status==="Pending"&&((l.type==="OT"&&canOT)||(l.type==="Correction"&&canCorr)));
   const row=(l,actions)=>(<tr key={l.id} style={{borderBottom:"1px solid "+C.border+"55"}}>
-    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{actions?l.employee_name+" · ":""}{(l.start_date||"").slice(0,10)}</td>
-    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{l.type==="OT"?"OT "+(l.duration_hours||"")+"h":"Logout → "+(l.end_time||"").slice(0,5)}</td>
+    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{actions?l.employee_name+" · ":""}{normDate(l.start_date)}</td>
+    <td style={{padding:"8px 12px",fontSize:13,color:C.t1}}>{l.type==="OT"?"OT "+(l.start_time?String(l.start_time).slice(0,5)+" to "+String(l.end_time||"").slice(0,5)+" ("+(Number(l.duration_hours)||0)+"h)":(l.duration_hours||"")+"h"):"Logout → "+(l.end_time||"").slice(0,5)}</td>
     <td style={{padding:"8px 12px",fontSize:12,color:C.t2,maxWidth:280}}>{l.reason}</td>
     <td style={{padding:"8px 12px"}}>{actions?(<span style={{display:"flex",gap:6}}><button onClick={()=>decide(l,true)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#22c55e"}}>Approve</button><button onClick={()=>decide(l,false)} style={{...GBtn,padding:"4px 10px",fontSize:12,color:"#ef4444"}}>Reject</button></span>):<span style={{fontSize:11,fontWeight:700,color:stC(l.status),background:stC(l.status)+"18",borderRadius:6,padding:"2px 8px"}}>{l.status}{l.approved_by?" · "+l.approved_by:""}</span>}</td>
   </tr>);
@@ -8853,7 +8867,11 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
         <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
           <select value={kind} onChange={e=>setKind(e.target.value)} style={inp}><option value="OT">Overtime (OT) approval</option><option value="Correction">Attendance correction (logout)</option></select>
           <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={inp}/>
-          {kind==="OT"?<input type="number" step="0.25" min="0" placeholder="OT hours" value={hours} onChange={e=>setHours(e.target.value)} style={{...inp,width:110}}/>:<input type="time" value={logoutT} onChange={e=>setLogoutT(e.target.value)} style={inp}/>}
+          {kind==="OT"?<>
+            <span style={{fontSize:12,color:C.t3}}>From</span><input type="time" value={otFrom} onChange={e=>setOtFrom(e.target.value)} style={inp}/>
+            <span style={{fontSize:12,color:C.t3}}>To</span><input type="time" value={otTo} onChange={e=>setOtTo(e.target.value)} style={inp}/>
+            <span style={{fontSize:12,color:"#8b5cf6",fontWeight:700}}>{otHours}h</span>
+          </>:<input type="time" value={logoutT} onChange={e=>setLogoutT(e.target.value)} style={inp}/>}
           <input placeholder="Reason" value={reason} onChange={e=>setReason(e.target.value)} style={{...inp,flex:"1 1 220px"}}/>
           <button onClick={submit} style={{...GBtn,padding:"8px 16px",fontSize:13}}>Send</button>
         </div>
@@ -8888,12 +8906,12 @@ function MyMonthCard({me,month,rows}){
   const items=[["Full days",s.full,"#22c55e"],["Half days",s.half,"#eab308"],["Leave (no login)",s.leave,"#ef4444"],["Late logins",s.lateCnt+" / 4",s.lateCnt>=3?"#ef4444":"#f97316"],["OT approved",fmtHM(s.otOk),"#8b5cf6"],["OT awaiting",fmtHM(s.otPending),"#3b82f6"],["Leave balance",left==null?"-":left+" d","#0ea5e9"],["Comp-off",s.compOff,"#14b8a6"]];
   return(
     <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16,marginBottom:16}}>
-      <div style={{fontWeight:700,fontSize:14,color:C.t1,marginBottom:10}}>📅 My month — {month}</div>
+      <div style={{fontWeight:700,fontSize:14,color:C.t1,marginBottom:10}}>📅 My month - {month}</div>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
         {items.map(([l,v,c])=>(<div key={l} style={{flex:"1 1 110px",minWidth:100,background:C.surface,borderRadius:8,padding:"8px 12px"}}><div style={{fontSize:11,color:C.t3}}>{l}</div><div style={{fontSize:18,fontWeight:800,color:c}}>{v}</div></div>))}
       </div>
       <div style={{fontSize:12,color:s.lateCnt>=3?"#ef4444":C.t3,marginTop:10}}>
-        💡 Hint: log in by 9:45 AM. Every 4 late logins in a month = 1 day deducted ({s.lateCnt} so far{s.lateDeduct?", "+s.lateDeduct+" day deducted":""}). Doing OT? Send an OT request with a reason in the Requests tab — OT counts only after approval. A missed logout is closed at 6:30 PM.
+        💡 Hint: log in by 9:45 AM. Every 4 late logins in a month = 1 day deducted ({s.lateCnt} so far{s.lateDeduct?", "+s.lateDeduct+" day deducted":""}). Doing OT? Send an OT request with a reason in the Requests tab - OT counts only after approval. A missed logout is closed at 6:30 PM.
       </div>
     </div>
   );
@@ -10685,7 +10703,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],["attreq","📝","Requests"],["attendance","📋","Attendance"],["capacity","📅","Capacity"]]
+      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]]),["attendance","📋","Attendance"],["capacity","📅","Capacity"]]
       :[["myatt","🕐","My Attendance"],["attreq","📝","Requests"]];
 
   const analyticsTabs=isClient
@@ -11620,7 +11638,7 @@ function BillingSummaryPage({tasks,projects,clients,me,isClient=false,isFinance=
 
   // Re-fetch invoices whenever user opens the Invoices tab; reset filters so new drafts are always visible
   useEffect(()=>{if(billingView==="invoices"){loadInvoices();setInvFClient("all");setInvFProject("all");setInvFTask("all");setInvFStatus("all");}},[billingView]);
-  // Auto-poll removed — invoices load once when tab opens. Use manual refresh if needed.
+  // Auto-poll removed - invoices load once when tab opens. Use manual refresh if needed.
 
   // upsertSetting - uses Supabase directly (works from cloud & local deployments)
   async function upsertSetting(key,value){
@@ -13243,7 +13261,7 @@ function AuditLogPage({users,projects,me}){
   async function load(){
     setLoading(true);setPage(0);
     try{
-      // Restrict to last 30 days — no hard record limit, date window controls results
+      // Restrict to last 30 days - no hard record limit, date window controls results
       const thirtyDaysAgo=new Date();thirtyDaysAgo.setDate(thirtyDaysAgo.getDate()-30);
       let q=supabase.from("audit_logs").select("*").order("created_at",{ascending:false}).gte("created_at",thirtyDaysAgo.toISOString());
       if(fActor!=="all")q=q.eq("actor_id",fActor);
@@ -14888,7 +14906,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓ Approve</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗ Reject</button>
                         </div>}
-                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>—</span>}
+                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>-</span>}
                         {r.status==='Pending'&&r.employee_name===myName&&<span style={{color:C.t3,fontSize:11}}>Own request</span>}
                       </td>
                     </tr>
@@ -14976,7 +14994,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                           <button onClick={()=>handleApprove(r.id)} style={{background:'#166534',color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✓</button>
                           <button onClick={()=>{setRejectId(r.id);setRejectReason('');}} style={{background:C.red,color:'#fff',border:'none',borderRadius:5,padding:'3px 10px',cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'inherit'}}>✗</button>
                         </div>}
-                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>—</span>}
+                        {r.status!=='Pending'&&<span style={{color:C.t3,fontSize:11}}>-</span>}
                         {r.status==='Pending'&&r.employee_name===myName&&<span style={{color:C.t3,fontSize:11}}>Own</span>}
                       </td>}
                     </tr>
@@ -15170,7 +15188,7 @@ export default function App(){
   const isTeamLeader=!isAdmin&&!isManager&&me?.role==="Team Leader";
   const isFinance=!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&me?.role==="HR & Finance";
   const canEdit=isAdmin||isManager||isTeamLeader;
-  // Daily brief popup — show every page load (not for clients)
+  // Daily brief popup - show every page load (not for clients)
   useEffect(()=>{
     if(!me?.username||isClient)return;
     setDailyPopup(true);
@@ -15547,7 +15565,7 @@ export default function App(){
   }
   async function applyBulkAction(val){
     const ids=[...selTasks];
-    if(bulkModal==="status"){// STRICT RULE: skip completed tasks — they cannot be downgraded
+    if(bulkModal==="status"){// STRICT RULE: skip completed tasks - they cannot be downgraded
       const eligibleIds=isDone(val)?ids:ids.filter(id=>!isDone(tasks.find(t=>t.id===id)?.status));
       const skipped=ids.length-eligibleIds.length;
       if(skipped>0)showToast(`⚠ ${skipped} completed task${skipped>1?"s":""}  skipped (status locked)`,false);
@@ -15661,7 +15679,7 @@ export default function App(){
     supabase.from("audit_logs").delete().lt("created_at",cutoff.toISOString()).then(()=>{});
   },[me?.id]);
 
-  // Auto-refresh removed — data loads once on login. Use the manual Refresh button.
+  // Auto-refresh removed - data loads once on login. Use the manual Refresh button.
 
   // ── Live updates ──────────────────────────────────────────────
   // Online: Supabase Realtime WebSocket (instant)
@@ -15715,7 +15733,7 @@ export default function App(){
         });
         // keep revisions of the changed tasks fresh too (capped)
         data.slice(0,10).forEach(t=>{reloadRevisionsForTask(t.id);});
-      }catch(e){/* silent — next tick retries */}
+      }catch(e){/* silent - next tick retries */}
       finally{syncBusyRef.current=false;}
     }
     const iv=setInterval(syncOnce,5000);
@@ -15887,7 +15905,7 @@ export default function App(){
   // O(1) lookup maps - rebuilt only when source arrays change
   const projectById=useMemo(()=>new Map(projects.map(p=>[p.id,p])),[projects]);
   const accessibleProjIds=useMemo(()=>new Set(accessibleProjects.map(p=>p.id)),[accessibleProjects]);
-  // Count tasks where client has given feedback (not still "Pending Review") — drives nav badge
+  // Count tasks where client has given feedback (not still "Pending Review") - drives nav badge
   const feedbackCount=useMemo(()=>tasks.filter(t=>accessibleProjIds.has(t.project_id)&&t.client_approval&&t.client_approval!=="Pending Review").length,[tasks,accessibleProjIds]);
   // Parse initial URL after data loads (for direct-link support)
   useEffect(()=>{
@@ -15963,12 +15981,12 @@ export default function App(){
     setActTmr(null);saveTmrLS(null);
   }
   const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&!isFinance;
-  // O(1) revision lookup — rebuilt only when allRevisions changes
+  // O(1) revision lookup - rebuilt only when allRevisions changes
   const revByTaskId=useMemo(()=>{const m=new Map();allRevisions.forEach(rv=>{const k=String(rv.task_id);if(!m.has(k))m.set(k,[]);m.get(k).push(rv);});m.forEach(v=>v.sort((a,b)=>a.revision_number-b.revision_number));return m;},[allRevisions]);
   const filtered=useMemo(()=>tasks.filter(t=>{
     if(!accessibleProjIds.has(t.project_id))return false;
     if(isRegularUser&&!userMatchesStr(me,t.assignee)&&!userMatchesStr(me,t.detailer)&&!userMatchesStr(me,t.checker))return false;
-    // filterProject overrides activePid — allows switching projects from the filter bar
+    // filterProject overrides activePid - allows switching projects from the filter bar
     if(filterProject!=="All"){if(t.project_id!==filterProject)return false;}
     else if(activePid&&t.project_id!==activePid)return false;
     if(activeClient&&filterClient==="All"&&filterProject==="All"){const proj=projectById.get(t.project_id);if((proj?.client||"Unassigned")!==activeClient)return false;}
@@ -15980,7 +15998,7 @@ export default function App(){
     if(filterYear!=="All"||filterMonth!=="All"){const dd=t.due_date||t.created_at||"";if(!dd)return false;if(filterYear!=="All"&&dd.slice(0,4)!==filterYear)return false;if(filterMonth!=="All"&&dd.slice(5,7)!==filterMonth)return false;}
     return true;
   }),[tasks,accessibleProjIds,isRegularUser,me,activePid,activeClient,filterClient,filterProject,searchTask,filterStatus,filterAssignee,projectById,filterPinStar,starredTasks,revByTaskId,filterYear,filterMonth]);
-  // Year dropdown options — computed once per data change, not on every render
+  // Year dropdown options - computed once per data change, not on every render
   const taskYearOptions=useMemo(()=>[...new Set(tasks.filter(t=>accessibleProjIds.has(t.project_id)).map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a),[tasks,accessibleProjIds]);
   // Task List pagination: reset to first page whenever the result set changes
   // Random display order: each task gets a random key once per page load, so the order is shuffled
@@ -16171,7 +16189,7 @@ export default function App(){
               if(bad){
                 // show what the database really holds instead of the value we saved
                 st(ts=>ts.map(t=>t.id===_tid?{...t,...chk}:t));
-                showToast('⚠ "'+_title+'" was reverted by a background sync after saving — please tell the admin',false);
+                showToast('⚠ "'+_title+'" was reverted by a background sync after saving - please tell the admin',false);
               }
             }catch(e){}
           },12000);
@@ -16303,7 +16321,7 @@ export default function App(){
     const delProj=accessibleProjects.find(p=>p.id===id);
     const delTasks=tasks.filter(t=>t.project_id===id);
     try{
-      // Fetch ALL task IDs from DB (not just local state — year filter may hide some)
+      // Fetch ALL task IDs from DB (not just local state - year filter may hide some)
       const {data:allTaskRows}=await supabase.from("tasks").select("id").eq("project_id",id);
       const allTids=(allTaskRows||[]).map(t=>t.id);
       // Log full snapshot (project + tasks) to audit_logs for recycle bin restore
@@ -16919,7 +16937,7 @@ export default function App(){
                       {pendingAmt>0&&<div style={{fontSize:10,color:"#ef4444",marginTop:2}}>${pendingAmt.toLocaleString("en-IN")} pending</div>}
                     </div>
                   </div>
-                  {overdue>0&&<div style={{marginTop:10,background:"#ef444412",border:"1px solid #ef444430",borderRadius:8,padding:"7px 12px",fontSize:12,color:"#ef4444",fontWeight:600}}>⚠ {overdue} overdue invoice{overdue!==1?"s":""} — please follow up</div>}
+                  {overdue>0&&<div style={{marginTop:10,background:"#ef444412",border:"1px solid #ef444430",borderRadius:8,padding:"7px 12px",fontSize:12,color:"#ef4444",fontWeight:600}}>⚠ {overdue} overdue invoice{overdue!==1?"s":""} - please follow up</div>}
                 </div>
               );
             })()}
@@ -17304,7 +17322,7 @@ export default function App(){
                   <div style={{fontSize:14,fontWeight:800,color:"#a5b4fc",marginBottom:2}}>Client Feedback Received</div>
                   <div style={{fontSize:12,color:"#818cf8"}}>
                     <span style={{background:"#6366f1",color:"#fff",fontWeight:800,borderRadius:20,padding:"2px 10px",marginRight:8,fontSize:13}}>{feedbackCount}</span>
-                    task{feedbackCount>1?"s have":"has"} received client feedback — click to review
+                    task{feedbackCount>1?"s have":"has"} received client feedback - click to review
                   </div>
                 </div>
                 <span style={{color:"#818cf8",fontSize:18,flexShrink:0}}>→</span>
@@ -18017,7 +18035,7 @@ export default function App(){
         const doneThisWeek=tasks.filter(t=>isDone(t.status)&&t.client_sub_date&&t.client_sub_date>=twS&&t.client_sub_date<=twE);
         const unassigned=openTasks.filter(t=>!t.assignee);
         const projsAtRisk=[...new Set(allOv.map(t=>t.project_id))].length;
-        // People with overdue — count by assignee only (1 task = 1 person, not assignee+detailer+checker)
+        // People with overdue - count by assignee only (1 task = 1 person, not assignee+detailer+checker)
         const ovByPerson={};allOv.forEach(t=>{if(t.assignee)ovByPerson[t.assignee]=(ovByPerson[t.assignee]||0)+1;});
         const topOv=Object.entries(ovByPerson).sort((a,b)=>b[1]-a[1]).slice(0,3);
         const peopleWithOv=Object.keys(ovByPerson).length;
@@ -18051,7 +18069,7 @@ export default function App(){
             {icon:"✅",label:"Done This Week",val:doneThisWeek.length,color:"#22c55e",list:doneThisWeek},
             {icon:"🏗",label:"Projects at Risk",val:projsAtRisk,color:"#f97316",list:allOv},
           ];
-          if(unassigned.length)extraNote=<div style={{background:"#64748b18",border:"1px solid #64748b44",borderRadius:9,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.t2}}><span style={{fontWeight:800,color:"#f59e0b"}}>📌 {unassigned.length} task{unassigned.length!==1?"s":""} have no assignee</span> — assign them to avoid delays.</div>;
+          if(unassigned.length)extraNote=<div style={{background:"#64748b18",border:"1px solid #64748b44",borderRadius:9,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.t2}}><span style={{fontWeight:800,color:"#f59e0b"}}>📌 {unassigned.length} task{unassigned.length!==1?"s":""} have no assignee</span> - assign them to avoid delays.</div>;
           ctaPrimary={label:"📋 All Tasks",view:"list"};
         }else if(isTeamLeader){
           accentColor="#14b8a6";roleBadge="🏆 Team Leader";roleDesc="Your workload today";
@@ -18088,10 +18106,10 @@ export default function App(){
             {icon:"✏️",label:"Detailing",val:myDetailing.length,color:"#14b8a6",list:myDetailing},
             {icon:"🕐",label:"Not Started",val:myNS.length,color:"#64748b",list:myNS},
           ];
-          if(myOv.length>0)extraNote=<div style={{background:"#ef444412",border:"1px solid #ef444430",borderRadius:9,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.t2}}><span style={{fontWeight:800,color:"#ef4444"}}>⚠ {myOv.length} of your task{myOv.length!==1?"s are":" is"} overdue</span> — please update or submit.</div>;
+          if(myOv.length>0)extraNote=<div style={{background:"#ef444412",border:"1px solid #ef444430",borderRadius:9,padding:"9px 12px",marginBottom:16,fontSize:11,color:C.t2}}><span style={{fontWeight:800,color:"#ef4444"}}>⚠ {myOv.length} of your task{myOv.length!==1?"s are":" is"} overdue</span> - please update or submit.</div>;
         }
         const dismiss=(targetView,navigate=true)=>{setDailyPopup(false);setBriefTile(null);if(navigate)sv(targetView);};
-        const projName=pid=>{const p=projects.find(x=>x.id===pid);return p?p.name:"—";};
+        const projName=pid=>{const p=projects.find(x=>x.id===pid);return p?p.name:"-";};
         return(
           <div style={{position:"fixed",inset:0,zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.70)",backdropFilter:"blur(8px)"}}
             onClick={()=>{if(briefTile){setBriefTile(null);}else{dismiss(null,false);}}}>
