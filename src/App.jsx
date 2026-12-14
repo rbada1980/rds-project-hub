@@ -8574,6 +8574,17 @@ function attWorkingDay(dateStr,holSet){
   const dow=new Date(dateStr+"T12:00:00+05:30").getDay();
   return dow!==0&&!holSet.has(dateStr);
 }
+// Leave duration = working days only (Sundays, holidays and rule Saturdays are not counted)
+let _leaveHol=new Set();
+async function attLoadLeaveHol(){
+  try{const d=new Date();const f=new Date(d.getTime()-400*864e5).toISOString().slice(0,10),t=new Date(d.getTime()+800*864e5).toISOString().slice(0,10);
+    const rows=await attHolidaysMerged(f,t);_leaveHol=new Set(rows.map(r=>r.date));}catch(_){}
+}
+function attLeaveDays(s,e){
+  if(!s||!e)return 0;let n=0;const end=new Date(e+"T12:00:00Z").getTime();
+  for(let t=new Date(s+"T12:00:00Z").getTime();t<=end;t+=864e5){const ds=new Date(t).toISOString().slice(0,10);if(attWorkingDay(ds,_leaveHol))n++;}
+  return n;
+}
 function fmtHM(m){m=Math.round(m||0);if(m<=0)return"0h 00m";return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m";}
 function fmtIstTime(ts){if(!ts)return"-";return new Date(ts).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});}
 
@@ -9334,6 +9345,8 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
   const [tab,setTab]=useState(offDay?"extra":"leave");
   const [leaveType,setLeaveType]=useState("Sick Leave");
   const [endDate,setEndDate]=useState(date);
+  const [,setHolTick]=useState(0);
+  useEffect(()=>{attLoadLeaveHol().then(()=>setHolTick(x=>x+1));},[]);
   const [permType,setPermType]=useState("Late Arrival");
   const [from,setFrom]=useState("10:00");
   const [to,setTo]=useState("11:00");
@@ -9369,7 +9382,8 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
     let p;
     if(tab==="leave"){
       if(endDate<date){setMsg("End date must be on or after the start date.");return;}
-      const days=Math.round((new Date(endDate)-new Date(date))/86400000)+1;
+      const days=attLeaveDays(date,endDate);
+      if(days<1){setMsg("Selected dates are all Sunday/holiday - no leave needed.");return;}
       p={...base,type:"Leave",leave_type:leaveType,start_date:date,end_date:endDate,duration_days:days};
     }else if(tab==="perm"){
       if(!from||!to||to<=from){setMsg("Enter a valid from and to time.");return;}
@@ -15221,7 +15235,8 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
 
   const showToast=(msg,ok=true)=>{setToast({msg,ok});setTimeout(()=>setToast(null),3000);};
 
-  useEffect(()=>{load();},[]);
+  const [,setHolTick]=useState(0);
+  useEffect(()=>{load();attLoadLeaveHol().then(()=>setHolTick(x=>x+1));},[]);
 
   async function load(){
     setLoading(true);
@@ -15242,7 +15257,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   }
 
   // Compute duration
-  function calcDays(s,e){if(!s||!e)return 0;const d1=new Date(s),d2=new Date(e);const diff=Math.round((d2-d1)/86400000)+1;return diff>0?diff:0;}
+  function calcDays(s,e){return attLeaveDays(s,e);}
   function calcHours(st,en){if(!st||!en)return 0;const[sh,sm]=st.split(':').map(Number);const[eh,em]=en.split(':').map(Number);const mins=(eh*60+em)-(sh*60+sm);return mins>0?mins/60:0;}
   function fmtDur(r){
     if(r.type==='Leave')return r.duration_days!=null?r.duration_days+(r.duration_days===1?' day':' days'):'-';
@@ -15269,6 +15284,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     if(fType==='Permission'&&(!form.start_time||!form.end_time)){showToast('Start & end time required',false);return;}
     setSaving(true);
     const dur_days=fType==='Leave'?calcDays(form.start_date,form.end_date):null;
+    if(fType==='Leave'&&dur_days<1){setSaving(false);showToast('Selected dates are all Sunday/holiday - no leave needed',false);return;}
     const dur_hrs=fType==='Permission'?calcHours(form.start_time,form.end_time):null;
     const payload={employee_name:me.name||me.username||'Unknown',employee_role:me.role||'',type:fType,leave_type:fType==='Leave'?form.leave_type:null,permission_reason_type:fType==='Permission'?form.permission_reason_type:null,start_date:form.start_date,end_date:fType==='Leave'?form.end_date:form.start_date,start_time:fType==='Permission'?form.start_time:null,end_time:fType==='Permission'?form.end_time:null,duration_days:dur_days,duration_hours:dur_hrs,reason:form.reason||'',status:'Pending'};
     try{
