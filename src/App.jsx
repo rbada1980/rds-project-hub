@@ -975,7 +975,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
     return false;
   },[f,editUser]);// eslint-disable-line react-hooks/exhaustive-deps
   function toggleProj(pid){sf(p=>({...p,assigned_projects:p.assigned_projects.includes(pid)?p.assigned_projects.filter(id=>id!==pid):[...p.assigned_projects,pid]}));}
-  function startEdit(u){seu(u);const loaded={name:u.name,username:u.username,password:"",role:u.role,client_name:u.client_name||"",email:u.email||"",date_of_birth:u.date_of_birth||"",date_of_joining:u.date_of_joining||"",shift:u.shift||"general",assigned_projects:[],is_active:u.is_active!==false};origUser.current=loaded;sf(loaded);st("edit");se("");}
+  function startEdit(u){seu(u);const loaded={name:u.name,username:u.username,password:"",role:u.role,client_name:u.client_name||"",email:u.email||"",date_of_birth:u.date_of_birth||"",date_of_joining:u.date_of_joining||"",shift:u.shift||"general",assigned_projects:[],is_active:!(u.is_active===false||u.is_active===0||u.is_active==="false")};origUser.current=loaded;sf(loaded);st("edit");se("");}
   function resetForm(){seu(null);origUser.current=null;sf({name:"",username:"",password:"RDSTechserv@2026",role:"Rebar",client_name:"",email:"",date_of_birth:"",date_of_joining:"",shift:"general",assigned_projects:[],is_active:true});se("");}
   async function addUser(){
     if(!f.name.trim()){se("Full Name is required.");return;}
@@ -1011,7 +1011,10 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
         {editUser&&<button onClick={()=>st("edit")} style={{padding:"7px 16px",borderRadius:8,fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit",background:tab==="edit"?C.accent:C.surface,color:tab==="edit"?"#fff":C.t2,border:`1px solid ${tab==="edit"?C.accent:C.border}`}}>✏️ Edit: {editUser.name}</button>}
       </div>
       {tab==="list"&&(()=>{
-        const isInactive=u=>u.is_active===false||u.is_active===null||u.is_active===undefined||u.is_active===0||u.is_active==="false";
+        const isInactive=u=>u.is_active===false||u.is_active===0||u.is_active==="false";
+        const canToggleActive=currentUser.role==="Admin"||currentUser.role==="HR & Finance"||currentUser.role==="Manager";
+        const baseUsers=users.filter(u=>u.role!=="Client"&&u.username!=="srilalitha");
+        const activeCnt=baseUsers.filter(u=>!isInactive(u)).length,inactiveCnt=baseUsers.length-activeCnt;
         const nonClientUsers=users.filter(u=>u.role!=="Client"&&u.username!=="srilalitha"&&(showInactive?isInactive(u):!isInactive(u)));
         const shownUsers=nonClientUsers.filter(u=>{
           if(uRole!=="All"&&u.role!==uRole)return false;
@@ -1031,8 +1034,11 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
                 <option value="All">All Roles</option>
                 {ROLES.filter(r=>r!=="Client").map(r=><option key={r} value={r}>{r}</option>)}
               </select>
-              <button onClick={()=>setShowInactive(v=>!v)} style={{background:showInactive?C.accent+"22":"transparent",border:`1px solid ${showInactive?C.accent:C.border}`,color:showInactive?C.accent:C.t2,borderRadius:7,padding:"7px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",fontWeight:showInactive?700:400}}>
-                {showInactive?"● Inactive":"○ Inactive"}
+              <button onClick={()=>setShowInactive(false)} style={{background:!showInactive?C.green+"22":"transparent",border:`1px solid ${!showInactive?C.green:C.border}`,color:!showInactive?C.green:C.t2,borderRadius:7,padding:"7px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",fontWeight:!showInactive?700:400}}>
+                {!showInactive?"● ":"○ "}Active ({activeCnt})
+              </button>
+              <button onClick={()=>setShowInactive(true)} style={{background:showInactive?"#f59e0b22":"transparent",border:`1px solid ${showInactive?"#f59e0b":C.border}`,color:showInactive?"#f59e0b":C.t2,borderRadius:7,padding:"7px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",fontWeight:showInactive?700:400}}>
+                {showInactive?"● ":"○ "}Inactive ({inactiveCnt})
               </button>
               {(uq||uRole!=="All")&&<button onClick={()=>{suq("");sur("All");}} style={{background:"transparent",border:`1px solid ${C.border}`,color:C.t2,borderRadius:7,padding:"7px 12px",fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>✕</button>}
               <span style={{color:C.t3,fontSize:12,whiteSpace:"nowrap"}}>{shownUsers.length}/{nonClientUsers.length}</span>
@@ -1050,7 +1056,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
               const uSelectable=u.id!==currentUser.id&&u.username!==SUPER_ADMIN;
               const uSelected=selUsers.has(u.id);
               return(
-                <div key={u.id} onClick={uSelectable?e=>{e.stopPropagation();setSU(s=>{const n=new Set(s);n.has(u.id)?n.delete(u.id):n.add(u.id);return n;});}:undefined} style={{display:"grid",gridTemplateColumns:"24px 40px 1fr auto auto auto",alignItems:"center",gap:12,background:uSelected?C.accent+"12":C.surface,border:`1px solid ${uSelected?C.accent:uq&&u.name.toLowerCase().includes(uq.toLowerCase())?C.accent:C.border}`,borderRadius:10,padding:"12px 16px",cursor:uSelectable?"pointer":"default",transition:"background .1s"}}>
+                <div key={u.id} onClick={uSelectable?e=>{e.stopPropagation();setSU(s=>{const n=new Set(s);n.has(u.id)?n.delete(u.id):n.add(u.id);return n;});}:undefined} style={{display:"grid",gridTemplateColumns:"24px 40px 1fr auto auto auto auto auto",alignItems:"center",gap:12,background:uSelected?C.accent+"12":C.surface,border:`1px solid ${uSelected?C.accent:uq&&u.name.toLowerCase().includes(uq.toLowerCase())?C.accent:C.border}`,borderRadius:10,padding:"12px 16px",cursor:uSelectable?"pointer":"default",transition:"background .1s"}}>
                   <div style={{width:16,height:16,borderRadius:3,border:`2px solid ${uSelected?C.accent:uSelectable?C.t3:"transparent"}`,background:uSelected?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff",flexShrink:0}}>{uSelected?"✓":""}</div>
                   <Av name={u.name} size={32}/>
                   <div>
@@ -1060,7 +1066,8 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
                     <div style={{fontSize:11,color:C.t3}}>@{u.username}{u.email?` · ${u.email}`:""}{u.client_name?` · ${u.client_name}`:""}</div>
                   </div>
                   <Bdg color={u.role==="Admin"?C.accent:u.role==="Manager"?"#f59e0b":u.role==="Team Leader"?"#8b5cf6":u.role==="Client"?C.teal:u.role==="Tekla"?"#10b981":C.blue}>{u.role}</Bdg>
-                  {u.is_active===false&&<Bdg color="#6b7280">Inactive</Bdg>}
+                  {isInactive(u)?<Bdg color="#6b7280">Inactive</Bdg>:<Bdg color={C.green}>Active</Bdg>}
+                  {canToggleActive&&u.id!==currentUser.id&&u.username!==SUPER_ADMIN&&<button onClick={async e=>{e.stopPropagation();const to=isInactive(u);if(!window.confirm((to?"Make ACTIVE: ":"Make INACTIVE (login blocked): ")+u.name+"?"))return;try{await onEdit(u.id,{...u,password:"",is_active:to});}catch(_){}}} style={{background:isInactive(u)?"#22c55e22":"#f59e0b22",color:isInactive(u)?"#22c55e":"#f59e0b",border:`1px solid ${isInactive(u)?"#22c55e66":"#f59e0b66"}`,borderRadius:6,padding:"7px 10px",cursor:"pointer",fontWeight:700,fontSize:11,fontFamily:"inherit",whiteSpace:"nowrap"}}>{isInactive(u)?"✅ Activate":"⛔ Deactivate"}</button>}
                   {u.id===currentUser.id
                     ?<span style={{fontSize:18,opacity:0.3}} title="This is you">👤</span>
                     :<button onClick={e=>{e.stopPropagation();startEdit(u);}} style={{background:C.blue,color:"#fff",border:"none",borderRadius:6,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit",whiteSpace:"nowrap"}}>✏️ Edit</button>
