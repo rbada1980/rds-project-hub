@@ -18371,6 +18371,9 @@ export default function App(){
           const projEmpList=[...new Set(tasks.map(t=>t.assignee).filter(n=>n&&activeEmpSet.has(n)))].sort();
           const hasFilter=projSearch||filterClient!=="All"||projFStatus!=="All"||projFEmp!=="All"||projFYear!=="All"||projFMonth!=="All";
           const clearFilters=()=>{setProjSearch("");sfc("All");setProjFStatus("All");setProjFEmp("All");setProjFYear("All");setProjFMonth("All");};
+          // Year/Month filter works on TASK dates (due date, else created date) so a project that spans two years only shows the tasks of the selected period
+          const _pyOn=projFYear!=="All"||projFMonth!=="All";
+          const taskInPeriod=t=>{const dd=String(t.due_date||t.created_at||"");if(!dd)return false;if(projFYear!=="All"&&dd.slice(0,4)!==projFYear)return false;if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;return true;};
           const filteredProjs=accessibleProjects.filter(p=>{
             const pt=tasks.filter(t=>t.project_id===p.id);
             if(projSearch&&!p.name.toLowerCase().includes(projSearch.toLowerCase())&&!(p.client||"").toLowerCase().includes(projSearch.toLowerCase()))return false;
@@ -18383,11 +18386,14 @@ export default function App(){
               if(projFStatus==="Not Yet Started"&&!pt.some(t=>t.status==="Not Yet Started"||t.status==="To Be Started"))return false;
               if(projFStatus==="On Hold"&&!pt.some(t=>t.status==="On Hold"))return false;
             }
-            if(projFYear!=="All"||projFMonth!=="All"){
-              const dd=p.deadline||"";
-              if(!dd)return false;
-              if(projFYear!=="All"&&dd.slice(0,4)!==projFYear)return false;
-              if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;
+            if(_pyOn){
+              if(pt.length>0){if(!pt.some(taskInPeriod))return false;}
+              else{
+                const dd=p.deadline||"";
+                if(!dd)return false;
+                if(projFYear!=="All"&&dd.slice(0,4)!==projFYear)return false;
+                if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;
+              }
             }
             return true;
           });
@@ -18410,7 +18416,7 @@ export default function App(){
             filteredProjs.sort((a,b)=>rank.get(a.id)-rank.get(b.id));
           }
           const _pIds=new Set(filteredProjs.map(p=>p.id));let _tw=0,_th=0;
-          tasks.forEach(t=>{if(_pIds.has(t.project_id)){_tw+=parseFloat(t.det_weight)||0;_th+=parseFloat(t.hours)||0;}});
+          tasks.forEach(t=>{if(_pIds.has(t.project_id)&&(!_pyOn||taskInPeriod(t))){_tw+=parseFloat(t.det_weight)||0;_th+=parseFloat(t.hours)||0;}});
           const TotChips=(wt,hr,label)=>(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>{label&&<span style={{fontSize:11,color:C.t3,fontWeight:600}}>{label}</span>}<span style={{background:C.teal+"18",border:`1px solid ${C.teal}55`,color:C.teal,borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⚖ Total weight: {wt?+wt.toFixed(2):0} T</span><span style={{background:"#8b5cf618",border:"1px solid #8b5cf655",color:"#8b5cf6",borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⏱ Total hours: {hr?+hr.toFixed(1):0} Hrs</span></div>);
           const projTotalPages=Math.max(1,Math.ceil(filteredProjs.length/PROJ_PAGE_SIZE));
           const safeProjPage=Math.min(projPage,projTotalPages-1);
@@ -18451,12 +18457,12 @@ export default function App(){
                     <option value="All">All Employees</option>
                     {projEmpList.map(e=><option key={e} value={e}>{e}</option>)}
                   </select>
-                  {/* Year filter - by project deadline */}
+                  {/* Year filter - by task dates */}
                   <select value={projFYear} onChange={e=>setProjFYear(e.target.value)} style={fSel(projFYear!=="All")}>
                     <option value="All">All Years</option>
-                    {[...new Set(accessibleProjects.map(p=>(p.deadline||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a).map(y=><option key={y} value={y}>{y}</option>)}
+                    {[...new Set([...accessibleProjects.map(p=>(p.deadline||"").slice(0,4)),...tasks.filter(t=>accessibleProjIds.has?accessibleProjIds.has(t.project_id):true).map(t=>String(t.due_date||t.created_at||"").slice(0,4))].filter(y=>y&&y.length===4))].sort((a,b)=>b-a).map(y=><option key={y} value={y}>{y}</option>)}
                   </select>
-                  {/* Month filter - by project deadline */}
+                  {/* Month filter - by task dates */}
                   <select value={projFMonth} onChange={e=>setProjFMonth(e.target.value)} style={fSel(projFMonth!=="All")}>
                     <option value="All">All Months</option>
                     {[["01","January"],["02","February"],["03","March"],["04","April"],["05","May"],["06","June"],["07","July"],["08","August"],["09","September"],["10","October"],["11","November"],["12","December"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
@@ -18472,8 +18478,9 @@ export default function App(){
               ):(
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(260px,100%),1fr))",gap:12}}>
                   {filteredProjs.slice(projPageStart,projPageStart+PROJ_PAGE_SIZE).map(p=>{
-                    const pv=prog(p.id),pt=tasks.filter(t=>t.project_id===p.id);
+                    const pt=tasks.filter(t=>t.project_id===p.id&&(!_pyOn||taskInPeriod(t)));
                     const pd=pt.filter(t=>isDone(t.status)).length;
+                    const pv=_pyOn?(pt.length?Math.round(pd/pt.length*100):0):prog(p.id);
                     const pip=pt.filter(t=>t.status==="In Progress").length;
                     const ptd=pt.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
                     const pov=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
