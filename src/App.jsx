@@ -15767,6 +15767,8 @@ export default function App(){
   const [briefTile,setBriefTile] = useState(null); // {label, list}
   const exportRef = useRef();
   const [editTask,set]      = useState(null);
+  const [projPopupId,setProjPopupId]=useState(null);   // Projects page: project whose tasks are shown in a popup
+  const [projPopupAll,setProjPopupAll]=useState(false);
   const [editProject,_sep0] = useState(null);
   const sep=(v)=>{if(v&&_isEmpRole)return;_sep0(v);};
   const [searchTask,sst]    = useState("");
@@ -18494,7 +18496,7 @@ export default function App(){
                       :{background:C.card,border:`1px solid ${C.accent}33`,borderTop:`3px solid ${C.accent}66`,borderRadius:10,padding:"12px 14px",cursor:"pointer",transition:"transform .15s,box-shadow .15s",position:"relative",overflow:"hidden"};
                     const fProjHref=stateToUrl('list',p.id,null,projects);
                     return(
-                      <a key={p.id} href={fProjHref} onClick={e=>{e.preventDefault();navTo('list',p.id);}} style={{...fCardStyle,textDecoration:"none",display:"block"}}
+                      <a key={p.id} href={fProjHref} onClick={e=>{e.preventDefault();setProjPopupAll(false);setProjPopupId(p.id);}} style={{...fCardStyle,textDecoration:"none",display:"block"}}
                         onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow=isActive?`0 6px 22px ${p.color}44`:"0 4px 14px #00000050";}}
                         onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow=isActive?`0 2px 12px ${p.color}25`:"";}}>
                         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6,gap:6}}>
@@ -18945,6 +18947,72 @@ export default function App(){
                 </div>
               </div>
             )}
+          </div>
+        );
+      })()}
+      {projPopupId&&(()=>{
+        const pp=projects.find(x=>x.id===projPopupId);
+        if(!pp)return null;
+        const pyOn=(projFYear!=="All"||projFMonth!=="All")&&!projPopupAll;
+        const inP=t=>{const dd=String(t.due_date||t.created_at||"");if(!dd)return false;if(projFYear!=="All"&&dd.slice(0,4)!==projFYear)return false;if(projFMonth!=="All"&&dd.slice(5,7)!==projFMonth)return false;return true;};
+        const allPt=tasks.filter(t=>t.project_id===pp.id);
+        const list=allPt.filter(t=>!pyOn||inP(t));
+        const ordered=canEdit?applyTaskOrder(list,pp.id):list;
+        const wt=list.reduce((x,t)=>x+(parseFloat(t.det_weight)||0),0);
+        const hr=list.reduce((x,t)=>x+(parseFloat(t.hours)||0),0);
+        const th={padding:"10px 8px",textAlign:"center",fontSize:10,color:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,position:"sticky",top:0,zIndex:1};
+        const heads=["Task","Project","Client","Status","Priority","Assignee","Det / Chk","Tons/Hrs","Date","Remark","Actions"];
+        return(
+          <div onClick={()=>setProjPopupId(null)} style={{position:"fixed",inset:0,background:"#00000090",display:"flex",alignItems:"center",justifyContent:"center",zIndex:19000,backdropFilter:"blur(4px)",padding:12}}>
+            <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,width:"96vw",maxWidth:1300,maxHeight:"92vh",display:"flex",flexDirection:"column",boxShadow:"0 24px 64px #00000080",overflow:"hidden"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"14px 20px",borderBottom:`1px solid ${C.border}`,flexWrap:"wrap"}}>
+                <div style={{minWidth:0}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                    <span style={{width:4,height:20,borderRadius:2,background:pp.color||C.accent,display:"inline-block"}}/>
+                    <h3 style={{margin:0,fontSize:17,fontWeight:800,color:C.t1}}>{pp.name}</h3>
+                    {pp.client&&<span style={{fontSize:12,color:C.teal,fontWeight:600}}>🏢 {pp.client}</span>}
+                    {pp.deadline&&<span style={{fontSize:12,color:C.t3}}>📅 {pp.deadline}</span>}
+                  </div>
+                  <div style={{fontSize:12,color:C.t3,marginTop:4}}>{list.length} task{list.length!==1?"s":""}{pyOn?` (filtered: ${projFYear!=="All"?projFYear:""}${projFMonth!=="All"?" month "+projFMonth:""})`:""}{canEdit?" · drag ⠿ or use ▲▼ to reorder":""}</div>
+                </div>
+                <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                  <span style={{background:C.teal+"18",border:`1px solid ${C.teal}55`,color:C.teal,borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⚖ {wt?+wt.toFixed(2):0} T</span>
+                  <span style={{background:"#8b5cf618",border:"1px solid #8b5cf655",color:"#8b5cf6",borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⏱ {hr?+hr.toFixed(1):0} Hrs</span>
+                  {(projFYear!=="All"||projFMonth!=="All")&&<button onClick={()=>setProjPopupAll(v=>!v)} style={{...GBtn,padding:"6px 12px",fontSize:12}}>{projPopupAll?"Show filtered only":"Show all tasks"}</button>}
+                  {canEdit&&<button onClick={()=>{const pid=pp.id;setProjPopupId(null);navTo('list',pid);}} style={{...GBtn,padding:"6px 12px",fontSize:12}}>Open in Task List →</button>}
+                  <IBtn icon="✕" onClick={()=>setProjPopupId(null)}/>
+                </div>
+              </div>
+              <div style={{overflow:"auto",flex:1}}>
+                <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:960}}>
+                  <colgroup>
+                    {canEdit&&<col style={{width:"4%"}}/>}
+                    {[{w:"19%"},{w:"10%"},{w:"7%"},{w:"8%"},{w:"6%"},{w:"9%"},{w:"9%"},{w:"5%"},{w:"8%"},{w:"7%"},{w:"10%"}].map((c,i)=><col key={i} style={{width:c.w}}/>)}
+                  </colgroup>
+                  <thead><tr>
+                    {canEdit&&<th style={th}/>}
+                    {heads.map(h=><th key={h} style={th}>{h}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {ordered.length===0&&<tr><td colSpan={canEdit?12:11} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks in this project</td></tr>}
+                    {ordered.map((t,i)=>{
+                      const taskRevs=revByTaskId.get(String(t.id))||[];
+                      const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
+                      const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
+                      return <TRow key={t.id} task={t} project={projectById.get(t.project_id)}
+                        onEdit={()=>{set(t);stm(true);stnl(ordered);}}
+                        onDelete={canEdit?delTask:()=>{}}
+                        onDuplicate={canEdit?duplicateTask:null}
+                        onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,pp.id):null}
+                        onMoveUp={canEdit&&i>0?()=>handleTaskDrop(t.id,ordered[i-1].id,ordered,pp.id):null}
+                        onMoveDown={canEdit&&i<ordered.length-1?()=>handleTaskDrop(t.id,ordered[i+1].id,ordered,pp.id):null}
+                        readonly={!canEdit} canDelete={canEdit}
+                        hideClient={false} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         );
       })()}
