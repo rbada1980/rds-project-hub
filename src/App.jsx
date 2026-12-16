@@ -16057,6 +16057,44 @@ export default function App(){
   const isTeamLeader=!isAdmin&&!isManager&&me?.role==="Team Leader";
   const isFinance=!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&me?.role==="HR & Finance";
   const canEdit=isAdmin||isManager||isTeamLeader;
+  // ── Request notifications: Manager gets new Leave / Permission / OT / Correction requests; everyone gets approve/reject results of their own requests ──
+  const [reqNotes,setReqNotes]=useState([]);
+  const [reqBadge,setReqBadge]=useState({leave:0,ot:0});
+  const reqSeenKey=k=>"rds_seen_"+k+"_"+(me?.id||"");
+  const reqSeenRead=k=>{try{return JSON.parse(localStorage.getItem(reqSeenKey(k))||"null");}catch{return null;}};
+  const reqSeenWrite=(k,v)=>{try{localStorage.setItem(reqSeenKey(k),JSON.stringify(v));}catch{}};
+  function dismissReqNote(n){
+    const k=n.kind==="pending"?"pend":"dec";
+    const cur=reqSeenRead(k)||[];
+    if(!cur.includes(n.id))reqSeenWrite(k,[...cur,n.id]);
+    setReqNotes(prev=>prev.filter(x=>x.key!==n.key));
+  }
+  useEffect(()=>{
+    if(!me||isClient)return;
+    let stop=false;
+    async function poll(){
+      try{
+        const list=await attReqList();
+        if(stop||!Array.isArray(list))return;
+        const notes=[];
+        if(isManager){
+          const pend=list.filter(l=>l.status==="Pending"&&l.employee_name!==me.name&&["Leave","Permission","OT","Correction"].includes(l.type));
+          setReqBadge({leave:pend.filter(l=>l.type==="Leave"||l.type==="Permission").length,ot:pend.filter(l=>l.type==="OT"||l.type==="Correction").length});
+          const seen=new Set(reqSeenRead("pend")||[]);
+          pend.filter(l=>!seen.has(l.id)).forEach(l=>notes.push({key:"p"+l.id,id:l.id,kind:"pending",l}));
+        }
+        const mine=list.filter(l=>l.employee_name===me.name&&(l.status==="Approved"||l.status==="Rejected"));
+        let seenD=reqSeenRead("dec");
+        if(seenD===null){seenD=mine.map(l=>l.id);reqSeenWrite("dec",seenD);}   // first run: don't flood with old results
+        const sd=new Set(seenD);
+        mine.filter(l=>!sd.has(l.id)).forEach(l=>notes.push({key:"d"+l.id,id:l.id,kind:"decision",l}));
+        setReqNotes(notes);
+      }catch(_){}
+    }
+    poll();
+    const id=setInterval(poll,30000);
+    return()=>{stop=true;clearInterval(id);};
+  },[me?.id,isManager,isClient,view]);
   // Daily brief popup - show every page load (not for clients)
   useEffect(()=>{
     if(!me?.username||isClient)return;
@@ -17305,6 +17343,39 @@ export default function App(){
     <div key={themeKey} style={{height:"100vh",width:"100vw",background:C.bg,fontFamily:"'DM Sans','Segoe UI',sans-serif",color:C.t1,display:"flex",overflow:"hidden",position:"fixed",top:0,left:0}}>
       {isMobile&&sideOpen&&<div onClick={()=>setSO(false)} style={{position:"fixed",inset:0,background:"#00000070",zIndex:150,backdropFilter:"blur(2px)"}}/>}
       {toast&&<div style={{position:"fixed",top:20,right:20,zIndex:99999,background:toast.ok?C.green:C.red,color:"#fff",padding:"10px 20px",borderRadius:8,fontWeight:600,fontSize:13,boxShadow:"0 4px 16px #00000060"}}>{toast.ok?"✓":"⚠"} {toast.msg}</div>}
+      {reqNotes.length>0&&(
+        <div style={{position:"fixed",top:70,right:16,zIndex:25000,display:"flex",flexDirection:"column",gap:10,width:"min(360px,calc(100vw - 32px))"}}>
+          {reqNotes.slice(0,4).map(n=>{
+            const l=n.l,isP=n.kind==="pending";
+            const rejected=l.status==="Rejected";
+            const accent=isP?C.accent:(rejected?C.red:C.green);
+            const t12=x=>x?fmt12(String(x).slice(0,5)):"";
+            const what=l.type==="Leave"?"Leave":l.type==="Permission"?"Permission":l.type==="OT"?"OT / Extra OT":"Correction";
+            const when=l.type==="Leave"?(fmtD(normDate(l.start_date))+(normDate(l.end_date||l.start_date)!==normDate(l.start_date)?" to "+fmtD(normDate(l.end_date)):"")+(l.duration_days?" ("+l.duration_days+" day"+(Number(l.duration_days)>1?"s":"")+")":"")):(fmtD(normDate(l.start_date))+(l.start_time?"  "+t12(l.start_time)+" - "+t12(l.end_time):""));
+            return(
+              <div key={n.key} style={{background:C.card,border:"1px solid "+accent+"88",borderLeft:"4px solid "+accent,borderRadius:10,padding:"12px 14px",boxShadow:"0 8px 28px #00000070"}}>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+                  <span style={{fontSize:16}}>{isP?"🔔":(rejected?"❌":"✅")}</span>
+                  <span style={{fontSize:13,fontWeight:800,color:C.t1,flex:1}}>{isP?("New "+what+" request"):("Your "+what+" request was "+l.status)}</span>
+                  <button onClick={()=>dismissReqNote(n)} title="Dismiss" style={{background:"none",border:"none",color:C.t3,cursor:"pointer",fontSize:14,padding:0}}>✕</button>
+                </div>
+                <div style={{fontSize:12,color:C.t2,lineHeight:1.5}}>
+                  {isP&&<div><b style={{color:C.t1}}>{l.employee_name}</b>{l.employee_role?" · "+l.employee_role:""}</div>}
+                  <div>{(l.type==="Leave"?(l.leave_type||"Leave"):l.type==="Permission"?(l.permission_reason_type||"Permission"):what)} · {when}</div>
+                  {l.reason&&<div style={{color:C.t3,fontStyle:"italic"}}>"{l.reason}"</div>}
+                  {!isP&&l.approved_by&&<div>{rejected?"Rejected":"Approved"} by {l.approved_by}</div>}
+                  {!isP&&rejected&&l.rejection_reason&&<div style={{color:C.red}}>Remark: {l.rejection_reason}</div>}
+                </div>
+                <div style={{display:"flex",gap:8,marginTop:8,justifyContent:"flex-end"}}>
+                  {isP&&<button onClick={()=>{dismissReqNote(n);navTo((l.type==="OT"||l.type==="Correction")?"timings":"leaves",null);}} style={{background:accent,color:"#fff",border:"none",borderRadius:7,padding:"5px 14px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>View</button>}
+                  <button onClick={()=>dismissReqNote(n)} style={{background:"transparent",color:C.t2,border:"1px solid "+C.border,borderRadius:7,padding:"5px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{isP?"Later":"OK"}</button>
+                </div>
+              </div>
+            );
+          })}
+          {reqNotes.length>4&&<div style={{textAlign:"right"}}><button onClick={()=>reqNotes.forEach(dismissReqNote)} style={{background:C.card,color:C.t2,border:"1px solid "+C.border,borderRadius:7,padding:"4px 12px",fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>+{reqNotes.length-4} more - dismiss all</button></div>}
+        </div>
+      )}
       <aside className={`rds-sidebar${sideOpen?' open':''}`} style={{width:220,minWidth:220,background:`linear-gradient(180deg,${C.sideBg} 0%,${C.sideActive} 100%)`,borderRight:`1px solid ${C.sideBorder}`,display:"flex",flexDirection:"column",padding:"20px 0 0 0",flexShrink:0,height:"100vh"}}>
         <div style={{padding:"0 20px 16px",borderBottom:`1px solid ${C.sideBorder}`,marginBottom:12,flexShrink:0}}>
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
@@ -17318,7 +17389,7 @@ export default function App(){
         <div style={{padding:"0 12px",flex:1,overflow:"auto"}}>
           {navs.map(([k,ico,lbl])=>{
             const navHref=stateToUrl(k,k==='list'?activePid:null,k==='clientprojects'?activeClient:null,projects);
-            const nbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:0;
+            const nbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:(k==="leaves"&&isManager?reqBadge.leave:(k==="timings"&&isManager?reqBadge.ot:0));
             // When viewing a specific project's tasks, highlight "Projects" in sidebar not "Task List"
             const navActiveView=(view==='list'&&activePid)?'projects':view;
             return(
