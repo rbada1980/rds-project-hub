@@ -143,6 +143,7 @@ async function runMigrations() {
     `CREATE INDEX IF NOT EXISTS holidays_date_idx ON holidays (date)`,
     // ── Employee active/inactive ──────────────────────────────────
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS shift TEXT DEFAULT 'general'`,
     // ── Client team leader ────────────────────────────────────────
     `ALTER TABLE clients ADD COLUMN IF NOT EXISTS team_leader TEXT DEFAULT ''`,
     // ── Task Revisions ────────────────────────────────────────────

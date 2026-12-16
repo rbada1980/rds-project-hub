@@ -4333,6 +4333,7 @@ function stateToUrl(v,pid,client,projs=[]){
   if(v==='projects')return'/projects';
   if(v==='billing')return'/billing';
   if(v==='leaves')return'/leaves';
+  if(v==='clientinfo')return'/clientinfo';
   if(v==='holidays')return'/holidays';
   if(v==='birthdays')return'/birthdays';
   if(v==='clientprojects'&&client)return`/clients/${encodeURIComponent(client)}`;
@@ -4354,6 +4355,7 @@ function urlToState(path,projs=[]){
   if(path==='/projects')return{view:'projects',pid:null,client:null};
   if(path==='/billing')return{view:'billing',pid:null,client:null};
   if(path==='/leaves')return{view:'leaves',pid:null,client:null};
+  if(path==='/clientinfo')return{view:'clientinfo',pid:null,client:null};
   if(path==='/holidays')return{view:'holidays',pid:null,client:null};
   if(path==='/birthdays')return{view:'birthdays',pid:null,client:null};
   const pm=path.match(/^\/projects\/([^/]+)$/);
@@ -4384,6 +4386,7 @@ const VIEW_CRUMB_REGISTRY={
   projects:      {label:'📁 Projects',             href:'/projects'},
   billing:       {label:'💰 Billing',              href:'/billing'},
   leaves:        {label:'🗓 Leaves & Permissions',  href:'/leaves'},
+  clientinfo:    {label:'📇 All Client Info',       href:'/clientinfo'},
   holidays:      {label:'🎉 Holiday & Birthday Calendar', href:'/holidays'},
   birthdays:     {label:'🎂 Birthdays',             href:'/birthdays'},
   // ↑ ADD NEW PAGES HERE - breadcrumbs will appear automatically
@@ -8756,6 +8759,159 @@ function attMonthStats(u,rows,holSet,reqs,from,to){
 }
 
 // ─── Advanced attendance dashboard (Admin + HR & Finance only) ──────────────
+// ── All Client Info (Admin / Manager): one row per client with contact data, projects and task counts ──
+function ClientInfoPage({tasks,projects,clients,today,onOpenProject}){
+  const [q,setQ]=useState("");
+  const [fTL,setFTL]=useState("All");
+  const [open,setOpen]=useState(null);
+  const data=useMemo(()=>{
+    const names=new Set([...(clients||[]).map(c=>c.name),...(projects||[]).map(p=>p.client||"")].filter(Boolean));
+    return [...names].sort((a,b)=>a.localeCompare(b)).map(name=>{
+      const c=(clients||[]).find(x=>x.name===name)||{};
+      const projs=(projects||[]).filter(p=>(p.client||"")===name);
+      const pids=new Set(projs.map(p=>p.id));
+      const ts=(tasks||[]).filter(t=>pids.has(t.project_id));
+      const done=ts.filter(isTaskDone);
+      const notDone=ts.filter(t=>!isTaskDone(t));
+      const hold=notDone.filter(t=>t.status==="On Hold");
+      const pending=notDone.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started");
+      const overdue=notDone.filter(t=>t.due_date&&t.due_date<today&&t.status!=="On Hold");
+      const subm=ts.filter(t=>t.client_sub_date);
+      const tons=ts.reduce((s,t)=>s+(parseFloat(t.det_weight)||0),0);
+      const hrs=ts.reduce((s,t)=>s+(parseFloat(t.hours)||0),0);
+      const pendList=notDone.slice().sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999")));
+      return{name,c,projs,ts,done,notDone,hold,pending,overdue,subm,tons,hrs,pendList,tl:String(c.team_leader||"").split(",").map(x=>x.trim()).filter(Boolean)};
+    });
+  },[tasks,projects,clients,today]);
+  const tlList=[...new Set(data.flatMap(d=>d.tl))].sort();
+  const shown=data.filter(d=>{
+    if(fTL!=="All"&&!d.tl.includes(fTL))return false;
+    const s=q.trim().toLowerCase();
+    if(s&&!d.name.toLowerCase().includes(s)&&!(d.c.email||"").toLowerCase().includes(s)&&!d.projs.some(p=>(p.name||"").toLowerCase().includes(s)))return false;
+    return true;
+  });
+  const sum=k=>shown.reduce((t,d)=>t+(typeof d[k]==="number"?d[k]:d[k].length),0);
+  const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"};
+  const th={padding:"10px 8px",textAlign:"center",fontSize:10,color:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.05em",whiteSpace:"nowrap",borderBottom:"2px solid "+C.border,background:C.bg,position:"sticky",top:0,zIndex:1};
+  const td={padding:"9px 8px",textAlign:"center",fontSize:12,color:C.t2,borderBottom:"1px solid "+C.border,verticalAlign:"middle"};
+  const num=(v,color)=><span style={{fontWeight:800,fontSize:13,color:v?color:C.t3}}>{v}</span>;
+  function exportXlsx(){
+    const H1=["#","Client","Email","Phone","Address","Team Leader(s)","Projects","Tasks","Completed","Incomplete","On Hold","Pending (not started)","Overdue","Submission (dated)","Tons","Hours"];
+    const A1=[["RDS TechServ - All Client Info"],["Generated "+today],H1,...shown.map((d,i)=>[i+1,d.name,d.c.email||"",d.c.phone||"",d.c.address||"",d.tl.join(", "),d.projs.length,d.ts.length,d.done.length,d.notDone.length,d.hold.length,d.pending.length,d.overdue.length,d.subm.length,+d.tons.toFixed(2),+d.hrs.toFixed(1)])];
+    const H2=["Client","Project","Task","Status","Assignee","Submission Date","Due Date"];
+    const A2=[["RDS TechServ - Pending / Incomplete Task List"],["Generated "+today],H2];
+    const projName=id=>((projects||[]).find(p=>p.id===id)||{}).name||"";
+    shown.forEach(d=>d.pendList.forEach(t=>A2.push([d.name,projName(t.project_id),t.title||"",t.status||"",t.assignee||"",t.client_sub_date?fmtD(t.client_sub_date):"",t.due_date?fmtD(t.due_date):""])));
+    const B={style:"thin",color:{rgb:"D1D5DB"}},BD={top:B,bottom:B,left:B,right:B};
+    const mk=(aoa,widths,leftCols)=>{
+      const ws=XLSXS.utils.aoa_to_sheet(aoa);const nc=aoa[2].length;
+      ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:nc-1}},{s:{r:1,c:0},e:{r:1,c:nc-1}}];
+      ws["!cols"]=widths.map(w=>({wch:w}));ws["!rows"]=[{hpt:30},{hpt:18},{hpt:34}];
+      ws["!autofilter"]={ref:XLSXS.utils.encode_range({s:{r:2,c:0},e:{r:Math.max(3,aoa.length-1),c:nc-1}})};
+      for(let r=0;r<aoa.length;r++)for(let c=0;c<nc;c++){
+        const a=XLSXS.utils.encode_cell({r,c});if(!ws[a])ws[a]={t:"s",v:""};
+        if(r===0)ws[a].s={font:{bold:true,sz:16,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"F97316"}},alignment:{horizontal:"left",vertical:"center"}};
+        else if(r===1)ws[a].s={font:{italic:true,sz:10,color:{rgb:"7C2D12"}},fill:{fgColor:{rgb:"FFEDD5"}}};
+        else if(r===2)ws[a].s={font:{bold:true,sz:11,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:BD};
+        else ws[a].s={font:{sz:10,color:{rgb:"1F2937"}},fill:{fgColor:{rgb:r%2?"FFFFFF":"F8FAFC"}},alignment:{horizontal:leftCols.includes(c)?"left":"center",vertical:"center",wrapText:true},border:BD};
+      }
+      return ws;
+    };
+    const wb=XLSXS.utils.book_new();
+    XLSXS.utils.book_append_sheet(wb,mk(A1,[5,26,28,16,30,22,9,9,10,11,9,12,9,12,9,9],[1,2,4,5]),"Client Info");
+    XLSXS.utils.book_append_sheet(wb,mk(A2,[26,30,40,16,20,14,14],[0,1,2]),"Pending List");
+    XLSXS.writeFile(wb,"RDS_All_Client_Info_"+today+".xlsx");
+  }
+  const COLS=["#","Client","Contact","Team Leader","Projects","Tasks","Completed","Incomplete","On Hold","Pending","Overdue","Submission","Tons / Hrs",""];
+  return(
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:14}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>📇 All Client Info</h2>
+          <span style={{background:C.accent+"22",color:C.accent,border:"1px solid "+C.accent+"44",borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:700}}>{shown.length} client{shown.length!==1?"s":""}</span>
+        </div>
+        <button onClick={exportXlsx} style={{background:C.green,color:"#fff",border:"none",borderRadius:8,padding:"8px 16px",cursor:"pointer",fontWeight:700,fontSize:13,fontFamily:"inherit"}}>⬇ Export Excel</button>
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10,alignItems:"center"}}>
+        <input placeholder="🔍 Search client, email or project…" value={q} onChange={e=>setQ(e.target.value)} style={{...inp,flex:"1 1 240px",minWidth:200}}/>
+        <select value={fTL} onChange={e=>setFTL(e.target.value)} style={inp}><option value="All">All team leaders</option>{tlList.map(r=><option key={r} value={r}>{r}</option>)}</select>
+      </div>
+      <div style={{fontSize:11,color:C.t3,marginBottom:8}}>Incomplete = not completed (includes On Hold). Pending = not yet started. Overdue = past due date, not completed, not on hold. Submission = tasks with a client submission date. Click a row to see its pending list.</div>
+      <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto",maxHeight:"70vh"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",minWidth:1250}}>
+          <thead><tr>{COLS.map((h,i)=><th key={i} style={th}>{h}</th>)}</tr></thead>
+          <tbody>
+            {shown.length===0&&<tr><td colSpan={COLS.length} style={{...td,padding:32,color:C.t3}}>No clients found.</td></tr>}
+            {shown.map((d,i)=>{
+              const isOpen=open===d.name;
+              return(
+                <Fragment key={d.name}>
+                  <tr onClick={()=>setOpen(isOpen?null:d.name)} style={{cursor:"pointer",background:isOpen?C.accent+"10":"transparent"}}>
+                    <td style={td}>{i+1}</td>
+                    <td style={{...td,textAlign:"left",color:C.teal,fontWeight:800,fontSize:13}}>🏢 {d.name}</td>
+                    <td style={{...td,textAlign:"left",fontSize:11,lineHeight:1.5}}>
+                      {d.c.email&&<div>✉ {d.c.email}</div>}{d.c.phone&&<div>📞 {d.c.phone}</div>}{d.c.address&&<div style={{color:C.t3}}>📍 {d.c.address}</div>}
+                      {!d.c.email&&!d.c.phone&&!d.c.address&&<span style={{color:C.t3}}>-</span>}
+                    </td>
+                    <td style={{...td,fontSize:11}}>{d.tl.join(", ")||"-"}</td>
+                    <td style={{...td,textAlign:"left",fontSize:11}}>
+                      <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>{d.projs.length} project{d.projs.length!==1?"s":""}</div>
+                      <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>{d.projs.slice(0,4).map(p=><span key={p.id} onClick={e=>{e.stopPropagation();onOpenProject(p.id);}} title={p.name} style={{background:(p.color||C.accent)+"22",color:C.t1,border:"1px solid "+(p.color||C.accent)+"66",borderRadius:5,padding:"1px 6px",fontSize:10,maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",cursor:"pointer"}}>{p.name}</span>)}{d.projs.length>4&&<span style={{fontSize:10,color:C.t3}}>+{d.projs.length-4} more</span>}</div>
+                    </td>
+                    <td style={td}>{num(d.ts.length,C.t1)}</td>
+                    <td style={td}>{num(d.done.length,C.green)}</td>
+                    <td style={td}>{num(d.notDone.length,C.blue)}</td>
+                    <td style={td}>{num(d.hold.length,"#f59e0b")}</td>
+                    <td style={td}>{num(d.pending.length,C.accent)}</td>
+                    <td style={td}>{num(d.overdue.length,C.red)}</td>
+                    <td style={td}>{num(d.subm.length,C.teal)}</td>
+                    <td style={{...td,fontSize:11}}><div style={{fontWeight:700,color:C.t1}}>{d.tons?+d.tons.toFixed(2):0} T</div><div style={{color:C.teal}}>{d.hrs?+d.hrs.toFixed(1):0} Hrs</div></td>
+                    <td style={td}><span style={{color:C.t3,fontSize:12}}>{isOpen?"▲":"▼"}</span></td>
+                  </tr>
+                  {isOpen&&(
+                    <tr><td colSpan={COLS.length} style={{padding:"10px 16px 16px",background:C.bg,borderBottom:"2px solid "+C.border}}>
+                      <div style={{fontSize:12,fontWeight:800,color:C.t1,marginBottom:8}}>Pending list - {d.name} ({d.pendList.length} task{d.pendList.length!==1?"s":""})</div>
+                      {d.pendList.length===0?<div style={{color:C.t3,fontSize:12}}>No pending tasks.</div>:(
+                        <table style={{width:"100%",borderCollapse:"collapse"}}>
+                          <thead><tr>{["Project","Task","Status","Assignee","Submission","Due"].map(h=><th key={h} style={{...th,position:"static",background:"transparent",fontSize:10}}>{h}</th>)}</tr></thead>
+                          <tbody>{d.pendList.map(t=>{
+                            const pj=(projects||[]).find(p=>p.id===t.project_id)||{};
+                            const od=t.due_date&&t.due_date<today&&t.status!=="On Hold";
+                            return(<tr key={t.id}>
+                              <td style={{...td,textAlign:"left",fontSize:11}}>{pj.name||"-"}</td>
+                              <td style={{...td,textAlign:"left",color:C.t1,fontSize:12}}>{t.title}</td>
+                              <td style={td}><span style={{background:getStatusColor(t.status)+"22",color:getStatusColor(t.status),border:"1px solid "+getStatusColor(t.status)+"44",borderRadius:4,padding:"1px 6px",fontSize:10,fontWeight:700,textTransform:"uppercase",whiteSpace:"nowrap"}}>{t.status}</span></td>
+                              <td style={{...td,fontSize:11}}>{t.assignee||"-"}</td>
+                              <td style={{...td,fontSize:11}}>{t.client_sub_date?fmtD(t.client_sub_date):"-"}</td>
+                              <td style={{...td,fontSize:11,color:od?C.red:C.t2,fontWeight:od?700:400}}>{t.due_date?fmtD(t.due_date):"-"}</td>
+                            </tr>);})}</tbody>
+                        </table>
+                      )}
+                    </td></tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+          {shown.length>0&&<tfoot><tr>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.t1}} colSpan={4}>Total ({shown.length} clients)</td>
+            <td style={{...td,background:C.bg,fontWeight:800}}>{sum("projs")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800}}>{sum("ts")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.green}}>{sum("done")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.blue}}>{sum("notDone")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:"#f59e0b"}}>{sum("hold")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.accent}}>{sum("pending")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.red}}>{sum("overdue")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800,color:C.teal}}>{sum("subm")}</td>
+            <td style={{...td,background:C.bg,fontWeight:800}}>{+shown.reduce((t,d)=>t+d.tons,0).toFixed(2)} T</td>
+            <td style={{...td,background:C.bg}}/>
+          </tr></tfoot>}
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function AttendanceAdvanced({users}){
   const today=localDateStr();
   const [preset,setPreset]=useState("this");
@@ -17142,7 +17298,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["clientinfo","📇","All Client Info"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -17215,7 +17371,7 @@ export default function App(){
               const hr=new Date().getHours();
               const greet=hr<12?"Good Morning":hr<17?"Good Afternoon":"Good Evening";
               const dateStr=(()=>{const s=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return new Date().toLocaleDateString("en-US",{timeZone:"Asia/Kolkata",weekday:"long"})+", "+s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);})();
-              const pageLabel=view==="dashboard"?`Welcome back to the RDS TechServ ${portalName} Portal.`:view==="kanban"?"Kanban Board":view==="analytics"?"Analytics & Reporting":view==="clientfeedback"?"🏢 Client Feedback":view==="backup"?"Backup, Disaster Recovery & Business Continuity":view==="submissions"?"📬 Submission List":view==="leaves"?"🗓 Leave & Permission":view==="clientprojects"?`${activeClient} - Projects`:activePid?`Project: ${projects.find(p=>p.id===activePid)?.name||""}`: "Task List";
+              const pageLabel=view==="dashboard"?`Welcome back to the RDS TechServ ${portalName} Portal.`:view==="kanban"?"Kanban Board":view==="analytics"?"Analytics & Reporting":view==="clientfeedback"?"🏢 Client Feedback":view==="backup"?"Backup, Disaster Recovery & Business Continuity":view==="submissions"?"📬 Submission List":view==="clientinfo"?"📇 All Client Info":view==="leaves"?"🗓 Leave & Permission":view==="clientprojects"?`${activeClient} - Projects`:activePid?`Project: ${projects.find(p=>p.id===activePid)?.name||""}`: "Task List";
               return(<>
                 <h1 className="rds-greeting" style={{margin:0,fontSize:24,fontWeight:800,color:C.t1}}>{greet}, {displayName} 👋</h1>
                 <p className="rds-page-sub" style={{margin:"3px 0 0",color:C.t2,fontSize:13,fontWeight:500}}>{pageLabel}</p>
@@ -18242,6 +18398,9 @@ export default function App(){
         )}
         {view==="holidays"&&(
           <HolidayCalendarPage me={me}/>
+        )}
+        {view==="clientinfo"&&isFinance&&(
+          <ClientInfoPage tasks={tasks} projects={accessibleProjects} clients={clients} today={today} onOpenProject={pid=>navTo('list',pid)}/>
         )}
         {view==="leaves"&&!isClient&&(
           <LeavePermissionPage me={me} users={users} isAdmin={isAdmin} isManager={isManager} isTeamLeader={isTeamLeader} isFinance={isFinance} today={today}/>
