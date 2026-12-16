@@ -1530,11 +1530,11 @@ function GmailSelect({selectedCount,total,onSelectAll,onSelectNone,extraOptions=
     </div>
   );
 }
-function BulkBar({selTasks,selProjects,onClear,onBulkDelete,onBulkAction}){
+function BulkBar({selTasks,selProjects,onClear,onBulkDelete,onBulkAction,z=300}){
   const tc=selTasks.size,pc=selProjects.size,total=tc+pc;
   if(total===0)return null;
   return(
-    <div style={{position:"fixed",bottom:28,left:"50%",transform:"translateX(-50%)",zIndex:300,background:C.card,border:`2px solid ${C.accent}`,borderRadius:14,padding:"12px 20px",display:"flex",alignItems:"center",gap:10,boxShadow:"0 8px 40px #00000090",flexWrap:"wrap"}}>
+    <div style={{position:"fixed",bottom:28,left:"50%",transform:"translateX(-50%)",zIndex:z,background:C.card,border:`2px solid ${C.accent}`,borderRadius:14,padding:"12px 20px",display:"flex",alignItems:"center",gap:10,boxShadow:"0 8px 40px #00000090",flexWrap:"wrap"}}>
       <div style={{background:C.accent,color:"#fff",borderRadius:8,padding:"4px 14px",fontWeight:800,fontSize:13,flexShrink:0}}>{total} selected{tc>0&&pc>0?` (${tc} task${tc>1?"s":""},${pc} proj)`:(tc>0?` task${tc>1?"s":""}`:` project${pc>1?"s":""}`)}</div>
       {tc>0&&<>
         <button onClick={()=>onBulkAction("status")} style={{background:C.blue+"22",color:C.blue,border:`1px solid ${C.blue}44`,borderRadius:8,padding:"6px 14px",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>⬤ Change Status</button>
@@ -15769,6 +15769,7 @@ export default function App(){
   const [editTask,set]      = useState(null);
   const [projPopupId,setProjPopupId]=useState(null);   // Projects page: project whose tasks are shown in a popup
   const [projPopupAll,setProjPopupAll]=useState(false);
+  const [projPopupList,setProjPopupList]=useState([]);   // ordered project ids for Prev / Next
   const [editProject,_sep0] = useState(null);
   const sep=(v)=>{if(v&&_isEmpRole)return;_sep0(v);};
   const [searchTask,sst]    = useState("");
@@ -18496,7 +18497,7 @@ export default function App(){
                       :{background:C.card,border:`1px solid ${C.accent}33`,borderTop:`3px solid ${C.accent}66`,borderRadius:10,padding:"12px 14px",cursor:"pointer",transition:"transform .15s,box-shadow .15s",position:"relative",overflow:"hidden"};
                     const fProjHref=stateToUrl('list',p.id,null,projects);
                     return(
-                      <a key={p.id} href={fProjHref} onClick={e=>{e.preventDefault();setProjPopupAll(false);setProjPopupId(p.id);}} style={{...fCardStyle,textDecoration:"none",display:"block"}}
+                      <a key={p.id} href={fProjHref} onClick={e=>{e.preventDefault();setProjPopupAll(false);setSelTasks(new Set());setProjPopupList(filteredProjs.map(x=>x.id));setProjPopupId(p.id);}} style={{...fCardStyle,textDecoration:"none",display:"block"}}
                         onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow=isActive?`0 6px 22px ${p.color}44`:"0 4px 14px #00000050";}}
                         onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow=isActive?`0 2px 12px ${p.color}25`:"";}}>
                         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6,gap:6}}>
@@ -18958,12 +18959,17 @@ export default function App(){
         const allPt=tasks.filter(t=>t.project_id===pp.id);
         const list=allPt.filter(t=>!pyOn||inP(t));
         const ordered=canEdit?applyTaskOrder(list,pp.id):list;
+        const closePop=()=>{setProjPopupId(null);setSelTasks(new Set());};
+        const ids=projPopupList.includes(pp.id)?projPopupList:[pp.id];
+        const pIdx=ids.indexOf(pp.id);
+        const goProj=d=>{const n=ids[pIdx+d];if(n){setSelTasks(new Set());setProjPopupAll(false);setProjPopupId(n);}};
+        const allSel=ordered.length>0&&ordered.every(t=>selTasks.has(t.id));
         const wt=list.reduce((x,t)=>x+(parseFloat(t.det_weight)||0),0);
         const hr=list.reduce((x,t)=>x+(parseFloat(t.hours)||0),0);
         const th={padding:"10px 8px",textAlign:"center",fontSize:10,color:C.t1,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",whiteSpace:"nowrap",borderBottom:`2px solid ${C.border}`,background:C.bg,position:"sticky",top:0,zIndex:1};
         const heads=["Task","Project","Client","Status","Priority","Assignee","Det / Chk","Tons/Hrs","Date","Remark","Actions"];
         return(
-          <div onClick={()=>setProjPopupId(null)} style={{position:"fixed",inset:0,background:"#00000090",display:"flex",alignItems:"center",justifyContent:"center",zIndex:19000,backdropFilter:"blur(4px)",padding:12}}>
+          <div onClick={closePop} style={{position:"fixed",inset:0,background:"#00000090",display:"flex",alignItems:"center",justifyContent:"center",zIndex:19000,backdropFilter:"blur(4px)",padding:12}}>
             <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,width:"96vw",maxWidth:1300,maxHeight:"92vh",display:"flex",flexDirection:"column",boxShadow:"0 24px 64px #00000080",overflow:"hidden"}}>
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"14px 20px",borderBottom:`1px solid ${C.border}`,flexWrap:"wrap"}}>
                 <div style={{minWidth:0}}>
@@ -18979,22 +18985,26 @@ export default function App(){
                   <span style={{background:C.teal+"18",border:`1px solid ${C.teal}55`,color:C.teal,borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⚖ {wt?+wt.toFixed(2):0} T</span>
                   <span style={{background:"#8b5cf618",border:"1px solid #8b5cf655",color:"#8b5cf6",borderRadius:10,padding:"5px 12px",fontSize:13,fontWeight:800}}>⏱ {hr?+hr.toFixed(1):0} Hrs</span>
                   {(projFYear!=="All"||projFMonth!=="All")&&<button onClick={()=>setProjPopupAll(v=>!v)} style={{...GBtn,padding:"6px 12px",fontSize:12}}>{projPopupAll?"Show filtered only":"Show all tasks"}</button>}
-                  {canEdit&&<button onClick={()=>{const pid=pp.id;setProjPopupId(null);navTo('list',pid);}} style={{...GBtn,padding:"6px 12px",fontSize:12}}>Open in Task List →</button>}
-                  <IBtn icon="✕" onClick={()=>setProjPopupId(null)}/>
+                  <button onClick={()=>goProj(-1)} disabled={pIdx<=0} style={{...GBtn,padding:"6px 12px",fontSize:12,opacity:pIdx<=0?0.4:1,cursor:pIdx<=0?"not-allowed":"pointer"}}>← Prev project</button>
+                  <span style={{fontSize:11,color:C.t3,whiteSpace:"nowrap"}}>{pIdx+1} / {ids.length}</span>
+                  <button onClick={()=>goProj(1)} disabled={pIdx>=ids.length-1} style={{...GBtn,padding:"6px 12px",fontSize:12,opacity:pIdx>=ids.length-1?0.4:1,cursor:pIdx>=ids.length-1?"not-allowed":"pointer"}}>Next project →</button>
+                  <IBtn icon="✕" onClick={closePop}/>
                 </div>
               </div>
               <div style={{overflow:"auto",flex:1}}>
                 <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:960}}>
                   <colgroup>
+                    {canEdit&&<col style={{width:"3%"}}/>}
                     {canEdit&&<col style={{width:"4%"}}/>}
-                    {[{w:"19%"},{w:"10%"},{w:"7%"},{w:"8%"},{w:"6%"},{w:"9%"},{w:"9%"},{w:"5%"},{w:"8%"},{w:"7%"},{w:"10%"}].map((c,i)=><col key={i} style={{width:c.w}}/>)}
+                    {[{w:"18%"},{w:"9%"},{w:"7%"},{w:"8%"},{w:"6%"},{w:"9%"},{w:"9%"},{w:"5%"},{w:"8%"},{w:"7%"},{w:"10%"}].map((c,i)=><col key={i} style={{width:c.w}}/>)}
                   </colgroup>
                   <thead><tr>
+                    {canEdit&&<th style={th}><div title={allSel?"Deselect all":"Select all"} onClick={()=>setSelTasks(allSel?new Set():new Set(ordered.map(t=>t.id)))} style={{width:18,height:18,borderRadius:4,border:`2px solid ${allSel?C.accent:C.t3}`,background:allSel?C.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,cursor:"pointer",margin:"0 auto"}}>{allSel?"✓":""}</div></th>}
                     {canEdit&&<th style={th}/>}
                     {heads.map(h=><th key={h} style={th}>{h}</th>)}
                   </tr></thead>
                   <tbody>
-                    {ordered.length===0&&<tr><td colSpan={canEdit?12:11} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks in this project</td></tr>}
+                    {ordered.length===0&&<tr><td colSpan={canEdit?13:11} style={{padding:32,textAlign:"center",color:C.t3}}>No tasks in this project</td></tr>}
                     {ordered.map((t,i)=>{
                       const taskRevs=revByTaskId.get(String(t.id))||[];
                       const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
@@ -19007,12 +19017,14 @@ export default function App(){
                         onMoveUp={canEdit&&i>0?()=>handleTaskDrop(t.id,ordered[i-1].id,ordered,pp.id):null}
                         onMoveDown={canEdit&&i<ordered.length-1?()=>handleTaskDrop(t.id,ordered[i+1].id,ordered,pp.id):null}
                         readonly={!canEdit} canDelete={canEdit}
+                        selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null}
                         hideClient={false} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>;
                     })}
                   </tbody>
                 </table>
               </div>
             </div>
+            {canEdit&&<BulkBar z={19500} selTasks={selTasks} selProjects={new Set()} onClear={()=>setSelTasks(new Set())} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
           </div>
         );
       })()}
@@ -19068,7 +19080,7 @@ export default function App(){
         );
       })()}
       {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide>{(()=>{const tlClients=me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients;const autoClient=tlClients.length===1?tlClients[0].name:"";return<ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={tlClients} initialClient={autoClient} requireDates={canEdit}/>;})()}</Modal>)}
-      {canEdit&&<BulkBar selTasks={selTasks} selProjects={selProjects} onClear={()=>{clearSel();setBSO(false);}} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
+      {canEdit&&!projPopupId&&<BulkBar selTasks={selTasks} selProjects={selProjects} onClear={()=>{clearSel();setBSO(false);}} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
       {canEdit&&bulkModal&&<BulkActionModal type={bulkModal} count={selTasks.size} members={members} onApply={applyBulkAction} onClose={()=>setBM(null)}/>}
     </div>
     {/* ── Mobile ME bottom sheet ── */}
