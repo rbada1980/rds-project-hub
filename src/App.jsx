@@ -2735,7 +2735,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
       {(()=>{
         const clColors=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b",C.red,"#06b6d4","#8b5cf6","#10b981","#f43f5e"];
         const myClients=(me.client_name||"").split(",").map(c=>c.trim().toLowerCase()).filter(Boolean);
-        const tlClientProjects=myClients.length>0?projects.filter(p=>myClients.includes((p.client||"").toLowerCase())):projects;
+        const tlClientProjects=myClients.length>0?projects.filter(p=>myClients.includes((p.client||"").toLowerCase())||tasks.some(t=>t.project_id===p.id&&(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker)))):projects;
         const allClients=[...new Set(tlClientProjects.map(p=>p.client||"").filter(Boolean))].sort();
         if(!allClients.length)return null;
         const totalTasks=tasks.filter(t=>tlClientProjects.some(p=>p.id===t.project_id)).length;
@@ -16806,9 +16806,8 @@ export default function App(){
   const tlClients=isTeamLeader&&me?.client_name?me.client_name.split(",").map(c=>c.trim().toLowerCase()).filter(Boolean):[];
   const accessibleProjects=useMemo(()=>isAdmin||isManager||isFinance?projects
     :isTeamLeader?projects.filter(p=>{
-        // If TL has assigned clients, ONLY show those clients' projects (strict scope, no cross-client bleed)
-        if(tlClients.length>0)return tlClients.includes((p.client||"").toLowerCase());
-        // TL with no assigned client: show only projects where they're personally assignee/detailer/checker
+        // TL sees own clients' projects AND any project (even other TL's client) where a task is assigned to them
+        if(tlClients.length>0&&tlClients.includes((p.client||"").toLowerCase()))return true;
         return tasks.some(t=>t.project_id===p.id&&(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker)));
       })
     :isClient?projects.filter(p=>(p.client||"").toLowerCase()===(me?.client_name||"").toLowerCase())
@@ -17895,7 +17894,7 @@ export default function App(){
             {/* ── Quick Navigation Panel ── */}
         {view==="dashboard"&&(isAdmin||isManager||isTeamLeader)&&(()=>{
               const isAdminOrMgr=isAdmin||isManager||isTeamLeader;
-              const tlScopeProjects=isTeamLeader?accessibleProjects.filter(p=>tlClients.length===0||tlClients.includes((p.client||"").toLowerCase())):accessibleProjects;
+              const tlScopeProjects=accessibleProjects;
               const allQnClients=isAdminOrMgr?[...new Set(tlScopeProjects.map(p=>p.client||"Unassigned").filter(c=>c!=="Unassigned"))].sort():[];
               const qnClientProjects=qnClient?accessibleProjects.filter(p=>(p.client||"Unassigned")===qnClient):accessibleProjects;
               // shared button style
@@ -19297,7 +19296,7 @@ export default function App(){
                   return{client:autoClient,project_id:autoProject?.id||""};
                 }
                 return{};
-              })()} projects={accessibleProjects} members={members} clients={me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit} onFresh={fresh=>{st(ts=>ts.map(t=>t.id===fresh.id?{...t,...fresh}:t));set(et=>et&&et.id===fresh.id?{...et,...fresh}:et);}}/>:
+              })()} projects={isTeamLeader?projects:accessibleProjects} members={members} clients={clients} users={users} onSave={saveTask} onClose={closeTask} saving={saving} requireDates={canEdit} onFresh={fresh=>{st(ts=>ts.map(t=>t.id===fresh.id?{...t,...fresh}:t));set(et=>et&&et.id===fresh.id?{...et,...fresh}:et);}}/>:
               <UserTaskEditForm key={taskFormKey} task={editTask} project={projects.find(p=>p.id===editTask.project_id)} onSave={saveTask} onClose={closeTask} saving={saving}/>
             }
             {editTask&&editTask.status==="Completed"&&(()=>{const taskRevs=allRevisions.filter(rv=>String(rv.task_id)===String(editTask.id)).sort((a,b)=>a.revision_number-b.revision_number);if(!taskRevs.length)return null;return(<div style={{margin:"12px 0 4px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 14px"}}>
@@ -19314,7 +19313,7 @@ export default function App(){
           </Modal>
         );
       })()}
-      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide>{(()=>{const tlClients=me?.role==="Team Leader"?clients.filter(c=>(me.client_name||"").split(",").map(x=>x.trim().toLowerCase()).includes(c.name.toLowerCase())):clients;const autoClient=tlClients.length===1?tlClients[0].name:"";return<ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={tlClients} initialClient={autoClient} requireDates={canEdit}/>;})()}</Modal>)}
+      {projModal&&(<Modal title="New Project" onClose={()=>spm(false)} wide>{(()=>{const tlClients=clients;const autoClient=tlClients.length===1?tlClients[0].name:"";return<ProjectForm onSave={saveProject} onClose={()=>spm(false)} saving={saving} users={users} clients={tlClients} initialClient={autoClient} requireDates={canEdit}/>;})()}</Modal>)}
       {canEdit&&!projPopupId&&<BulkBar selTasks={selTasks} selProjects={selProjects} onClear={()=>{clearSel();setBSO(false);}} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
       {canEdit&&bulkModal&&<BulkActionModal type={bulkModal} count={selTasks.size} members={members} onApply={applyBulkAction} onClose={()=>setBM(null)}/>}
     </div>
