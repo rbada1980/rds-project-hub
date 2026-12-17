@@ -7,7 +7,9 @@
 // Can also be run manually: node sync.cjs
 // ============================================================
 
-const { Pool }        = require("pg");
+const { Pool, types: pgTypes } = require("pg");
+// Keep DATE (1082) as plain "YYYY-MM-DD" text so leave/permission dates never shift by a day when synced
+pgTypes.setTypeParser(1082, v => v);
 const { createClient} = require("@supabase/supabase-js");
 const fs              = require("fs");
 const path            = require("path");
