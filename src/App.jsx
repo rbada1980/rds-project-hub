@@ -41,6 +41,22 @@ function normDate(ds){
   return localDateStr(d); // uses IST via toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})
 }
 
+// Global guard for every <input type="date">: browsers let the year be typed up to 6 digits (e.g. 275760).
+// Cut the year to 4 digits before React sees the value, so a wrong year can never be saved.
+if(typeof document!=="undefined"&&!window.__dateGuard){
+  window.__dateGuard=true;
+  document.addEventListener("input",e=>{
+    const el=e.target;
+    if(!el||el.tagName!=="INPUT"||el.type!=="date")return;
+    const v=el.value||"";
+    if(/^\d{5,}-/.test(v)){
+      const fixed=v.replace(/^(\d{4})\d+/,"$1");
+      const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;
+      setter.call(el,fixed);
+    }
+  },true);
+}
+
 const DARK_C={
   bg:"#0f1117",surface:"#171b26",card:"#1e2433",border:"#2a3040",
   accent:"#f97316",teal:"#14b8a6",blue:"#3b82f6",purple:"#a855f7",green:"#22c55e",red:"#ef4444",yellow:"#eab308",
