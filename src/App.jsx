@@ -15397,6 +15397,9 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   const lvSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/LV_PAGE_SIZE));const s=Math.min(lvPage,pages-1)*LV_PAGE_SIZE;return arr.slice(s,s+LV_PAGE_SIZE);};
 
   const showToast=(msg,ok=true)=>{setToast({msg,ok});setTimeout(()=>setToast(null),3000);};
+  // Allowed apply range: 7 days back to 1 year ahead (stops wrong-year entries like 2025)
+  const lvMin=localDateStr(new Date(Date.now()-7*864e5));
+  const lvMax=localDateStr(new Date(Date.now()+366*864e5));
 
   const [,setHolTick]=useState(0);
   useEffect(()=>{load();attLoadLeaveHol().then(()=>setHolTick(x=>x+1));},[]);
@@ -15445,6 +15448,8 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     if(!form.start_date){showToast('Start date required',false);return;}
     if(fType==='Leave'&&!form.end_date){showToast('End date required',false);return;}
     if(fType==='Permission'&&(!form.start_time||!form.end_time)){showToast('Start & end time required',false);return;}
+    if(form.start_date<lvMin||form.start_date>lvMax||(fType==='Leave'&&(form.end_date<lvMin||form.end_date>lvMax))){showToast('Wrong date/year. Allowed: '+lvMin+' to '+lvMax,false);return;}
+    if(fType==='Leave'&&form.end_date<form.start_date){showToast('End date is before start date',false);return;}
     setSaving(true);
     const dur_days=fType==='Leave'?calcDays(form.start_date,form.end_date):null;
     if(fType==='Leave'&&dur_days<1){setSaving(false);showToast('Selected dates are all Sunday/holiday - no leave needed',false);return;}
@@ -15629,11 +15634,11 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div style={{display:'flex',gap:12}}>
                   <div style={{flex:1}}>
                     <label style={lbl}>Start Date *</label>
-                    <input type="date" value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
+                    <input type="date" min={lvMin} max={lvMax} value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
                   </div>
                   <div style={{flex:1}}>
                     <label style={lbl}>End Date *</label>
-                    <input type="date" value={form.end_date} onChange={e=>setForm(p=>({...p,end_date:e.target.value}))} style={inp}/>
+                    <input type="date" min={form.start_date||lvMin} max={lvMax} value={form.end_date} onChange={e=>setForm(p=>({...p,end_date:e.target.value}))} style={inp}/>
                   </div>
                 </div>
                 {form.start_date&&form.end_date&&<div style={{background:C.accent+'18',border:`1px solid ${C.accent}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.accent,fontWeight:700}}>Duration: {calcDays(form.start_date,form.end_date)} day(s)</div>}
@@ -15648,7 +15653,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 </div>
                 <div>
                   <label style={lbl}>Date *</label>
-                  <input type="date" value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
+                  <input type="date" min={lvMin} max={lvMax} value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
                 </div>
                 <div style={{display:'flex',gap:12}}>
                   <div style={{flex:1}}>
