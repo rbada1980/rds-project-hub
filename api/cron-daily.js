@@ -61,11 +61,11 @@ function statusBadge(s) {
 function rowBg(s) { return isDn(s) ? "#f0fdf4" : s === "In Progress" ? "#fffbeb" : "#ffffff"; }
 
 function tableRows(tasks, pm) {
-  if (!tasks.length) return `<tr><td colspan="9" style="padding:20px;text-align:center;color:#9ca3af;font-style:italic;font-size:13px;">No submissions planned for today.</td></tr>`;
+  if (!tasks.length) return `<tr><td colspan="8" style="padding:20px;text-align:center;color:#9ca3af;font-style:italic;font-size:13px;">No submissions planned for today.</td></tr>`;
   return tasks.map(t => {
     const p = pm[t.project_id];
     t = { ...t, status: effStatus(t) };
-    const remarkRow = t.task_remark ? `<tr style="background:${rowBg(t.status)}"><td colspan="9" style="padding:4px 12px 9px 12px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;font-style:italic;">📝 ${t.task_remark}</td></tr>` : "";
+    const remarkRow = t.task_remark ? `<tr style="background:${rowBg(t.status)}"><td colspan="8" style="padding:4px 12px 9px 12px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;font-style:italic;">📝 ${t.task_remark}</td></tr>` : "";
     return `<tr style="background:${rowBg(t.status)}">
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client || (p && p.client) || "-"}</a></td>
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${p ? p.name : "-"}</a></td>
@@ -74,7 +74,6 @@ function tableRows(tasks, pm) {
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.assignee || "-"}</a></td>
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.detailer || "-"}</a></td>
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.checker || "-"}</a></td>
-      <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client_sub_date || "-"}</a></td>
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};text-align:center;"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.due_date || "-"}</a></td>
     </tr>${remarkRow}`;
   }).join("");
@@ -125,7 +124,7 @@ function buildEmail(name, tasks, revTasks, pm, dateLabel) {
 <tr><td style="padding:26px 28px;">
   <a href="${PORTAL}" style="text-decoration:none;display:block;">
     <p style="font-size:14px;color:#374151;margin:0 0 6px;">Dear ${name},</p>
-    <p style="font-size:14px;color:#374151;margin:0 0 22px;line-height:1.7;">Please find below the list of <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today based on <em>Client Submission Date</em> and <em>Due Date</em>${revCount ? `, along with <span style="color:#7c3aed;font-weight:700;">${revCount} revision submission(s)</span>` : ""}. Kindly ensure all deliverables are on track.</p>
+    <p style="font-size:14px;color:#374151;margin:0 0 22px;line-height:1.7;">Please find below the list of <span style="color:#1a3a6b;font-weight:700;">${total} submission(s)</span> planned for today based on <em>Due Date</em>${revCount ? `, along with <span style="color:#7c3aed;font-weight:700;">${revCount} revision submission(s)</span>` : ""}. Kindly ensure all deliverables are on track.</p>
   </a>
 
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:8px;margin-bottom:22px;border-left:4px solid #1a3a6b;"><tr>
@@ -144,7 +143,6 @@ function buildEmail(name, tasks, revTasks, pm, dateLabel) {
     <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">ASSIGNEE</th>
     <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">DETAILER</th>
     <th style="padding:10px 12px;text-align:left;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">CHECKER</th>
-    <th style="padding:10px 12px;text-align:center;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;border-right:1px solid rgba(255,255,255,0.1);">SUB DATE</th>
     <th style="padding:10px 12px;text-align:center;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;">DUE DATE</th>
   </tr></thead>
   <tbody>${tableRows(tasks, pm)}</tbody>
@@ -265,7 +263,7 @@ export default async function handler(req, res) {
     }
 
     const [allTasks, projects, users, allRevToday] = await Promise.all([
-      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&status=neq.On%20Hold&select=title,client,status,assignee,detailer,checker,detailer_status,checker_status,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
+      supaFetch(`/rest/v1/tasks?due_date=eq.${today}&status=neq.On%20Hold&select=title,client,status,assignee,detailer,checker,detailer_status,checker_status,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
       supaFetch(`/rest/v1/projects?select=id,name,client`),
       supaFetch(`/rest/v1/users?select=name,email,role,client_name`),
       supaFetch(`/rest/v1/task_revisions?client_sub_date=eq.${today}&select=task_id,revision_number,status,detailer,client_sub_date&order=task_id.asc,revision_number.asc`)
