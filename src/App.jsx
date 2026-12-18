@@ -17356,7 +17356,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["clientinfo","📇","All Client Info"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["projects","📁","Projects"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["clientinfo","📇","All Client Info"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -18617,7 +18617,7 @@ export default function App(){
             </div>
           );
         })()}
-        {view==="projects"&&(isAdmin||isManager||isTeamLeader||isFinance)&&(()=>{
+        {view==="projects"&&(()=>{
           // Build filter options
           const projClientList=[...new Set(accessibleProjects.map(p=>p.client||"").filter(Boolean))].sort();
           const activeEmpSet=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
@@ -18706,10 +18706,10 @@ export default function App(){
                     <option value="On Hold">Has On Hold</option>
                   </select>
                   {/* Employee filter */}
-                  <select value={projFEmp} onChange={e=>setProjFEmp(e.target.value)} style={fSel(projFEmp!=="All")}>
+                  {!isClient&&<select value={projFEmp} onChange={e=>setProjFEmp(e.target.value)} style={fSel(projFEmp!=="All")}>
                     <option value="All">All Employees</option>
                     {projEmpList.map(e=><option key={e} value={e}>{e}</option>)}
-                  </select>
+                  </select>}
                   {/* Year filter - by task dates */}
                   <select value={projFYear} onChange={e=>setProjFYear(e.target.value)} style={fSel(projFYear!=="All")}>
                     <option value="All">All Years</option>
@@ -18726,7 +18726,7 @@ export default function App(){
               {/* Project grid */}
               {filteredProjs.length===0?(
                 <div style={{textAlign:"center",padding:"60px 20px",color:C.t3,fontSize:14}}>
-                  {accessibleProjects.length===0?"No projects yet. Click + New Project to create one.":"No projects match your filters."}
+                  {accessibleProjects.length===0?(canEdit?"No projects yet. Click + New Project to create one.":"No projects found for your account yet."):"No projects match your filters."}
                 </div>
               ):(
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(260px,100%),1fr))",gap:12}}>
