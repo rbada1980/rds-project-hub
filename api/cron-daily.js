@@ -36,17 +36,35 @@ async function postJson(url, payload) {
 const PORTAL = "https://hub-rdsprojects.com/submissions";
 const aStyle = "text-decoration:none;color:inherit;display:block;";
 
-function statusBadge(s) {
-  if (s === "Done")        return `<span style="background:#d1fae5;color:#065f46;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">Done</span>`;
-  if (s === "In Progress") return `<span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">In Progress</span>`;
-  return `<span style="background:#fee2e2;color:#991b1b;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">Not Started</span>`;
+const isDn = s => s === "Done" || s === "Completed";
+// Status rules (same as the website):
+// 1) detailer + checker both Completed  -> Completed
+// 2) detailer or checker In Progress, or detailer Completed (checker pending) -> In Progress
+// 3) detailer + checker both Not Yet Started -> Not Yet Started
+// On Hold tasks are never included in the digest.
+function effStatus(t) {
+  const ds = t.detailer_status, cs = t.checker_status;
+  if (isDn(ds) && isDn(cs)) return "Completed";
+  if (isDn(t.status)) return "Completed";
+  if (t.status === "On Hold") return "On Hold";
+  if (ds === "In Progress" || cs === "In Progress" || isDn(ds) || isDn(cs)) return "In Progress";
+  const ns = x => !x || x === "Not Yet Started" || x === "To Be Started";
+  if (ns(ds) && ns(cs)) return "Not Yet Started";
+  return t.status || "Not Yet Started";
 }
-function rowBg(s) { return s === "Done" ? "#f0fdf4" : s === "In Progress" ? "#fffbeb" : "#ffffff"; }
+function statusBadge(s) {
+  if (s === "Done" || s === "Completed") return `<span style="background:#d1fae5;color:#065f46;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">Completed</span>`;
+  if (s === "In Progress") return `<span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">In Progress</span>`;
+  if (s === "On Hold") return `<span style="background:#fee2e2;color:#991b1b;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">On Hold</span>`;
+  return `<span style="background:#e5e7eb;color:#374151;font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;">Not Yet Started</span>`;
+}
+function rowBg(s) { return isDn(s) ? "#f0fdf4" : s === "In Progress" ? "#fffbeb" : "#ffffff"; }
 
 function tableRows(tasks, pm) {
   if (!tasks.length) return `<tr><td colspan="9" style="padding:20px;text-align:center;color:#9ca3af;font-style:italic;font-size:13px;">No submissions planned for today.</td></tr>`;
   return tasks.map(t => {
     const p = pm[t.project_id];
+    t = { ...t, status: effStatus(t) };
     const remarkRow = t.task_remark ? `<tr style="background:${rowBg(t.status)}"><td colspan="9" style="padding:4px 12px 9px 12px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;font-style:italic;">📝 ${t.task_remark}</td></tr>` : "";
     return `<tr style="background:${rowBg(t.status)}">
       <td style="padding:0;border-bottom:${t.task_remark?"none":"1px solid #e5e7eb"};"><a href="${PORTAL}" style="${aStyle}padding:9px 12px;color:#374151;font-size:12px;">${t.client || (p && p.client) || "-"}</a></td>
@@ -64,8 +82,8 @@ function tableRows(tasks, pm) {
 
 function buildEmail(name, tasks, revTasks, pm, dateLabel) {
   const total = tasks.length;
-  const done  = tasks.filter(t => t.status === "Done").length;
-  const ip    = tasks.filter(t => t.status === "In Progress").length;
+  const done  = tasks.filter(t => effStatus(t) === "Completed").length;
+  const ip    = tasks.filter(t => effStatus(t) === "In Progress").length;
   const ns    = total - done - ip;
   const revCount = (revTasks || []).length;
 
@@ -247,7 +265,7 @@ export default async function handler(req, res) {
     }
 
     const [allTasks, projects, users, allRevToday] = await Promise.all([
-      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&select=title,client,status,assignee,detailer,checker,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
+      supaFetch(`/rest/v1/tasks?or=(client_sub_date.eq.${today},due_date.eq.${today})&status=neq.On%20Hold&select=title,client,status,assignee,detailer,checker,detailer_status,checker_status,due_date,client_sub_date,project_id,task_remark&order=client.asc,client_sub_date.asc`),
       supaFetch(`/rest/v1/projects?select=id,name,client`),
       supaFetch(`/rest/v1/users?select=name,email,role,client_name`),
       supaFetch(`/rest/v1/task_revisions?client_sub_date=eq.${today}&select=task_id,revision_number,status,detailer,client_sub_date&order=task_id.asc,revision_number.asc`)
