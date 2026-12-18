@@ -3298,7 +3298,7 @@ function ChangePasswordModal({me,onClose}){
               <input type={show?"text":"password"} value={cur} onChange={e=>scur(e.target.value)}
                 style={{width:"100%",background:C.surface,border:`1px solid ${err&&!cur?C.red:C.border}`,borderRadius:8,padding:"9px 40px 9px 12px",color:C.t1,fontSize:14,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}
                 placeholder="Enter your current password"/>
-              <button onClick={()=>ssh(v=>!v)} style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",color:C.t3,fontSize:15,padding:0}}>{show?"🙈":"👁"}</button>
+              <button type="button" aria-label={show?"Hide password":"Show password"} onMouseDown={e=>e.preventDefault()} onClick={()=>ssh(v=>!v)} style={{position:"absolute",right:0,top:0,bottom:0,width:42,display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",color:C.t3,fontSize:17,padding:0,touchAction:"manipulation",WebkitTapHighlightColor:"transparent"}}>{show?"🙈":"👁"}</button>
             </div>
           </div>
           <div style={{marginBottom:14}}>
@@ -3379,7 +3379,7 @@ function Login({onLogin}){
             <div style={{position:"relative"}}>
               <input type={show?"text":"password"} value={pw} onChange={e=>spw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&go()} placeholder="••••••••"
                 style={{width:"100%",background:C.surface,border:`1px solid ${err?C.red:C.border}`,borderRadius:10,padding:"11px 44px 11px 14px",color:C.t1,fontSize:14,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
-              <button onClick={()=>ss(v=>!v)} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",color:C.t3,fontSize:16,padding:0}}>{show?"🙈":"👁"}</button>
+              <button type="button" aria-label={show?"Hide password":"Show password"} onMouseDown={e=>e.preventDefault()} onTouchStart={e=>e.stopPropagation()} onClick={()=>ss(v=>!v)} style={{position:"absolute",right:0,top:0,bottom:0,width:46,display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",color:C.t3,fontSize:18,padding:0,touchAction:"manipulation",WebkitTapHighlightColor:"transparent"}}>{show?"🙈":"👁"}</button>
             </div>
           </div>
           {err&&<div style={{background:C.red+"18",border:`1px solid ${C.red}44`,borderRadius:8,padding:"9px 14px",marginBottom:16,color:C.red,fontSize:13}}>⚠ {err}</div>}
