@@ -247,6 +247,29 @@ function FInput({label,value,onChange,type="text",placeholder}){
     </div>
   );
 }
+// Birthday picker: day + month only (no year). Stored as a full date with a fixed placeholder year 2000 (2000 is a leap year, so 29 Feb works).
+function FBirthday({label,value,onChange}){
+  const v=String(value||"");const mm=v.length>=10?v.slice(5,7):"";const dd=v.length>=10?v.slice(8,10):"";
+  const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const dim=mm?new Date(2000,parseInt(mm,10),0).getDate():31;
+  const set=(m,d)=>{if(!m||!d){onChange("");return;}const mx=new Date(2000,parseInt(m,10),0).getDate();const dn=Math.min(parseInt(d,10),mx);onChange("2000-"+m+"-"+String(dn).padStart(2,"0"));};
+  const st={flex:1,background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.t1,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit",minWidth:0};
+  return(
+    <div style={{marginBottom:14}}>
+      <RLabel text={label}/>
+      <div style={{display:"flex",gap:8}}>
+        <select value={dd} onChange={e=>set(mm||"01",e.target.value)} style={st}>
+          <option value="">Day</option>
+          {Array.from({length:dim},(_,i)=>String(i+1).padStart(2,"0")).map(d=><option key={d} value={d}>{parseInt(d,10)}</option>)}
+        </select>
+        <select value={mm} onChange={e=>set(e.target.value,dd||"01")} style={st}>
+          <option value="">Month</option>
+          {MN.map((n,i)=><option key={n} value={String(i+1).padStart(2,"0")}>{n}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
 function FSelect({label,value,onChange,options}){
   return(
     <div style={{marginBottom:14}}>
@@ -1146,7 +1169,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
           </div>
           {f.role!=="Client"&&<div style={{display:"flex",gap:16,marginBottom:4}}>
             <div style={{flex:1}}><FInput label="Password" value={f.password} onChange={s("password")} type="password"/></div>
-            <div style={{flex:1}}><FInput label="Date of Birth 🎂" value={f.date_of_birth} onChange={s("date_of_birth")} type="date"/></div>
+            <div style={{flex:1}}><FBirthday label="Birthday 🎂 (day and month)" value={f.date_of_birth} onChange={s("date_of_birth")}/></div>
           </div>}
           {f.role!=="Client"&&<div style={{display:"flex",gap:16,marginBottom:4}}>
             <div style={{flex:1}}><FInput label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} type="date"/></div>
@@ -1230,7 +1253,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
           </div>
           <div style={{display:"flex",gap:16}}>
             <div style={{flex:1}}><FInput label="New Password (leave blank to keep)" value={f.password} onChange={s("password")} type="password" placeholder="Leave blank to keep unchanged"/></div>
-            <div style={{flex:1}}><FInput label="Date of Birth 🎂" value={f.date_of_birth} onChange={s("date_of_birth")} type="date"/></div>
+            <div style={{flex:1}}><FBirthday label="Birthday 🎂 (day and month)" value={f.date_of_birth} onChange={s("date_of_birth")}/></div>
           </div>
           <div style={{display:"flex",gap:16}}>
             <div style={{flex:1}}><FInput label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} type="date"/></div>
