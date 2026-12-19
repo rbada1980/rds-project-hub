@@ -2914,6 +2914,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
           {label:"In Progress",value:allTasks.filter(t=>t.status==="In Progress").length,color:C.blue},
           {label:"Review",value:allTasks.filter(t=>t.status==="Review").length,color:C.purple},
           {label:"Completed",value:allTasks.filter(t=>isDone(t.status)).length,color:C.green},
+          {label:"On Hold",value:allTasks.filter(t=>t.status==="On Hold").length,color:"#f59e0b"},
         ].filter(d=>d.value>0);
         if(!sData.length)return null;
         return(
@@ -3852,7 +3853,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
           clprojects:{title:"📁 My Projects",color:C.teal,items:myProjects.map(p=>{const pt=myTasks.filter(t=>t.project_id===p.id);const pd=pt.filter(t=>isDone(t.status)).length;return{label:p.name,sub:`${pt.length} tasks · ${pt.length?Math.round(pd/pt.length*100):0}% done`,dot:C.teal};})},
           cltotal:{title:"📋 All Tasks",color:C.blue,items:myTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
           clcompleted:{title:"✅ Completed Tasks",color:C.green,items:completedTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Done`,dot:C.green};})},
-          clpct:{title:"📊 Tasks by Status",color:"#f59e0b",items:[{label:`✅ Completed`,sub:`${done} tasks`,dot:C.green},{label:`🔄 In Progress`,sub:`${inprog} tasks`,dot:C.blue},{label:`⏳ Not Started`,sub:`${notStarted} tasks`,dot:C.t3},{label:`⚠ Overdue`,sub:`${overdue} tasks`,dot:C.red}]},
+          clpct:{title:"📊 Tasks by Status",color:"#f59e0b",items:[{label:`✅ Completed`,sub:`${done} tasks`,dot:C.green},{label:`🔄 In Progress`,sub:`${inprog} tasks`,dot:C.blue},{label:`⏳ Not Started`,sub:`${notStarted} tasks`,dot:C.t3},{label:`⏸ On Hold`,sub:`${myTasks.filter(t=>t.status==="On Hold").length} tasks`,dot:"#f59e0b"},{label:`⚠ Overdue`,sub:`${overdue} tasks`,dot:C.red}]},
         };
         const md=clModalData[clStatModal];if(!md)return null;
         return(<div onClick={()=>setCSM(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
@@ -18159,6 +18160,7 @@ export default function App(){
                 {label:"In Progress",value:activeDashTasks.filter(t=>(dashEffStatus.get(t.id)||t.status)==="In Progress").length,color:C.blue},
                 {label:"Review",value:activeDashTasks.filter(t=>(dashEffStatus.get(t.id)||t.status)==="Review").length,color:C.purple},
                 {label:"Completed",value:activeDashTasks.filter(t=>isDone(dashEffStatus.get(t.id)||t.status)).length,color:C.green},
+                {label:"On Hold",value:activeDashTasks.filter(t=>(dashEffStatus.get(t.id)||t.status)==="On Hold").length,color:"#f59e0b"},
               ].filter(d=>d.value>0);
               const cNames=[...new Set(accessibleProjects.map(p=>p.client||"Unassigned"))].sort();
               const cData=cNames.map(c=>{
