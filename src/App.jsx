@@ -247,6 +247,7 @@ function FInput({label,value,onChange,type="text",placeholder}){
     </div>
   );
 }
+const bdLabel=d=>{const x=String(d||"");if(x.length<10)return"-";return parseInt(x.slice(8,10),10)+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(x.slice(5,7),10)-1];};
 // Birthday picker: day + month only (no year). Stored as a full date with a fixed placeholder year 2000 (2000 is a leap year, so 29 Feb works).
 function FBirthday({label,value,onChange}){
   const v=String(value||"");const mm=v.length>=10?v.slice(5,7):"";const dd=v.length>=10?v.slice(8,10):"";
@@ -9707,7 +9708,7 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
         if(error)throw new Error(error.message||"Could not save");
       }else{
         if(!uid||!date){setMsg("Select an employee and the birth date.");setBusy(false);return;}
-        const{error}=await supabase.from("users").update({date_of_birth:date}).eq("id",uid);
+        const{error}=await supabase.from("users").update({date_of_birth:"2000-"+String(date).slice(5,10)}).eq("id",uid);
         if(error)throw new Error(error.message||"Could not save");
       }
       onDone&&onDone(kind==="holiday"?"Holiday added":"Birthday saved");
@@ -9726,8 +9727,11 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
               <div style={{flex:1}}><label style={lbl}>Type</label><select value={type} onChange={e=>setType(e.target.value)} style={inp}><option value="festival">Festival</option><option value="company">Company</option></select></div>
             </div>
           </>:<>
-            <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>setUid(e.target.value)} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+String(u.date_of_birth).slice(0,10)+")":" (no birthday yet)"}</option>)}</select></div>
-            <div><label style={lbl}>Date of birth</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...inp,colorScheme:"dark"}}/></div>
+            <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>setUid(e.target.value)} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+bdLabel(u.date_of_birth)+")":" (no birthday yet)"}</option>)}</select></div>
+            <div><label style={lbl}>Birthday (day and month)</label><div style={{display:"flex",gap:8}}>
+              <select value={String(date).slice(8,10)} onChange={e=>setDate("2000-"+(String(date).slice(5,7)||"01")+"-"+e.target.value)} style={{...inp,flex:1}}>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(d=><option key={d} value={d}>{parseInt(d,10)}</option>)}</select>
+              <select value={String(date).slice(5,7)} onChange={e=>setDate("2000-"+e.target.value+"-"+(String(date).slice(8,10)||"01"))} style={{...inp,flex:1}}>{["January","February","March","April","May","June","July","August","September","October","November","December"].map((n,i)=><option key={n} value={String(i+1).padStart(2,"0")}>{n}</option>)}</select>
+            </div></div>
           </>}
           {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
           <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
