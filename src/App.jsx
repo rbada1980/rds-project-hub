@@ -15418,6 +15418,8 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
   // Allowed apply range: 7 days back to 1 year ahead (stops wrong-year entries like 2025)
   const lvMin=localDateStr(new Date(Date.now()-7*864e5));
   const lvMax=localDateStr(new Date(Date.now()+366*864e5));
+  // Leave / permission cannot be applied on Sunday, holiday or holiday Saturday
+  const offWhy=ds=>{if(!ds)return null;if(new Date(ds+"T12:00:00+05:30").getDay()===0)return"Sunday";if(_leaveHol.has(ds))return"Holiday";return null;};
 
   const [,setHolTick]=useState(0);
   useEffect(()=>{load();attLoadLeaveHol().then(()=>setHolTick(x=>x+1));},[]);
@@ -15468,6 +15470,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     if(fType==='Permission'&&(!form.start_time||!form.end_time)){showToast('Start & end time required',false);return;}
     if(form.start_date<lvMin||form.start_date>lvMax||(fType==='Leave'&&(form.end_date<lvMin||form.end_date>lvMax))){showToast('Wrong date/year. Allowed: '+lvMin+' to '+lvMax,false);return;}
     if(fType==='Leave'&&form.end_date<form.start_date){showToast('End date is before start date',false);return;}
+    {const w1=offWhy(form.start_date),w2=fType==='Leave'?offWhy(form.end_date):null;if(w1||w2){showToast('Cannot apply '+(fType==='Leave'?'leave':'permission')+' on a '+(w1?form.start_date+' ('+w1+')':form.end_date+' ('+w2+')')+'. Choose a working day.',false);return;}}
     setSaving(true);
     const dur_days=fType==='Leave'?calcDays(form.start_date,form.end_date):null;
     if(fType==='Leave'&&dur_days<1){setSaving(false);showToast('Selected dates are all Sunday/holiday - no leave needed',false);return;}
@@ -15659,6 +15662,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                     <input type="date" min={form.start_date||lvMin} max={lvMax} value={form.end_date} onChange={e=>setForm(p=>({...p,end_date:e.target.value}))} style={inp}/>
                   </div>
                 </div>
+                {(offWhy(form.start_date)||offWhy(form.end_date))&&<div style={{color:C.red,fontSize:12,fontWeight:700}}>⛔ {offWhy(form.start_date)?'Start date is a '+offWhy(form.start_date):'End date is a '+offWhy(form.end_date)}. Leave cannot start or end on a Sunday or holiday.</div>}
                 {form.start_date&&form.end_date&&<div style={{background:C.accent+'18',border:`1px solid ${C.accent}44`,borderRadius:7,padding:'8px 12px',fontSize:12,color:C.accent,fontWeight:700}}>Duration: {calcDays(form.start_date,form.end_date)} day(s)</div>}
               </>
             ):(
@@ -15672,6 +15676,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div>
                   <label style={lbl}>Date *</label>
                   <input type="date" min={lvMin} max={lvMax} value={form.start_date} onChange={e=>setForm(p=>({...p,start_date:e.target.value}))} style={inp}/>
+                  {offWhy(form.start_date)&&<div style={{color:C.red,fontSize:12,fontWeight:700,marginTop:5}}>⛔ This date is a {offWhy(form.start_date)}. Permission cannot be applied. Choose a working day.</div>}
                 </div>
                 <div style={{display:'flex',gap:12}}>
                   <div style={{flex:1}}>
