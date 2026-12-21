@@ -9468,10 +9468,11 @@ function HolidayCalendarPage({me,users}){
     if(isClientUser)return;
     (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
   },[isClientUser,tick]);
-  const bEvents=[...people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name})),...(canManage?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+"'s Birthday"+(p.note?" ("+p.note+")":""),type:"birthday",who:p.name})):[])];
-  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899"};
+  const bEvents=[...people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}))];
+  const sEvents=canManage?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+(p.note?" ("+p.note+")":""),type:"special",who:p.name})):[];
+  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899",special:"#06b6d4"};
   const tcol=t=>TC[t]||"#64748b";
-  const allEvents=[...rows,...bEvents].sort((a,b)=>a.date.localeCompare(b.date));
+  const allEvents=[...rows,...bEvents,...sEvents].sort((a,b)=>a.date.localeCompare(b.date));
   const list=allEvents.filter(h=>fType==="All"||(h.type||"public")===fType);
   const byDate={};(showHol?list:[]).forEach(h=>{(byDate[h.date]=byDate[h.date]||[]).push(h);});
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -9501,7 +9502,7 @@ function HolidayCalendarPage({me,users}){
       if(r===0)ws[a].s={font:{bold:true,sz:16,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"F97316"}},alignment:{vertical:"center"}};
       else if(r===1)ws[a].s={font:{italic:true,sz:10,color:{rgb:"7C2D12"}},fill:{fgColor:{rgb:"FFEDD5"}}};
       else if(r===2)ws[a].s={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center"},border:BR};
-      else{const t=aoa[r][3];const colr={national:"DBEAFE",festival:"FEF3C7",public:"DCFCE7",company:"EDE9FE",birthday:"FCE7F3"}[t]||"F3F4F6";ws[a].s={font:{sz:10},fill:{fgColor:{rgb:c===3?colr:(r%2?"FFFFFF":"F8FAFC")}},border:BR,alignment:{horizontal:c===2?"left":"center"}};}
+      else{const t=aoa[r][3];const colr={national:"DBEAFE",festival:"FEF3C7",public:"DCFCE7",company:"EDE9FE",birthday:"FCE7F3",special:"CFFAFE"}[t]||"F3F4F6";ws[a].s={font:{sz:10},fill:{fgColor:{rgb:c===3?colr:(r%2?"FFFFFF":"F8FAFC")}},border:BR,alignment:{horizontal:c===2?"left":"center"}};}
     }
     ws["!rows"]=[{hpt:30}];
     XLSXS.utils.book_append_sheet(wb,ws,"Holidays "+year);
@@ -9525,7 +9526,7 @@ function HolidayCalendarPage({me,users}){
               {canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={mini?{position:"absolute",top:1,right:1,width:11,height:11,borderRadius:"50%",border:"none",background:C.accent+"55",color:C.accent,fontSize:9,fontWeight:800,lineHeight:"10px",padding:0,cursor:"pointer",fontFamily:"inherit"}:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
               {!mini&&lv.length>0&&<div style={{fontSize:10,fontWeight:700,color:"#3b82f6",marginTop:3,lineHeight:1.25}}>🏖 {lv.slice(0,2).join(", ")}{lv.length>2?" +"+(lv.length-2):""}</div>}
               {mini&&lv.length>0&&<div style={{width:5,height:5,borderRadius:"50%",background:"#3b82f6",margin:"1px auto 0"}}/>}
-              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday")&&<div style={{fontSize:8,lineHeight:1}}>🎂</div>}
+              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":h.type==="special"?"⭐ ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday"||h.type==="special")&&<div style={{fontSize:8,lineHeight:1}}>{hs.some(h=>h.type==="birthday")?"🎂":"⭐"}</div>}
             </div>
           );
         })}
@@ -9539,9 +9540,9 @@ function HolidayCalendarPage({me,users}){
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
           <button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button>
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
-            <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
+            <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}{canManage&&<option value="special">Special days only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
           </select>
-          {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button><button onClick={()=>setSpModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#f59e0b"}}>⭐ Special Birthdays</button></>}
+          {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button><button onClick={()=>setSpModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#f59e0b"}}>⭐ Special Days</button></>}
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
       </div>
@@ -9563,7 +9564,7 @@ function HolidayCalendarPage({me,users}){
       <div style={{display:"flex",gap:6,marginBottom:12}}>
         {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
         <div style={{flex:1}}/>
-        {Object.keys(TC).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
+        {Object.keys(TC).filter(t=>t!=="special"||canManage).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
       {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
         <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
@@ -9603,11 +9604,11 @@ function HolidayCalendarPage({me,users}){
       )}
       {sel&&<div onClick={()=>setSel(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
         <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"2px solid "+tcol(sel.type||"public"),borderRadius:14,padding:22,width:"min(360px,90vw)",textAlign:"center"}}>
-          <div style={{fontSize:30}}>{sel.type==="birthday"?"🎂":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
+          <div style={{fontSize:30}}>{sel.type==="birthday"?"🎂":sel.type==="special"?"⭐":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
           <div style={{fontSize:13,color:C.t2}}>{fmtLong(sel.date)} · {dName(sel.date)}</div>
           <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.type||"public"),background:tcol(sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
           <div style={{display:"flex",gap:8,justifyContent:"center",marginTop:14}}>
-            {canManage&&sel.type!=="birthday"&&sel.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+sel.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",sel.id);setSel(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:"#ef4444"}}>Delete</button>}
+            {canManage&&sel.type!=="birthday"&&sel.type!=="special"&&sel.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+sel.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",sel.id);setSel(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:"#ef4444"}}>Delete</button>}
             <button onClick={()=>setSel(null)} style={{...GBtn,padding:"6px 18px",fontSize:13}}>Close</button>
           </div>
         </div>
@@ -9618,8 +9619,8 @@ function HolidayCalendarPage({me,users}){
           <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(420px,94vw)",maxHeight:"85vh",overflowY:"auto"}}>
             <div style={{fontSize:16,fontWeight:800,color:C.t1}}>{fmtLong(dayInfo)} · {dName(dayInfo)}</div>
             {evs.map(h=>(<div key={h.id||h.name} style={{display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 10px",borderRadius:8,background:tcol(h.type||"public")+"18",border:"1px solid "+tcol(h.type||"public")+"55"}}>
-              <span style={{fontSize:18}}>{h.type==="birthday"?"🎂":"🎉"}</span><div style={{flex:1}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{h.name}</div><div style={{fontSize:11,color:tcol(h.type||"public")}}>{h.virtual?"saturday holiday (editable under ⚙ Saturdays)":(h.type||"public")}</div></div>
-              {canManage&&h.type!=="birthday"&&h.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+h.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",h.id);setDayInfo(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"3px 10px",fontSize:12,color:"#ef4444"}}>Delete</button>}
+              <span style={{fontSize:18}}>{h.type==="birthday"?"🎂":h.type==="special"?"⭐":"🎉"}</span><div style={{flex:1}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{h.name}</div><div style={{fontSize:11,color:tcol(h.type||"public")}}>{h.virtual?"saturday holiday (editable under ⚙ Saturdays)":(h.type||"public")}</div></div>
+              {canManage&&h.type!=="birthday"&&h.type!=="special"&&h.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+h.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",h.id);setDayInfo(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"3px 10px",fontSize:12,color:"#ef4444"}}>Delete</button>}
             </div>))}
             <div style={{marginTop:12,fontSize:12,fontWeight:700,color:"#3b82f6",textTransform:"uppercase",letterSpacing:".05em"}}>🏖 On approved leave ({lv.length})</div>
             {lv.length?<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:6}}>{lv.map((n,i)=><span key={n+i} style={{fontSize:12,fontWeight:600,color:C.t1,background:"#3b82f618",border:"1px solid #3b82f644",borderRadius:20,padding:"3px 10px"}}>{n}</span>)}</div>:<div style={{fontSize:12,color:C.t3,marginTop:6}}>Nobody is on approved leave.</div>}
@@ -9806,7 +9807,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
   }
   async function add(){
     if(!name.trim()){setMsg("Enter the person name.");return;}
-    if(!bd){setMsg("Select the birthday day and month.");return;}
+    if(!bd){setMsg("Select the day and month.");return;}
     await persist([...list,{id:Date.now().toString(36),name:name.trim(),md:String(bd).slice(5,10),note:note.trim()}]);
     setName("");setNote("");setBd("");
   }
@@ -9814,21 +9815,21 @@ function SpecialBirthdaysModal({onClose,onChanged}){
   return(
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
       <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(480px,96vw)",maxHeight:"90vh",overflowY:"auto"}}>
-        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:4}}>⭐ Special Persons Birthdays</div>
-        <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Clients, owners, guests or office contacts. Visible only to Admin, Manager and HR (on this calendar).</div>
+        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:4}}>⭐ Special Days</div>
+        <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Any special day to remember: birthdays, anniversaries, client or office events. Visible only to Admin, Manager and HR (on this calendar).</div>
         <div style={{display:"flex",flexDirection:"column",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:10,padding:12}}>
-          <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar" style={inp}/></div>
-          <div><label style={lbl}>Note (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Client owner, Office" style={inp}/></div>
-          <div><label style={lbl}>Birthday (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
+          <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar or Construction Cadd" style={inp}/></div>
+          <div><label style={lbl}>What is it? (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Birthday, Anniversary, Client owner" style={inp}/></div>
+          <div><label style={lbl}>Date (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
           <button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",alignSelf:"flex-end",opacity:busy?.6:1}}>+ Add</button>
         </div>
         {msg&&<div style={{fontSize:12,color:"#ef4444",marginTop:8}}>{msg}</div>}
         <div style={{marginTop:14,fontSize:12,fontWeight:700,color:C.t2}}>Saved ({sorted.length})</div>
         <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
-          {sorted.length===0&&<div style={{fontSize:12,color:C.t3}}>No special birthdays added yet.</div>}
+          {sorted.length===0&&<div style={{fontSize:12,color:C.t3}}>No special days added yet.</div>}
           {sorted.map(p=>(
             <div key={p.id} style={{display:"flex",alignItems:"center",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px"}}>
-              <span style={{fontSize:14}}>🎂</span>
+              <span style={{fontSize:14}}>⭐</span>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:13,fontWeight:700,color:C.t1}}>{p.name}{p.note?<span style={{color:C.t3,fontWeight:500}}> · {p.note}</span>:null}</div>
                 <div style={{fontSize:11,color:"#ec4899",fontWeight:700}}>{bdLabel("2000-"+p.md)}</div>
