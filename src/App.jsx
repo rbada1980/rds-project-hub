@@ -9427,6 +9427,8 @@ function HolidayCalendarPage({me,users}){
   const [tick,setTick]=useState(0);
   const [applyDate,setApplyDate]=useState(null);
   const [manageKind,setManageKind]=useState(null);
+  const [spModal,setSpModal]=useState(false);
+  const [specials,setSpecials]=useState([]);
   const [allPeople,setAllPeople]=useState([]);
   const [flash,setFlash]=useState("");
   const [dayInfo,setDayInfo]=useState(null);
@@ -9461,11 +9463,12 @@ function HolidayCalendarPage({me,users}){
     for(let t=new Date(a+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){const d=localDateStr(t);if(d>b||d>year+"-12-31")break;if(d>=year+"-01-01")(leaveByDate[d]=leaveByDate[d]||[]).push(l.employee_name);}
   });
   const [people,setPeople]=useState([]);
+  useEffect(()=>{if(canManage)attSpecialBdGet().then(setSpecials);else setSpecials([]);},[canManage,tick]);
   useEffect(()=>{
     if(isClientUser)return;
     (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
   },[isClientUser,tick]);
-  const bEvents=people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}));
+  const bEvents=[...people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name})),...(canManage?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+"'s Birthday"+(p.note?" ("+p.note+")":""),type:"birthday",who:p.name})):[])];
   const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899"};
   const tcol=t=>TC[t]||"#64748b";
   const allEvents=[...rows,...bEvents].sort((a,b)=>a.date.localeCompare(b.date));
@@ -9538,7 +9541,7 @@ function HolidayCalendarPage({me,users}){
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
             <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}<option value="national">National</option><option value="festival">Festival</option><option value="public">Public</option><option value="company">Company</option>
           </select>
-          {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button></>}
+          {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button><button onClick={()=>setSpModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#f59e0b"}}>⭐ Special Birthdays</button></>}
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
         </div>
       </div>
@@ -9632,6 +9635,7 @@ function HolidayCalendarPage({me,users}){
         offDay={new Date(applyDate+"T12:00:00+05:30").getDay()===0||rows.some(h=>h.date===applyDate)}
         holidayName={(rows.find(h=>h.date===applyDate)||{}).name}
         onClose={()=>setApplyDate(null)} onDone={m=>{setApplyDate(null);setFlash(m);setTimeout(()=>setFlash(""),6000);}}/>}
+      {spModal&&<SpecialBirthdaysModal onClose={()=>setSpModal(false)} onChanged={()=>setTick(t=>t+1)}/>}
       {manageKind&&<CalendarManageModal kind={manageKind} people={allPeople} year={year} defaultDate={year+"-"+pad(mon+1)+"-01"} onClose={()=>setManageKind(null)} onDone={m=>{setManageKind(null);setFlash(m);setTick(t=>t+1);setTimeout(()=>setFlash(""),5000);}}/>}
     </div>
   );
@@ -9776,6 +9780,64 @@ function SatRuleModal({cfg,onClose,onDone}){
           <button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
           <button disabled={busy} onClick={save} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Saving…":"Save"}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Special persons birthdays (clients, owners, guests...). Stored in settings as JSON: [{id,name,md:"MM-DD",note}] ───
+const SPECIAL_BD_KEY="special_birthdays";
+async function attSpecialBdGet(){const v=await attSetGet(SPECIAL_BD_KEY);try{const a=v?JSON.parse(v):[];return Array.isArray(a)?a:[];}catch(_){return[];}}
+function SpecialBirthdaysModal({onClose,onChanged}){
+  const [list,setList]=useState([]);
+  const [name,setName]=useState("");
+  const [note,setNote]=useState("");
+  const [bd,setBd]=useState("");
+  const [msg,setMsg]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
+  const lbl={fontSize:11,fontWeight:700,color:C.t3,textTransform:"uppercase",letterSpacing:".05em",marginBottom:3,display:"block"};
+  useEffect(()=>{attSpecialBdGet().then(setList);},[]);
+  async function persist(next){
+    setBusy(true);setMsg(null);
+    try{await attSetSave(SPECIAL_BD_KEY,JSON.stringify(next));setList(next);onChanged&&onChanged();}
+    catch(e){setMsg("Error: "+e.message);}
+    setBusy(false);
+  }
+  async function add(){
+    if(!name.trim()){setMsg("Enter the person name.");return;}
+    if(!bd){setMsg("Select the birthday day and month.");return;}
+    await persist([...list,{id:Date.now().toString(36),name:name.trim(),md:String(bd).slice(5,10),note:note.trim()}]);
+    setName("");setNote("");setBd("");
+  }
+  const sorted=[...list].sort((a,b)=>String(a.md).localeCompare(String(b.md)));
+  return(
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(480px,96vw)",maxHeight:"90vh",overflowY:"auto"}}>
+        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:4}}>⭐ Special Persons Birthdays</div>
+        <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Clients, owners, guests or office contacts. Visible only to Admin, Manager and HR (on this calendar).</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:10,padding:12}}>
+          <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar" style={inp}/></div>
+          <div><label style={lbl}>Note (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Client owner, Office" style={inp}/></div>
+          <div><label style={lbl}>Birthday (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
+          <button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",alignSelf:"flex-end",opacity:busy?.6:1}}>+ Add</button>
+        </div>
+        {msg&&<div style={{fontSize:12,color:"#ef4444",marginTop:8}}>{msg}</div>}
+        <div style={{marginTop:14,fontSize:12,fontWeight:700,color:C.t2}}>Saved ({sorted.length})</div>
+        <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
+          {sorted.length===0&&<div style={{fontSize:12,color:C.t3}}>No special birthdays added yet.</div>}
+          {sorted.map(p=>(
+            <div key={p.id} style={{display:"flex",alignItems:"center",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px"}}>
+              <span style={{fontSize:14}}>🎂</span>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:13,fontWeight:700,color:C.t1}}>{p.name}{p.note?<span style={{color:C.t3,fontWeight:500}}> · {p.note}</span>:null}</div>
+                <div style={{fontSize:11,color:"#ec4899",fontWeight:700}}>{bdLabel("2000-"+p.md)}</div>
+              </div>
+              <button disabled={busy} onClick={()=>{if(window.confirm("Delete "+p.name+"?"))persist(list.filter(x=>x.id!==p.id));}} style={{...GBtn,padding:"4px 10px",fontSize:11,color:C.red,borderColor:C.red}}>Delete</button>
+            </div>
+          ))}
+        </div>
+        <div style={{display:"flex",justifyContent:"flex-end",marginTop:14}}><button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Close</button></div>
       </div>
     </div>
   );
