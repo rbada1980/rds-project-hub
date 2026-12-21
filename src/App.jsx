@@ -9794,6 +9794,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
   const [name,setName]=useState("");
   const [note,setNote]=useState("");
   const [bd,setBd]=useState("");
+  const [editId,setEditId]=useState(null);
   const [msg,setMsg]=useState(null);
   const [busy,setBusy]=useState(false);
   const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
@@ -9808,20 +9809,23 @@ function SpecialBirthdaysModal({onClose,onChanged}){
   async function add(){
     if(!name.trim()){setMsg("Enter the person name.");return;}
     if(!bd){setMsg("Select the day and month.");return;}
-    await persist([...list,{id:Date.now().toString(36),name:name.trim(),md:String(bd).slice(5,10),note:note.trim()}]);
-    setName("");setNote("");setBd("");
+    const item={name:name.trim(),md:String(bd).slice(5,10),note:note.trim()};
+    await persist(editId?list.map(x=>x.id===editId?{...x,...item}:x):[...list,{id:Date.now().toString(36),...item}]);
+    setName("");setNote("");setBd("");setEditId(null);
   }
+  function startEdit(p){setEditId(p.id);setName(p.name);setNote(p.note||"");setBd("2000-"+p.md);setMsg(null);}
+  function cancelEdit(){setEditId(null);setName("");setNote("");setBd("");setMsg(null);}
   const sorted=[...list].sort((a,b)=>String(a.md).localeCompare(String(b.md)));
   return(
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
       <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(480px,96vw)",maxHeight:"90vh",overflowY:"auto"}}>
-        <div style={{fontSize:16,fontWeight:800,color:C.t1,marginBottom:4}}>⭐ Special Days</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:4}}><div style={{fontSize:16,fontWeight:800,color:C.t1}}>⭐ Special Days</div><button onClick={onClose} title="Close" aria-label="Close" style={{background:"transparent",border:"1px solid "+C.border,borderRadius:8,color:C.t2,width:30,height:30,fontSize:16,cursor:"pointer",fontFamily:"inherit",lineHeight:1}}>✕</button></div>
         <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Any special day to remember: birthdays, anniversaries, client or office events. Visible only to Admin, Manager and HR (on this calendar).</div>
         <div style={{display:"flex",flexDirection:"column",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:10,padding:12}}>
           <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar or Construction Cadd" style={inp}/></div>
           <div><label style={lbl}>What is it? (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Birthday, Anniversary, Client owner" style={inp}/></div>
           <div><label style={lbl}>Date (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
-          <button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",alignSelf:"flex-end",opacity:busy?.6:1}}>+ Add</button>
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>{editId&&<button disabled={busy} onClick={cancelEdit} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel edit</button>}<button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",opacity:busy?.6:1}}>{editId?"✔ Save changes":"+ Add"}</button></div>
         </div>
         {msg&&<div style={{fontSize:12,color:"#ef4444",marginTop:8}}>{msg}</div>}
         <div style={{marginTop:14,fontSize:12,fontWeight:700,color:C.t2}}>Saved ({sorted.length})</div>
@@ -9834,7 +9838,8 @@ function SpecialBirthdaysModal({onClose,onChanged}){
                 <div style={{fontSize:13,fontWeight:700,color:C.t1}}>{p.name}{p.note?<span style={{color:C.t3,fontWeight:500}}> · {p.note}</span>:null}</div>
                 <div style={{fontSize:11,color:"#ec4899",fontWeight:700}}>{bdLabel("2000-"+p.md)}</div>
               </div>
-              <button disabled={busy} onClick={()=>{if(window.confirm("Delete "+p.name+"?"))persist(list.filter(x=>x.id!==p.id));}} style={{...GBtn,padding:"4px 10px",fontSize:11,color:C.red,borderColor:C.red}}>Delete</button>
+              <button disabled={busy} onClick={()=>startEdit(p)} title="Edit" style={{...GBtn,padding:"4px 9px",fontSize:13}}>✏️</button>
+              <button disabled={busy} onClick={()=>{if(window.confirm("Delete "+p.name+"?")){persist(list.filter(x=>x.id!==p.id));if(editId===p.id)cancelEdit();}}} style={{...GBtn,padding:"4px 10px",fontSize:11,color:C.red,borderColor:C.red}}>Delete</button>
             </div>
           ))}
         </div>
