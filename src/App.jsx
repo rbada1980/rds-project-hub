@@ -19309,7 +19309,7 @@ export default function App(){
                 </table>
               </div>
             </div>
-            {canEdit&&<BulkBar z={19500} selTasks={selTasks} selProjects={new Set()} onClear={()=>setSelTasks(new Set())} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/>}
+            {canEdit&&<div onClick={e=>e.stopPropagation()}><BulkBar z={19500} selTasks={selTasks} selProjects={new Set()} onClear={()=>setSelTasks(new Set())} onBulkDelete={bulkDelete} onBulkAction={type=>setBM(type)}/></div>}
           </div>
         );
       })()}
