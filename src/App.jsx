@@ -3297,6 +3297,36 @@ function exportExcel(projects,tasks,label="Report"){
   URL.revokeObjectURL(url);
 }
 
+// "Me" menu: every user (including Admin) can add or change their own birthday (day + month) and date of joining
+function MyDatesModal({me,onClose,onSaved}){
+  const [dob,setDob]=useState(me.date_of_birth?String(me.date_of_birth).slice(0,10):"");
+  const [doj,setDoj]=useState(me.date_of_joining?String(me.date_of_joining).slice(0,10):"");
+  const [saving,setSaving]=useState(false);
+  const [msg,setMsg]=useState(null);
+  async function save(){
+    setSaving(true);setMsg(null);
+    const vals={date_of_birth:dob||null,date_of_joining:doj||null};
+    try{
+      const {error}=await supabase.from("users").update(vals).eq("id",me.id);
+      if(error)throw new Error(error.message||"Could not save");
+      onSaved(vals);
+      setMsg({ok:true,t:"Saved"});
+      setTimeout(onClose,700);
+    }catch(e){setMsg({ok:false,t:"Error: "+e.message});}
+    setSaving(false);
+  }
+  return(
+    <Modal title="🎂 My Birthday & Joining Date" onClose={onClose}>
+      <FDMY label="Birthday 🎂 (day and month)" value={dob} onChange={setDob} noYear/>
+      <FDMY label="Date of Joining 📅" value={doj} onChange={setDoj} minYear={2000} maxYear={new Date().getFullYear()+1}/>
+      {msg&&<div style={{fontSize:12,fontWeight:700,color:msg.ok?C.green:C.red,background:(msg.ok?C.green:C.red)+"22",borderRadius:8,padding:"8px 12px",marginBottom:12}}>{msg.t}</div>}
+      <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
+        <button onClick={onClose} style={GBtn}>Cancel</button>
+        <button onClick={save} disabled={saving} style={{...SBtn,opacity:saving?.6:1}}>{saving?"Saving...":"Save"}</button>
+      </div>
+    </Modal>
+  );
+}
 function ChangePasswordModal({me,onClose}){
   const [cur,scur]=useState("");
   const [np,snp]=useState("");
@@ -16025,6 +16055,7 @@ export default function App(){
   const [userModal,sum]     = useState(false);
   const [clientModal,scm]   = useState(false);
   const [pwModal,spwm]      = useState(false);
+  const [myDatesModal,setMyDatesModal] = useState(false);
 
   const [statModal,ssm]     = useState(null);
   const [clientReviewTask,setCRT]=useState(null);
@@ -17538,6 +17569,7 @@ export default function App(){
               </div>
               {(isAdmin||isManager||isFinance)&&<button onClick={()=>{sum(true);scm(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:8,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"8px 10px",color:C.sideT1,fontSize:13,fontFamily:"inherit",borderRadius:6,fontWeight:600}}>👥 Manage Employees</button>}
               {(isAdmin||isManager||isFinance)&&<button onClick={()=>{scm(true);sum(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:8,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"8px 10px",color:C.sideT1,fontSize:13,fontFamily:"inherit",borderRadius:6,fontWeight:600}}>🏢 Manage Clients</button>}
+              {!isClient&&<button onClick={()=>{setMyDatesModal(true);sum(false);scm(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:8,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"8px 10px",color:C.sideT1,fontSize:13,fontFamily:"inherit",borderRadius:6,fontWeight:600}}>🎂 My Birthday & Joining Date</button>}
               <button onClick={()=>{spwm(true);sum(false);scm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:8,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"8px 10px",color:C.sideT1,fontSize:13,fontFamily:"inherit",borderRadius:6,fontWeight:600}}>🔐 Change Password</button>
               <button onClick={()=>{localStorage.removeItem("rds_user");window.location.href="/";}} style={{display:"flex",alignItems:"center",gap:8,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"8px 10px",color:C.red,fontSize:13,fontFamily:"inherit",borderRadius:6,fontWeight:600}}>🚪 Sign Out</button>
             </div>
@@ -19102,6 +19134,7 @@ export default function App(){
       {statModal&&<StatTaskModal title={statModal.title} tasks={statModal.tasks} projects={projects} today={today} canEdit={canEdit} onEdit={t=>{set(t);stm(true);ssm(null);stnl(statModal.tasks||[]);}} onClose={()=>ssm(null)} allRevisions={allRevisions} onSyncDate={syncRevDate}/>}
       {clientModal&&<ClientsModal clients={clients} users={users} tasks={tasks} projects={projects} onAdd={addClient} onEdit={editClient} onDelete={deleteClient} onSavePortal={savePortal} onClose={()=>scm(false)}/>}
       {pwModal&&<ChangePasswordModal me={me} onClose={()=>spwm(false)}/>}
+      {myDatesModal&&<MyDatesModal me={me} onClose={()=>setMyDatesModal(false)} onSaved={vals=>{sm(p=>({...p,...vals}));try{const st=JSON.parse(localStorage.getItem("rds_user")||"{}");localStorage.setItem("rds_user",JSON.stringify({...st,...vals}));}catch(_){}su(l=>l.map(u=>u.id===me.id?{...u,...vals}:u));}}/>}
 
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} tasks={tasks} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
       {editProject&&(<Modal title="Edit Project" onClose={()=>sep(null)} wide><EditProjectForm project={editProject} onSave={updateProject} onClose={()=>sep(null)} saving={saving} users={users} clients={clients} requireDates={canEdit}/></Modal>)}
@@ -19557,6 +19590,7 @@ export default function App(){
           <div style={{borderTop:`1px solid ${C.border}`,paddingTop:12,display:"flex",flexDirection:"column",gap:4}}>
             {(isAdmin||isManager||isFinance)&&<button onClick={()=>{sum(true);scm(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:10,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"11px 8px",color:C.t1,fontSize:14,fontFamily:"inherit",fontWeight:600,borderRadius:8}}>👥 Manage Employees</button>}
             {(isAdmin||isManager||isFinance)&&<button onClick={()=>{scm(true);sum(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:10,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"11px 8px",color:C.t1,fontSize:14,fontFamily:"inherit",fontWeight:600,borderRadius:8}}>🏢 Manage Clients</button>}
+            {!isClient&&<button onClick={()=>{setMyDatesModal(true);sum(false);scm(false);spwm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:10,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"11px 8px",color:C.t1,fontSize:14,fontFamily:"inherit",fontWeight:600,borderRadius:8}}>🎂 My Birthday & Joining Date</button>}
             <button onClick={()=>{spwm(true);sum(false);scm(false);sMenu(false);}} style={{display:"flex",alignItems:"center",gap:10,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"11px 8px",color:C.t1,fontSize:14,fontFamily:"inherit",fontWeight:600,borderRadius:8}}>🔐 Change Password</button>
             <button onClick={()=>{localStorage.removeItem("rds_user");window.location.href="/";}} style={{display:"flex",alignItems:"center",gap:10,width:"100%",background:"none",border:"none",cursor:"pointer",padding:"11px 8px",color:C.red,fontSize:14,fontFamily:"inherit",fontWeight:700,borderRadius:8}}>🚪 Sign Out</button>
           </div>
