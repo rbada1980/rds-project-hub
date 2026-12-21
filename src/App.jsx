@@ -248,26 +248,44 @@ function FInput({label,value,onChange,type="text",placeholder}){
   );
 }
 const bdLabel=d=>{const x=String(d||"");if(x.length<10)return"-";return parseInt(x.slice(8,10),10)+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(x.slice(5,7),10)-1];};
-// Birthday picker: day + month only (no year). Stored as a full date with a fixed placeholder year 2000 (2000 is a leap year, so 29 Feb works).
-function FBirthday({label,value,onChange}){
-  const v=String(value||"");const mm=v.length>=10?v.slice(5,7):"";const dd=v.length>=10?v.slice(8,10):"";
+// Day / Month / Year dropdowns (no typing, so a wrong year such as 275760 is impossible). Value format: YYYY-MM-DD
+function DMYSelects({value,onChange,minYear=1950,maxYear,style}){
+  const thisY=new Date().getFullYear();const maxY=maxYear||thisY;
+  const v=String(value||"");
+  const [p,setP]=useState({d:v.length>=10?v.slice(8,10):"",m:v.length>=10?v.slice(5,7):"",y:v.length>=10?v.slice(0,4):""});
+  useEffect(()=>{if(v.length>=10)setP({d:v.slice(8,10),m:v.slice(5,7),y:v.slice(0,4)});else if(!v)setP(x=>(x.d&&x.m&&x.y)?{d:"",m:"",y:""}:x);},[v]);
   const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const dim=mm?new Date(2000,parseInt(mm,10),0).getDate():31;
-  const set=(m,d)=>{if(!m||!d){onChange("");return;}const mx=new Date(2000,parseInt(m,10),0).getDate();const dn=Math.min(parseInt(d,10),mx);onChange("2000-"+m+"-"+String(dn).padStart(2,"0"));};
-  const st={flex:1,background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 12px",color:C.t1,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit",minWidth:0};
+  const upd=n=>{
+    let q={...p,...n};
+    if(q.d&&q.m&&q.y){const mx=new Date(parseInt(q.y,10),parseInt(q.m,10),0).getDate();if(parseInt(q.d,10)>mx)q.d=String(mx).padStart(2,"0");}
+    setP(q);
+    onChange(q.d&&q.m&&q.y?q.y+"-"+q.m+"-"+q.d:"");
+  };
+  const dim=p.m&&p.y?new Date(parseInt(p.y,10),parseInt(p.m,10),0).getDate():31;
+  const st={flex:1,background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:"9px 8px",color:C.t1,fontSize:14,outline:"none",cursor:"pointer",fontFamily:"inherit",minWidth:0,...(style||{})};
+  const years=[];for(let y=maxY;y>=minYear;y--)years.push(y);
+  return(
+    <div style={{display:"flex",gap:6}}>
+      <select value={p.d} onChange={e=>upd({d:e.target.value})} style={st}>
+        <option value="">Day</option>
+        {Array.from({length:dim},(_,i)=>String(i+1).padStart(2,"0")).map(d=><option key={d} value={d}>{parseInt(d,10)}</option>)}
+      </select>
+      <select value={p.m} onChange={e=>upd({m:e.target.value})} style={{...st,flex:1.6}}>
+        <option value="">Month</option>
+        {MN.map((n,i)=><option key={n} value={String(i+1).padStart(2,"0")}>{n}</option>)}
+      </select>
+      <select value={p.y} onChange={e=>upd({y:e.target.value})} style={{...st,flex:1.2}}>
+        <option value="">Year</option>
+        {years.map(y=><option key={y} value={String(y)}>{y}</option>)}
+      </select>
+    </div>
+  );
+}
+function FDMY({label,value,onChange,minYear,maxYear}){
   return(
     <div style={{marginBottom:14}}>
       <RLabel text={label}/>
-      <div style={{display:"flex",gap:8}}>
-        <select value={dd} onChange={e=>set(mm||"01",e.target.value)} style={st}>
-          <option value="">Day</option>
-          {Array.from({length:dim},(_,i)=>String(i+1).padStart(2,"0")).map(d=><option key={d} value={d}>{parseInt(d,10)}</option>)}
-        </select>
-        <select value={mm} onChange={e=>set(e.target.value,dd||"01")} style={st}>
-          <option value="">Month</option>
-          {MN.map((n,i)=><option key={n} value={String(i+1).padStart(2,"0")}>{n}</option>)}
-        </select>
-      </div>
+      <DMYSelects value={value} onChange={onChange} minYear={minYear} maxYear={maxYear}/>
     </div>
   );
 }
@@ -1170,10 +1188,10 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
           </div>
           {f.role!=="Client"&&<div style={{display:"flex",gap:16,marginBottom:4}}>
             <div style={{flex:1}}><FInput label="Password" value={f.password} onChange={s("password")} type="password"/></div>
-            <div style={{flex:1}}><FBirthday label="Birthday 🎂 (day and month)" value={f.date_of_birth} onChange={s("date_of_birth")}/></div>
+            <div style={{flex:1}}><FDMY label="Date of Birth 🎂" value={f.date_of_birth} onChange={s("date_of_birth")} minYear={1950} maxYear={new Date().getFullYear()-14}/></div>
           </div>}
           {f.role!=="Client"&&<div style={{display:"flex",gap:16,marginBottom:4}}>
-            <div style={{flex:1}}><FInput label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} type="date"/></div>
+            <div style={{flex:1}}><FDMY label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} minYear={2000} maxYear={new Date().getFullYear()+1}/></div>
             <div style={{flex:1}}><FSelect label="Shift 🕐" value={f.shift||"general"} onChange={s("shift")} options={["morning","general","afternoon"]}/></div>
           </div>}
           {f.role==="Client"&&(
@@ -1254,10 +1272,10 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
           </div>
           <div style={{display:"flex",gap:16}}>
             <div style={{flex:1}}><FInput label="New Password (leave blank to keep)" value={f.password} onChange={s("password")} type="password" placeholder="Leave blank to keep unchanged"/></div>
-            <div style={{flex:1}}><FBirthday label="Birthday 🎂 (day and month)" value={f.date_of_birth} onChange={s("date_of_birth")}/></div>
+            <div style={{flex:1}}><FDMY label="Date of Birth 🎂" value={f.date_of_birth} onChange={s("date_of_birth")} minYear={1950} maxYear={new Date().getFullYear()-14}/></div>
           </div>
           <div style={{display:"flex",gap:16}}>
-            <div style={{flex:1}}><FInput label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} type="date"/></div>
+            <div style={{flex:1}}><FDMY label="Date of Joining 📅" value={f.date_of_joining} onChange={s("date_of_joining")} minYear={2000} maxYear={new Date().getFullYear()+1}/></div>
             <div style={{flex:1}}><FSelect label="Shift 🕐" value={f.shift||"general"} onChange={s("shift")} options={["morning","general","afternoon"]}/></div>
           </div>
           {f.role==="Client"&&(
@@ -9738,6 +9756,7 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
   const [date,setDate]=useState(defaultDate||localDateStr());
   const [type,setType]=useState("festival");
   const [uid,setUid]=useState("");
+  const [bd,setBd]=useState(""); // birth date (day / month / year)
   const [msg,setMsg]=useState("");
   const [busy,setBusy]=useState(false);
   const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
@@ -9750,8 +9769,8 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
         const{error}=await supabase.from("holidays").insert([{name:name.trim(),date,type,year:+date.slice(0,4)}]);
         if(error)throw new Error(error.message||"Could not save");
       }else{
-        if(!uid||!date){setMsg("Select an employee and the birth date.");setBusy(false);return;}
-        const{error}=await supabase.from("users").update({date_of_birth:"2000-"+String(date).slice(5,10)}).eq("id",uid);
+        if(!uid||!bd){setMsg("Select an employee and the full birth date (day, month, year).");setBusy(false);return;}
+        const{error}=await supabase.from("users").update({date_of_birth:bd}).eq("id",uid);
         if(error)throw new Error(error.message||"Could not save");
       }
       onDone&&onDone(kind==="holiday"?"Holiday added":"Birthday saved");
@@ -9770,11 +9789,8 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
               <div style={{flex:1}}><label style={lbl}>Type</label><select value={type} onChange={e=>setType(e.target.value)} style={inp}><option value="festival">Festival</option><option value="company">Company</option></select></div>
             </div>
           </>:<>
-            <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>setUid(e.target.value)} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+bdLabel(u.date_of_birth)+")":" (no birthday yet)"}</option>)}</select></div>
-            <div><label style={lbl}>Birthday (day and month)</label><div style={{display:"flex",gap:8}}>
-              <select value={String(date).slice(8,10)} onChange={e=>setDate("2000-"+(String(date).slice(5,7)||"01")+"-"+e.target.value)} style={{...inp,flex:1}}>{Array.from({length:31},(_,i)=>String(i+1).padStart(2,"0")).map(d=><option key={d} value={d}>{parseInt(d,10)}</option>)}</select>
-              <select value={String(date).slice(5,7)} onChange={e=>setDate("2000-"+e.target.value+"-"+(String(date).slice(8,10)||"01"))} style={{...inp,flex:1}}>{["January","February","March","April","May","June","July","August","September","October","November","December"].map((n,i)=><option key={n} value={String(i+1).padStart(2,"0")}>{n}</option>)}</select>
-            </div></div>
+            <div><label style={lbl}>Employee</label><select value={uid} onChange={e=>{setUid(e.target.value);const pu=people.find(x=>String(x.id)===e.target.value);setBd(pu&&pu.date_of_birth?String(pu.date_of_birth).slice(0,10):"");}} style={inp}><option value="">Select employee</option>{people.map(u=><option key={u.id} value={u.id}>{u.name}{u.date_of_birth?" (current: "+String(u.date_of_birth).slice(0,10)+")":" (no birthday yet)"}</option>)}</select></div>
+            <div><label style={lbl}>Date of birth</label><DMYSelects value={bd} onChange={setBd} minYear={1950} maxYear={new Date().getFullYear()-14} style={{...inp,padding:"8px 6px"}}/></div>
           </>}
           {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
           <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
@@ -12450,8 +12466,10 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
                 ].map(f=>(
                   <div key={f.key} style={{marginBottom:14}}>
                     <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:4,textTransform:"uppercase",letterSpacing:0.4}}>{f.label}</div>
-                    <input type={f.type} value={editEmp[f.key]} placeholder={f.placeholder||""} onChange={e=>setEditEmp(p=>({...p,[f.key]:e.target.value}))}
-                      style={{width:"100%",padding:"9px 12px",borderRadius:8,border:`1px solid ${C.border}`,background:C.bg,color:C.t1,fontSize:13,boxSizing:"border-box"}}/>
+                    {f.type==="date"
+                      ?<DMYSelects value={editEmp[f.key]} onChange={v=>setEditEmp(p=>({...p,[f.key]:v}))} minYear={f.key==="date_of_birth"?1950:2000} maxYear={f.key==="date_of_birth"?new Date().getFullYear()-14:new Date().getFullYear()+1} style={{background:C.bg,fontSize:13}}/>
+                      :<input type={f.type} value={editEmp[f.key]} placeholder={f.placeholder||""} onChange={e=>setEditEmp(p=>({...p,[f.key]:e.target.value}))}
+                      style={{width:"100%",padding:"9px 12px",borderRadius:8,border:`1px solid ${C.border}`,background:C.bg,color:C.t1,fontSize:13,boxSizing:"border-box"}}/>}
                   </div>
                 ))}
                 <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:8,textTransform:"uppercase",letterSpacing:0.4}}>Leave Balance</div>
