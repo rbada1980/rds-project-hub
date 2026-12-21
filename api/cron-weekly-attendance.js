@@ -45,6 +45,11 @@ function calc(rec, date, offDay) {
 export default async function handler(req, res) {
   try {
     const q = req.query || {};
+    // Switch (Workflows page). Default OFF: the mail is only sent when weekly_attendance_enabled = true. ?dry=1 preview always works.
+    if (!q.dry) {
+      const sw = await supa("/rest/v1/settings?key=eq.weekly_attendance_enabled&select=value");
+      if (!sw.length || sw[0].value !== "true") return res.status(200).json({ message: "Weekly attendance mail is turned off (Workflows page)." });
+    }
     const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
     let mon;
     if (q.week && /^\d{4}-\d{2}-\d{2}$/.test(q.week)) mon = new Date(q.week + "T00:00:00Z");

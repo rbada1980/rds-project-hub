@@ -5495,6 +5495,48 @@ function EmailDigestCard(){
   );
 }
 
+function WeeklyAttendanceCard(){
+  const [enabled,setEnabled]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [msg,setMsg]=useState(null);
+  const H={"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY};
+  useEffect(()=>{
+    (async()=>{
+      try{const res=await fetch(SUPA_URL+"/rest/v1/settings?key=eq.weekly_attendance_enabled&select=key,value",{headers:H});
+        const data=await res.json();
+        if(Array.isArray(data)&&data.length)setEnabled(data[0].value==="true");}catch(_){}
+      setLoading(false);
+    })();
+  },[]);
+  async function toggle(val){
+    setEnabled(val);
+    try{
+      const r=await fetch(SUPA_URL+"/rest/v1/settings?key=eq.weekly_attendance_enabled",{method:"PATCH",headers:{...H,"Content-Type":"application/json","Prefer":"return=representation"},body:JSON.stringify({value:val?"true":"false"})});
+      const d=await r.json();
+      if(!Array.isArray(d)||d.length===0){await fetch(SUPA_URL+"/rest/v1/settings",{method:"POST",headers:{...H,"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify({key:"weekly_attendance_enabled",value:val?"true":"false"})});}
+      setMsg("Weekly attendance mail "+(val?"enabled":"disabled"));
+    }catch(e){setMsg("Error: "+e.message);}
+    setTimeout(()=>setMsg(null),3000);
+  }
+  if(loading)return null;
+  return(
+    <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <span style={{fontSize:20}}>{"\u{1F4CA}"}</span>
+        <div style={{flex:1}}>
+          <div style={{fontSize:15,fontWeight:800,color:C.t1}}>Weekly Attendance Email</div>
+          <div style={{fontSize:11,color:C.t3,marginTop:2}}>Last week (Mon-Sat) attendance summary to Admin, HR and Manager - every Monday 9:00 AM IST</div>
+        </div>
+        <div onClick={()=>toggle(!enabled)} style={{width:44,height:24,borderRadius:12,background:enabled?C.green:C.border,cursor:"pointer",position:"relative",transition:"background .2s",flexShrink:0}}>
+          <div style={{position:"absolute",top:3,left:enabled?22:3,width:18,height:18,borderRadius:9,background:"#fff",transition:"left .2s",boxShadow:"0 1px 4px #0003"}}/>
+        </div>
+      </div>
+      {msg&&<div style={{fontSize:12,fontWeight:700,color:msg.startsWith("Error")?C.red:C.green,background:(msg.startsWith("Error")?C.red:C.green)+"22",borderRadius:8,padding:"8px 12px",marginTop:12}}>{msg}</div>}
+      <div style={{marginTop:10,fontSize:12,color:enabled?C.green:C.t3,fontWeight:700}}>{enabled?"Active":"Paused"}</div>
+    </div>
+  );
+}
+
 function EveningDigestCard(){
   const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const [enabled,setEnabled]=useState(true);
@@ -5830,6 +5872,7 @@ function WorkflowsPage({workflows,onAdd,onUpdate,onDelete,onToggle,users,saving}
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <EmailDigestCard/>
       <EveningDigestCard/>
+      <WeeklyAttendanceCard/>
       <EscalationAlertCard/>
       <SyncReportCard/>
       <div style={{display:"flex",alignItems:"center",gap:12}}>
