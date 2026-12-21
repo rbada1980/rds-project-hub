@@ -9795,6 +9795,9 @@ function SpecialBirthdaysModal({onClose,onChanged}){
   const [note,setNote]=useState("");
   const [bd,setBd]=useState("");
   const [editId,setEditId]=useState(null);
+  const [eName,setEName]=useState("");
+  const [eNote,setENote]=useState("");
+  const [eBd,setEBd]=useState("");
   const [msg,setMsg]=useState(null);
   const [busy,setBusy]=useState(false);
   const inp={background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
@@ -9810,11 +9813,18 @@ function SpecialBirthdaysModal({onClose,onChanged}){
     if(!name.trim()){setMsg("Enter the person name.");return;}
     if(!bd){setMsg("Select the day and month.");return;}
     const item={name:name.trim(),md:String(bd).slice(5,10),note:note.trim()};
-    await persist(editId?list.map(x=>x.id===editId?{...x,...item}:x):[...list,{id:Date.now().toString(36),...item}]);
-    setName("");setNote("");setBd("");setEditId(null);
+    await persist([...list,{id:Date.now().toString(36),...item}]);
+    setName("");setNote("");setBd("");
   }
-  function startEdit(p){setEditId(p.id);setName(p.name);setNote(p.note||"");setBd("2000-"+p.md);setMsg(null);}
-  function cancelEdit(){setEditId(null);setName("");setNote("");setBd("");setMsg(null);}
+  // Edit opens its own small popup on top, so it is visible wherever the list is scrolled
+  function startEdit(p){setEditId(p.id);setEName(p.name);setENote(p.note||"");setEBd("2000-"+p.md);setMsg(null);}
+  function cancelEdit(){setEditId(null);setMsg(null);}
+  async function saveEdit(){
+    if(!eName.trim()){setMsg("Enter the person name.");return;}
+    if(!eBd){setMsg("Select the day and month.");return;}
+    await persist(list.map(x=>x.id===editId?{...x,name:eName.trim(),md:String(eBd).slice(5,10),note:eNote.trim()}:x));
+    setEditId(null);
+  }
   const sorted=[...list].sort((a,b)=>String(a.md).localeCompare(String(b.md)));
   return(
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000a",zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
@@ -9825,7 +9835,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
           <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar or Construction Cadd" style={inp}/></div>
           <div><label style={lbl}>What is it? (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Birthday, Anniversary, Client owner" style={inp}/></div>
           <div><label style={lbl}>Date (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
-          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>{editId&&<button disabled={busy} onClick={cancelEdit} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel edit</button>}<button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",opacity:busy?.6:1}}>{editId?"✔ Save changes":"+ Add"}</button></div>
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",opacity:busy?.6:1}}>+ Add</button></div>
         </div>
         {msg&&<div style={{fontSize:12,color:"#ef4444",marginTop:8}}>{msg}</div>}
         <div style={{marginTop:14,fontSize:12,fontWeight:700,color:C.t2}}>Saved ({sorted.length})</div>
@@ -9845,6 +9855,23 @@ function SpecialBirthdaysModal({onClose,onChanged}){
         </div>
         <div style={{display:"flex",justifyContent:"flex-end",marginTop:14}}><button onClick={onClose} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Close</button></div>
       </div>
+      {editId&&(
+        <div onClick={e=>{e.stopPropagation();cancelEdit();}} style={{position:"fixed",inset:0,background:"#000b",zIndex:9700,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.accent,borderRadius:14,padding:20,width:"min(440px,96vw)"}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}><div style={{fontSize:16,fontWeight:800,color:C.t1}}>✏️ Edit Special Day</div><button onClick={cancelEdit} title="Close" style={{background:"transparent",border:"1px solid "+C.border,borderRadius:8,color:C.t2,width:30,height:30,fontSize:16,cursor:"pointer",fontFamily:"inherit",lineHeight:1}}>✕</button></div>
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <div><label style={lbl}>Name</label><input value={eName} onChange={e=>setEName(e.target.value)} style={inp}/></div>
+              <div><label style={lbl}>What is it? (optional)</label><input value={eNote} onChange={e=>setENote(e.target.value)} style={inp}/></div>
+              <div><label style={lbl}>Date (day and month)</label><DMYSelects value={eBd} onChange={setEBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
+              {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
+              <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
+                <button onClick={cancelEdit} style={{...GBtn,padding:"7px 16px",fontSize:13}}>Cancel</button>
+                <button disabled={busy} onClick={saveEdit} style={{...GBtn,padding:"7px 18px",fontSize:13,color:"#22c55e",opacity:busy?.6:1}}>{busy?"Saving...":"Save changes"}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
