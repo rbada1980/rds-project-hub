@@ -16923,11 +16923,33 @@ export default function App(){
       }catch(e){/* silent - next tick retries */}
       finally{syncBusyRef.current=false;}
     }
+    // Projects + deleted tasks: checked every ~15s, merged in place (no reload, no re-render if nothing changed)
+    const projSyncRef={busy:false};
+    async function syncExtras(){
+      if(projSyncRef.busy||document.hidden)return;
+      projSyncRef.busy=true;
+      try{
+        const pr=await supabase.from("projects").select("*");
+        if(!pr.error&&Array.isArray(pr.data)&&pr.data.length){
+          sp(prev=>{
+            const same=prev.length===pr.data.length&&pr.data.every(n=>{const o=prev.find(x=>x.id===n.id);return o&&JSON.stringify(o)===JSON.stringify(n);});
+            return same?prev:pr.data;
+          });
+        }
+        const ids=await supabase.from("tasks").select("id");
+        if(!ids.error&&Array.isArray(ids.data)&&ids.data.length>0&&ids.data.length<1000){
+          const live=new Set(ids.data.map(x=>x.id));
+          st(prev=>prev.some(t=>!live.has(t.id))?prev.filter(t=>live.has(t.id)):prev);
+        }
+      }catch(e){/* silent */}
+      finally{projSyncRef.busy=false;}
+    }
     const iv=setInterval(syncOnce,5000);
+    const iv2=setInterval(syncExtras,15000);
     const onVis=()=>{if(!document.hidden)syncOnce();};
     document.addEventListener("visibilitychange",onVis);
     window.addEventListener("focus",onVis);
-    return()=>{clearInterval(iv);document.removeEventListener("visibilitychange",onVis);window.removeEventListener("focus",onVis);syncSinceRef.current=null;};
+    return()=>{clearInterval(iv);clearInterval(iv2);document.removeEventListener("visibilitychange",onVis);window.removeEventListener("focus",onVis);syncSinceRef.current=null;};
   },[me?.id]);// eslint-disable-line react-hooks/exhaustive-deps
   // ── Attendance functions ──────────────────────────────────────────────────
   // ── Attendance helpers - route through supabase client so offline LAN site ──
