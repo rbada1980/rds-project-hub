@@ -2206,6 +2206,31 @@ function BirthdayBanner({me,users,today}){
     </div>
   );
 }
+// Special Days banner (set from Calendar > Special Days): shown on every non-client dashboard on that day
+function SpecialDayBanner({today}){
+  ensureGlowStyle();
+  const [items,setItems]=useState([]);
+  useEffect(()=>{attSpecialBdGet().then(a=>setItems((a||[]).filter(p=>p.md===today.slice(5,10))));},[today]);
+  if(!items.length)return null;
+  const RDS_ORANGE="#f97316";
+  const msg=p=>{const t=p.note||"Special Day";
+    if(t==="Birthday")return{head:"⭐ Birthday Today · RDS Techserv",title:"Wish "+p.name+" a Happy Birthday!",btn:"🥳 Happy Birthday!",icon:"🎂"};
+    if(t==="Anniversary")return{head:"⭐ Anniversary Today · RDS Techserv",title:"Happy Anniversary, "+p.name+"!",btn:"🎉 Happy Anniversary!",icon:"🎊"};
+    return{head:"⭐ "+t+" Today · RDS Techserv",title:"Wishing "+p.name+" a very happy "+t+"!",btn:"🎉 Best wishes!",icon:"⭐"};};
+  return(
+    <div style={{marginBottom:22}}>
+      {items.map(p=>{const m=msg(p);return(
+        <div key={p.id} className="rds-glow" style={{background:"#000",border:"2px solid "+RDS_ORANGE,borderRadius:14,padding:"16px 22px",marginBottom:10,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",boxShadow:"0 2px 12px "+RDS_ORANGE+"22"}}>
+          <div style={{width:52,height:52,borderRadius:"50%",background:"linear-gradient(135deg,"+RDS_ORANGE+",#ea580c)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,flexShrink:0}}>{m.icon}</div>
+          <div style={{flex:1,minWidth:160}}>
+            <div style={{fontSize:11,fontWeight:700,color:RDS_ORANGE,letterSpacing:".08em",textTransform:"uppercase",marginBottom:2}}>{m.head}</div>
+            <div style={{fontSize:17,fontWeight:800,color:"#fff"}}>{m.title}</div>
+          </div>
+          <div style={{background:RDS_ORANGE,color:"#fff",borderRadius:10,padding:"10px 20px",fontWeight:700,fontSize:13,whiteSpace:"nowrap",flexShrink:0,boxShadow:"0 2px 8px "+RDS_ORANGE+"44"}}>{m.btn}</div>
+        </div>);})}
+    </div>
+  );
+}
 function ordinal(n){const s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
 function WorkAnniversaryBanner({me,users,today}){
   const todayMD=today.slice(5);
@@ -18020,6 +18045,7 @@ export default function App(){
             onTaskRestored={data=>st(ts=>[...ts,data])}
             onProjectRestored={(proj,tasks)=>{sp(ps=>[...ps,proj]);st(ts=>[...ts,...tasks]);}}/>
         }{view==="backup"&&isAdmin&&<BackupCenter me={me}/>}
+        {view==="dashboard"&&!isClient&&<SpecialDayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}
