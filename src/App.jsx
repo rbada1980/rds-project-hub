@@ -1349,7 +1349,7 @@ function UsersModal({users,currentUser,projects,clients,tasks,onAdd,onEdit,onDel
 function KCard({task,project,onEdit,onDelete,onDrop,onDuplicate,readonly,canMove=true,canDelete=true,selected=false,onSelect=null,selectMode=true,fileCount=0,onFiles=null}){
   const [h,sh]=useState(false),[d,sd]=useState(false);
   return(
-    <div draggable={canMove&&!readonly&&!onSelect} onDragStart={e=>{if(onSelect||!canMove)return;sd(true);e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
+    <div draggable={canMove&&!readonly} onDragStart={e=>{if(!canMove||readonly)return;sd(true);e.dataTransfer.setData("tid",task.id);}} onDragEnd={()=>sd(false)}
       onMouseEnter={()=>sh(true)} onMouseLeave={()=>sh(false)}
       style={{background:selected?C.accent+"18":C.card,border:`1px solid ${selected?C.accent:h?C.border:C.surface}`,borderRadius:10,padding:"12px 14px",marginBottom:8,cursor:"default",opacity:d?.4:1,boxShadow:h?"0 4px 16px #00000050":"none",borderLeft:`3px solid ${selected?C.accent:project?.color||C.accent}`,transition:"all .15s",position:"relative"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -1400,8 +1400,8 @@ function KCol({status,tasks,projects,onEdit,onDelete,onDrop,onDuplicate,canEditF
   const [ov,so]=useState(false);
   const selectMode=!!onToggleTask;
   return(
-    <div className="rds-kcol" onDragOver={e=>{if(selectMode||!canMove)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
-      onDrop={e=>{if(selectMode||!canMove)return;e.preventDefault();so(false);onDrop(e.dataTransfer.getData("tid"),status);}}
+    <div className="rds-kcol" onDragOver={e=>{if(!canMove)return;e.preventDefault();so(true);}} onDragLeave={()=>so(false)}
+      onDrop={e=>{if(!canMove)return;e.preventDefault();so(false);onDrop(e.dataTransfer.getData("tid"),status);}}
       style={{minWidth:220,flex:1,background:ov?C.surface+"88":"transparent",border:`2px dashed ${ov?getStatusColor(status):C.border}`,borderRadius:12,padding:12,transition:"all .15s"}}>
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
         <div style={{width:8,height:8,borderRadius:"50%",background:getStatusColor(status)}}/>
@@ -16751,17 +16751,17 @@ export default function App(){
     clearSel();setBSO(false);await loadAll();showToast("Deleted successfully ✓");
   }
   async function applyBulkAction(val){
-    const ids=[...selTasks];
+    const ids=[...selTasks];let bulkErr=null;
     if(bulkModal==="status"){// STRICT RULE: skip completed tasks - they cannot be downgraded
       const eligibleIds=isDone(val)?ids:ids.filter(id=>!isDone(tasks.find(t=>t.id===id)?.status));
       const skipped=ids.length-eligibleIds.length;
       if(skipped>0)showToast(`⚠ ${skipped} completed task${skipped>1?"s":""}  skipped (status locked)`,false);
       if(!eligibleIds.length)return;
-      await supabase.from("tasks").update({status:val}).in("id",eligibleIds);
+      ({error:bulkErr}=await supabase.from("tasks").update({status:val}).in("id",eligibleIds));
     }
-    else if(bulkModal==="reassign")await supabase.from("tasks").update({assignee:val}).in("id",ids);
-    else if(bulkModal==="priority")await supabase.from("tasks").update({priority:val}).in("id",ids);
-    setBM(null);clearSel();setBSO(false);await loadAll();showToast("Updated successfully ✓");
+    else if(bulkModal==="reassign")({error:bulkErr}=await supabase.from("tasks").update({assignee:val}).in("id",ids));
+    else if(bulkModal==="priority")({error:bulkErr}=await supabase.from("tasks").update({priority:val}).in("id",ids));
+    setBM(null);clearSel();setBSO(false);await loadAll();showToast(bulkErr?"Update failed: "+bulkErr.message:"Updated successfully ✓",!bulkErr);
     // After bulk status change, check if any affected projects are now complete
     if(bulkModal==="status"&&isDone(val)){
       const affectedPids=[...new Set(tasks.filter(t=>ids.includes(t.id)).map(t=>t.project_id))];
@@ -17307,7 +17307,7 @@ export default function App(){
         const {data,error:updateErr2}=await supabase.from("tasks").update(updates).eq("id",editTask.id).select().single();
         if(updateErr2){showToast("Update failed: "+updateErr2.message,false);ssv(false);return;}
         const updatedTasks2=tasks.map(t=>t.id===editTask.id?(data||{...t,...updates}):t);
-        st(()=>updatedTasks2);
+        st(prev=>prev.map(t=>t.id===editTask.id?(data||{...t,...updates}):t)); // merge into the CURRENT list (never overwrite with an old snapshot)
         showToast("Status updated ✓");
         await checkAndCompleteProject(editTask.project_id,updatedTasks2);
         if(f.status!==editTask.status){
@@ -17359,7 +17359,7 @@ export default function App(){
         }
         if(updateErr){showToast("Update failed: "+updateErr.message,false);ssv(false);return;}
         const updatedTasks3=tasks.map(t=>t.id===editTask.id?(data||{...t,...payload}):t);
-        st(()=>updatedTasks3);
+        st(prev=>prev.map(t=>t.id===editTask.id?(data||{...t,...payload}):t)); // merge into the CURRENT list (never overwrite with an old snapshot)
         pushUndo("Edit: "+editTask.title,{...editTask,id:editTask.id},data||{...editTask,...payload,id:editTask.id});
         showToast("Task updated ✓");
         // ── Audit: log field changes (use DB state before update as old, actual saved data as new) ──
@@ -17419,7 +17419,7 @@ export default function App(){
     const {error}=await supabase.from("tasks").delete().eq("id",id);
     if(error){showToast("Delete failed: "+error.message,false);return;}
     const afterDelete=tasks.filter(t=>t.id!==id);
-    st(()=>afterDelete);
+    st(prev=>prev.filter(t=>t.id!==id));
     setAllRevisions(prev=>prev.filter(rv=>String(rv.task_id)!==String(id)));
     if(taskToDelete)pushUndo("Delete: "+taskToDelete.title,taskToDelete,null);
     showToast("Task deleted ✓");
@@ -17482,7 +17482,7 @@ export default function App(){
     }
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}// ── STRICT RULE: Completed tasks cannot be moved to any other status ──
-  if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(()=>dtUpdated);await supabase.from("tasks").update({status:ns,updated_at:new Date().toISOString()}).eq("id",tid);pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
+  if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(prev=>prev.map(t=>t.id===tid?{...t,status:ns}:t));{const{error:_mvErr}=await supabase.from("tasks").update({status:ns,updated_at:new Date().toISOString()}).eq("id",tid);if(_mvErr){st(prev=>prev.map(t=>t.id===tid?{...t,status:prevStatus}:t));showToast("Move failed: "+_mvErr.message,false);return;}}pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
   async function saveProject(f){if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
