@@ -9491,7 +9491,7 @@ function HolidayCalendarPage({me,users}){
   const leaveByDate={};
   leaveReqs.forEach(l=>{
     const a=normDate(l.start_date),b=normDate(l.end_date||l.start_date);
-    for(let t=new Date(a+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){const d=localDateStr(t);if(d>b||d>year+"-12-31")break;if(d>=year+"-01-01")(leaveByDate[d]=leaveByDate[d]||[]).push(l.employee_name);}
+    for(let t=new Date(a+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){const d=localDateStr(t);if(d>b||d>year+"-12-31")break;if(d>=year+"-01-01"){const arr=(leaveByDate[d]=leaveByDate[d]||[]);if(!arr.includes(l.employee_name))arr.push(l.employee_name);}}
   });
   const [people,setPeople]=useState([]);
   useEffect(()=>{if(!isClientUser)attSpecialBdGet().then(setSpecials);else setSpecials([]);},[isClientUser,tick]);
@@ -9555,7 +9555,7 @@ function HolidayCalendarPage({me,users}){
               style={{position:"relative",minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:(hs.length||lv.length)?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
               <div style={{fontSize:mini?10:12,fontWeight:isToday||c?800:600,color:isToday?C.accent:isSun?"#ef4444":C.t1}}>{d}</div>
               {canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={mini?{position:"absolute",top:1,right:1,width:11,height:11,borderRadius:"50%",border:"none",background:C.accent+"55",color:C.accent,fontSize:9,fontWeight:800,lineHeight:"10px",padding:0,cursor:"pointer",fontFamily:"inherit"}:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
-              {!mini&&lv.length>0&&<div style={{fontSize:10,fontWeight:700,color:"#3b82f6",marginTop:3,lineHeight:1.25}}>🏖 {lv.slice(0,2).join(", ")}{lv.length>2?" +"+(lv.length-2):""}</div>}
+              {!mini&&lv.length>0&&<div style={{fontSize:10,fontWeight:700,color:"#3b82f6",marginTop:3,lineHeight:1.25}}>🏖 {lv.slice(0,2).map(n=>n+" (leave)").join(", ")}{lv.length>2?" +"+(lv.length-2):""}</div>}
               {mini&&lv.length>0&&<div style={{width:5,height:5,borderRadius:"50%",background:"#3b82f6",margin:"1px auto 0"}}/>}
               {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":h.type==="special"?"⭐ ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday"||h.type==="special")&&<div style={{fontSize:8,lineHeight:1}}>{hs.some(h=>h.type==="birthday")?"🎂":"⭐"}</div>}
             </div>
@@ -9654,7 +9654,7 @@ function HolidayCalendarPage({me,users}){
               {canManage&&h.type!=="birthday"&&h.type!=="special"&&h.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+h.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",h.id);setDayInfo(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"3px 10px",fontSize:12,color:"#ef4444"}}>Delete</button>}
             </div>))}
             <div style={{marginTop:12,fontSize:12,fontWeight:700,color:"#3b82f6",textTransform:"uppercase",letterSpacing:".05em"}}>🏖 On approved leave ({lv.length})</div>
-            {lv.length?<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:6}}>{lv.map((n,i)=><span key={n+i} style={{fontSize:12,fontWeight:600,color:C.t1,background:"#3b82f618",border:"1px solid #3b82f644",borderRadius:20,padding:"3px 10px"}}>{n}</span>)}</div>:<div style={{fontSize:12,color:C.t3,marginTop:6}}>Nobody is on approved leave.</div>}
+            {lv.length?<div style={{marginTop:6,display:"flex",flexWrap:"wrap",gap:6}}>{lv.map((n,i)=><span key={n+i} style={{fontSize:12,fontWeight:600,color:C.t1,background:"#3b82f618",border:"1px solid #3b82f644",borderRadius:20,padding:"3px 10px"}}>{n} (leave)</span>)}</div>:<div style={{fontSize:12,color:C.t3,marginTop:6}}>Nobody is on approved leave.</div>}
             <div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:16}}>
               {canApply&&<button onClick={()=>{const d=dayInfo;setDayInfo(null);setApplyDate(d);}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:C.accent}}>+ Apply for this date</button>}
               <button onClick={()=>setDayInfo(null)} style={{...GBtn,padding:"6px 16px",fontSize:13}}>Close</button>

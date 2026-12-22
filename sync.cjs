@@ -52,7 +52,7 @@ const TABLE_CONFIG = [
   { table: "attendance",         conflict: "id", pushConflict: "user_id,date", skipPull: true },
   { table: "breaks",             conflict: "id", excludeFromRow: ["created_at"], skipPull: true },
   { table: "time_logs",          conflict: "id" },
-  { table: "task_revisions",     conflict: "id" },
+  { table: "task_revisions",     conflict: "id", deleteOrphans: true },
   { table: "leave_requests",     conflict: "id" },
 ];
 
