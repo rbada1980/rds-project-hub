@@ -9562,7 +9562,7 @@ function HolidayCalendarPage({me,users}){
         ))}
       </div>
       <div style={{display:"flex",gap:6,marginBottom:12}}>
-        {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
+        {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays & Anniversary"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
         <div style={{flex:1}}/>
         {Object.keys(TC).filter(t=>t!=="special"||canManage).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
@@ -9788,7 +9788,7 @@ function SatRuleModal({cfg,onClose,onDone}){
 
 // ─── Special persons birthdays (clients, owners, guests...). Stored in settings as JSON: [{id,name,md:"MM-DD",note}] ───
 const SPECIAL_BD_KEY="special_birthdays";
-const SP_TYPES=["Birthday","Anniversary","Wedding Day"];
+const SP_TYPES=["Birthday","Anniversary"];
 const spTypeOpts=cur=>SP_TYPES.includes(cur)||!cur?SP_TYPES:[cur,...SP_TYPES]; // keeps older free-text values selectable
 async function attSpecialBdGet(){const v=await attSetGet(SPECIAL_BD_KEY);try{const a=v?JSON.parse(v):[];return Array.isArray(a)?a:[];}catch(_){return[];}}
 function SpecialBirthdaysModal({onClose,onChanged}){
