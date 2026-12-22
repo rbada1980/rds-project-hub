@@ -9492,7 +9492,7 @@ function HolidayCalendarPage({me,users}){
   const upcoming=rows.filter(h=>h.date>=today).slice(0,5);
   const nextH=upcoming[0];
   const nextB=[...bEvents].filter(b=>b.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  const typeCount={};allEvents.forEach(h=>{const t=h.type||"public";typeCount[t]=(typeCount[t]||0)+1;});
+  const typeCount={};rows.forEach(h=>{const t=h.type||"public";typeCount[t]=(typeCount[t]||0)+1;});
   const weekdayHols=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x!==0;}).length;
   // long weekend: holiday on Fri/Mon/Sat next to Sunday, or Saturday+holiday chain
   const longWeekends=rows.filter(h=>{const x=new Date(h.date+"T12:00:00+05:30").getDay();return x===1||x===5||x===6;}).map(h=>h.date);
@@ -9567,7 +9567,7 @@ function HolidayCalendarPage({me,users}){
         ))}
       </div>
       <div style={{display:"flex",gap:6,marginBottom:12}}>
-        {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays & Anniversary"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
+        {[["month","Month"],["year","Full year"],...(isClientUser?[]:[["birthdays","🎂 All birthdays & Anniversary"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
         <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:8}}><button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1,fontSize:15,minWidth:44,textAlign:"center"}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button><select value={mon} onChange={e=>{setMon(+e.target.value);setMode("month");}} title="Month" style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"6px 10px",color:C.t1,fontSize:13,fontWeight:700,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>{MONTHS.map((n,i)=><option key={n} value={i}>{n}</option>)}</select></div>
         <div style={{flex:1}}/>
         {Object.keys(TC).filter(t=>t!=="national"&&t!=="public"&&((t!=="special"&&t!=="birthday")||!isClientUser)).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
