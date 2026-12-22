@@ -9500,8 +9500,8 @@ function HolidayCalendarPage({me,users}){
     (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
   },[isClientUser,tick]);
   const bEvents=[...people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}))];
-  const sEvents=!isClientUser?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+(p.note?" ("+p.note+")":""),type:"special",who:p.name})):[];
-  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899",special:"#06b6d4"};
+  const sEvents=!isClientUser?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+(p.note?" ("+p.note+")":""),type:"special",ckey:(p.note==="Birthday"?"birthday":p.note==="Anniversary"?"anniversary":"special"),who:p.name})):[];
+  const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899",special:"#06b6d4",anniversary:"#10b981"};
   const tcol=t=>TC[t]||"#64748b";
   const allEvents=[...rows,...bEvents,...sEvents].sort((a,b)=>a.date.localeCompare(b.date));
   const list=allEvents.filter(h=>fType==="All"||(h.type||"public")===fType);
@@ -9557,7 +9557,7 @@ function HolidayCalendarPage({me,users}){
               {canApply&&<button onClick={e=>{e.stopPropagation();setApplyDate(ds);}} title="Apply leave / permission / OT / holiday work" style={mini?{position:"absolute",top:1,right:1,width:11,height:11,borderRadius:"50%",border:"none",background:C.accent+"55",color:C.accent,fontSize:9,fontWeight:800,lineHeight:"10px",padding:0,cursor:"pointer",fontFamily:"inherit"}:{position:"absolute",top:4,right:4,width:20,height:20,borderRadius:"50%",border:"1px solid "+C.accent+"88",background:C.accent+"22",color:C.accent,fontSize:14,fontWeight:800,lineHeight:"16px",padding:0,cursor:"pointer",fontFamily:"inherit"}}>+</button>}
               {!mini&&lv.length>0&&<div style={{fontSize:10,fontWeight:700,color:"#3b82f6",marginTop:3,lineHeight:1.25}}>🏖 {lv.slice(0,2).map(n=>n+" (leave)").join(", ")}{lv.length>2?" +"+(lv.length-2):""}</div>}
               {mini&&lv.length>0&&<div style={{width:5,height:5,borderRadius:"50%",background:"#3b82f6",margin:"1px auto 0"}}/>}
-              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.type||"public"),marginTop:2,lineHeight:1.2}}>{h.type==="birthday"?"🎂 ":h.type==="special"?"⭐ ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday"||h.type==="special")&&<div style={{fontSize:8,lineHeight:1}}>{hs.some(h=>h.type==="birthday")?"🎂":"⭐"}</div>}
+              {!mini&&hs.map(h=><div key={h.id||h.name} style={{fontSize:10,fontWeight:700,color:tcol(h.ckey||h.type||"public"),marginTop:2,lineHeight:1.2}}>{(h.ckey||h.type)==="birthday"?"🎂 ":(h.ckey||h.type)==="anniversary"?"🏆 ":h.type==="special"?"⭐ ":""}{h.name}</div>)}{mini&&hs.some(h=>h.type==="birthday"||h.type==="special")&&<div style={{fontSize:8,lineHeight:1}}>{hs.some(h=>h.type==="birthday")?"🎂":"⭐"}</div>}
             </div>
           );
         })}
@@ -9595,7 +9595,7 @@ function HolidayCalendarPage({me,users}){
         {[["month","Month"],["year","Full year"],...(isClientUser?[]:[["birthdays","🎂 All birthdays & Anniversary"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
         <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:8}}><button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1,fontSize:15,minWidth:44,textAlign:"center"}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button><select value={mon} onChange={e=>{setMon(+e.target.value);setMode("month");}} title="Month" style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"6px 10px",color:C.t1,fontSize:13,fontWeight:700,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>{MONTHS.map((n,i)=><option key={n} value={i}>{n}</option>)}</select></div>
         <div style={{flex:1}}/>
-        {Object.keys(TC).filter(t=>t!=="national"&&t!=="public"&&((t!=="special"&&t!=="birthday")||!isClientUser)).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
+        {Object.keys(TC).filter(t=>t!=="national"&&t!=="public"&&((t!=="special"&&t!=="birthday"&&t!=="anniversary")||!isClientUser)).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
       {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]} canManage={!isClientUser}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
         <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
@@ -9609,7 +9609,7 @@ function HolidayCalendarPage({me,users}){
           {monthGrid(year,mon,false)}
           <div style={{marginTop:12}}>
             {list.filter(h=>+h.date.slice(5,7)-1===mon).map(h=>(<div key={h.id||h.date} style={{display:"flex",gap:10,alignItems:"center",padding:"6px 0",borderTop:"1px solid "+C.border+"55",fontSize:13}}>
-              <span style={{width:8,height:8,borderRadius:"50%",background:tcol(h.type||"public")}}/><b style={{color:C.t1,minWidth:92}}>{fmtLong(h.date)}</b><span style={{color:C.t3,minWidth:80}}>{dName(h.date)}</span><span style={{color:C.t1,fontWeight:600}}>{h.name}</span>
+              <span style={{width:8,height:8,borderRadius:"50%",background:tcol(h.ckey||h.type||"public")}}/><b style={{color:C.t1,minWidth:92}}>{fmtLong(h.date)}</b><span style={{color:C.t3,minWidth:80}}>{dName(h.date)}</span><span style={{color:C.t1,fontWeight:600}}>{h.name}</span>
             </div>))}
           </div>
         </div>
@@ -9627,17 +9627,17 @@ function HolidayCalendarPage({me,users}){
             <tbody>{list.map(h=>(<tr key={h.id||h.date} style={{borderBottom:"1px solid "+C.border+"55",opacity:h.date<today?.55:1}}>
               <td style={{padding:"8px 12px",fontSize:13,color:C.t1,fontWeight:600}}>{fmtLong(h.date)}</td><td style={{padding:"8px 12px",fontSize:13,color:C.t2}}>{dName(h.date)}</td>
               <td style={{padding:"8px 12px",fontSize:13,color:C.t1,fontWeight:600}}>{h.name}{longWeekends.includes(h.date)&&<span style={{marginLeft:8,fontSize:10,fontWeight:700,color:"#14b8a6",background:"#14b8a618",borderRadius:6,padding:"1px 6px"}}>long weekend</span>}</td>
-              <td style={{padding:"8px 12px"}}><span style={{fontSize:11,fontWeight:700,color:tcol(h.type||"public"),background:tcol(h.type||"public")+"18",borderRadius:6,padding:"2px 8px"}}>{h.type||"public"}</span></td>
+              <td style={{padding:"8px 12px"}}><span style={{fontSize:11,fontWeight:700,color:tcol(h.ckey||h.type||"public"),background:tcol(h.ckey||h.type||"public")+"18",borderRadius:6,padding:"2px 8px"}}>{h.type||"public"}</span></td>
               <td style={{padding:"8px 12px",fontSize:12,color:C.t3}}>{h.date<today?"Past":daysLeft(h.date)===0?"Today":"in "+daysLeft(h.date)+" days"}</td>
             </tr>))}</tbody>
           </table>
         </div>
       )}
       {sel&&<div onClick={()=>setSel(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
-        <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"2px solid "+tcol(sel.type||"public"),borderRadius:14,padding:22,width:"min(360px,90vw)",textAlign:"center"}}>
-          <div style={{fontSize:30}}>{sel.type==="birthday"?"🎂":sel.type==="special"?"⭐":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
+        <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"2px solid "+tcol(sel.ckey||sel.type||"public"),borderRadius:14,padding:22,width:"min(360px,90vw)",textAlign:"center"}}>
+          <div style={{fontSize:30}}>{(sel.ckey||sel.type)==="birthday"?"🎂":(sel.ckey||sel.type)==="anniversary"?"🏆":sel.type==="special"?"⭐":"🎉"}</div><div style={{fontSize:18,fontWeight:800,color:C.t1,margin:"6px 0"}}>{sel.name}</div>
           <div style={{fontSize:13,color:C.t2}}>{fmtLong(sel.date)} · {dName(sel.date)}</div>
-          <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.type||"public"),background:tcol(sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
+          <div style={{marginTop:8}}><span style={{fontSize:11,fontWeight:700,color:tcol(sel.ckey||sel.type||"public"),background:tcol(sel.ckey||sel.type||"public")+"18",borderRadius:6,padding:"2px 10px"}}>{sel.type||"public"}</span></div>
           <div style={{display:"flex",gap:8,justifyContent:"center",marginTop:14}}>
             {canManage&&sel.type!=="birthday"&&sel.type!=="special"&&sel.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+sel.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",sel.id);setSel(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"6px 14px",fontSize:13,color:"#ef4444"}}>Delete</button>}
             <button onClick={()=>setSel(null)} style={{...GBtn,padding:"6px 18px",fontSize:13}}>Close</button>
@@ -9649,8 +9649,8 @@ function HolidayCalendarPage({me,users}){
         return(<div onClick={()=>setDayInfo(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
           <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:14,padding:20,width:"min(420px,94vw)",maxHeight:"85vh",overflowY:"auto"}}>
             <div style={{fontSize:16,fontWeight:800,color:C.t1}}>{fmtLong(dayInfo)} · {dName(dayInfo)}</div>
-            {evs.map(h=>(<div key={h.id||h.name} style={{display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 10px",borderRadius:8,background:tcol(h.type||"public")+"18",border:"1px solid "+tcol(h.type||"public")+"55"}}>
-              <span style={{fontSize:18}}>{h.type==="birthday"?"🎂":h.type==="special"?"⭐":"🎉"}</span><div style={{flex:1}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{h.name}</div><div style={{fontSize:11,color:tcol(h.type||"public")}}>{h.virtual?"saturday holiday (editable under ⚙ Saturdays)":(h.type||"public")}</div></div>
+            {evs.map(h=>(<div key={h.id||h.name} style={{display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 10px",borderRadius:8,background:tcol(h.ckey||h.type||"public")+"18",border:"1px solid "+tcol(h.ckey||h.type||"public")+"55"}}>
+              <span style={{fontSize:18}}>{(h.ckey||h.type)==="birthday"?"🎂":(h.ckey||h.type)==="anniversary"?"🏆":h.type==="special"?"⭐":"🎉"}</span><div style={{flex:1}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{h.name}</div><div style={{fontSize:11,color:tcol(h.ckey||h.type||"public")}}>{h.virtual?"saturday holiday (editable under ⚙ Saturdays)":(h.type||"public")}</div></div>
               {canManage&&h.type!=="birthday"&&h.type!=="special"&&h.id&&<button onClick={async()=>{if(!window.confirm("Delete holiday \""+h.name+"\"?"))return;const{error}=await supabase.from("holidays").delete().eq("id",h.id);setDayInfo(null);if(!error){setFlash("Holiday deleted");setTick(t=>t+1);}}} style={{...GBtn,padding:"3px 10px",fontSize:12,color:"#ef4444"}}>Delete</button>}
             </div>))}
             <div style={{marginTop:12,fontSize:12,fontWeight:700,color:"#3b82f6",textTransform:"uppercase",letterSpacing:".05em"}}>🏖 On approved leave ({lv.length})</div>
