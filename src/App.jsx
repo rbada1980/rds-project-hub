@@ -8729,6 +8729,12 @@ function attLeaveDays(s,e){
   for(let t=new Date(s+"T12:00:00Z").getTime();t<=end;t+=864e5){const ds=new Date(t).toISOString().slice(0,10);if(attWorkingDay(ds,_leaveHol))n++;}
   return n;
 }
+// One Leave / Permission request per day: finds an existing (Pending or Approved) request of the same employee that overlaps the new dates
+function attDateClash(all,name,s,e){
+  const a=normDate(s),b=normDate(e||s);
+  return (all||[]).find(l=>l.employee_name===name&&(l.type==="Leave"||l.type==="Permission")&&l.status!=="Rejected"&&normDate(l.start_date)<=b&&normDate(l.end_date||l.start_date)>=a)||null;
+}
+const attClashMsg=l=>"You already applied "+l.type+" for "+normDate(l.start_date)+(normDate(l.end_date||l.start_date)!==normDate(l.start_date)?" to "+normDate(l.end_date):"")+" ("+l.status+"). You cannot apply again on the same day.";
 function fmtHM(m){m=Math.round(m||0);if(m<=0)return"0h 00m";return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m";}
 function fmtIstTime(ts){if(!ts)return"-";return new Date(ts).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});}
 
@@ -9702,6 +9708,7 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
     try{
       const all=await attReqList();
       const dupType=p.type;
+      if(p.type==="Leave"||p.type==="Permission"){const cl=attDateClash(all,p.employee_name,p.start_date,p.end_date);if(cl){setMsg(attClashMsg(cl));setBusy(false);return;}}
       if(all.some(l=>l.employee_name===p.employee_name&&l.type===dupType&&l.status==="Pending"&&normDate(l.start_date)===date)){setMsg("You already have a pending "+(dupType==="OT"?"OT":dupType)+" request for this date.");setBusy(false);return;}
       await attReqCreate(p);
       onDone&&onDone("Request sent for "+date+". It appears under your requests once approved or rejected.");
@@ -15689,6 +15696,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
     if(form.start_date<lvMin||form.start_date>lvMax||(fType==='Leave'&&(form.end_date<lvMin||form.end_date>lvMax))){showToast('Wrong date/year. Allowed: '+lvMin+' to '+lvMax,false);return;}
     if(fType==='Leave'&&form.end_date<form.start_date){showToast('End date is before start date',false);return;}
     {const w1=offWhy(form.start_date),w2=fType==='Leave'?offWhy(form.end_date):null;if(w1||w2){showToast('Cannot apply '+(fType==='Leave'?'leave':'permission')+' on a '+(w1?form.start_date+' ('+w1+')':form.end_date+' ('+w2+')')+'. Choose a working day.',false);return;}}
+    {const nm=me.name||me.username||'Unknown';let latest=records;try{latest=(await attReqList()).filter(x=>x.type==='Leave'||x.type==='Permission');}catch(_){}const cl=attDateClash(latest,nm,form.start_date,fType==='Leave'?form.end_date:form.start_date);if(cl){showToast(attClashMsg(cl),false);return;}}
     setSaving(true);
     const dur_days=fType==='Leave'?calcDays(form.start_date,form.end_date):null;
     if(fType==='Leave'&&dur_days<1){setSaving(false);showToast('Selected dates are all Sunday/holiday - no leave needed',false);return;}
