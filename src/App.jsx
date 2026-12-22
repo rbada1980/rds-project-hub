@@ -9463,13 +9463,13 @@ function HolidayCalendarPage({me,users}){
     for(let t=new Date(a+"T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){const d=localDateStr(t);if(d>b||d>year+"-12-31")break;if(d>=year+"-01-01")(leaveByDate[d]=leaveByDate[d]||[]).push(l.employee_name);}
   });
   const [people,setPeople]=useState([]);
-  useEffect(()=>{if(canManage)attSpecialBdGet().then(setSpecials);else setSpecials([]);},[canManage,tick]);
+  useEffect(()=>{if(!isClientUser)attSpecialBdGet().then(setSpecials);else setSpecials([]);},[isClientUser,tick]);
   useEffect(()=>{
     if(isClientUser)return;
     (async()=>{try{const{data}=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");setPeople((data||[]).filter(u=>u.date_of_birth&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"));}catch(_){}})();
   },[isClientUser,tick]);
   const bEvents=[...people.map(u=>({id:"b"+u.id,date:year+"-"+String(u.date_of_birth).slice(5,10),name:u.name+"'s Birthday",type:"birthday",who:u.name}))];
-  const sEvents=canManage?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+(p.note?" ("+p.note+")":""),type:"special",who:p.name})):[];
+  const sEvents=!isClientUser?specials.map(p=>({id:"sp"+p.id,date:year+"-"+p.md,name:p.name+(p.note?" ("+p.note+")":""),type:"special",who:p.name})):[];
   const TC={national:"#3b82f6",festival:"#f59e0b",public:"#22c55e",company:"#8b5cf6",birthday:"#ec4899",special:"#06b6d4"};
   const tcol=t=>TC[t]||"#64748b";
   const allEvents=[...rows,...bEvents,...sEvents].sort((a,b)=>a.date.localeCompare(b.date));
@@ -9538,9 +9538,8 @@ function HolidayCalendarPage({me,users}){
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:10}}>
         <div><h2 style={{margin:0,fontSize:20,fontWeight:800,color:C.t1}}>🎉 Holiday and Birthday Calendar {year}</h2><p style={{margin:"4px 0 0",fontSize:13,color:C.t2}}>{isClientUser?"Company holidays, festivals and long weekends":"Company holidays, festivals, long weekends and team birthdays"}</p></div>
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-          <button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><select value={year} onChange={e=>setYear(+e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:14,fontWeight:800,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>{Array.from({length:13},(_,i)=>+today.slice(0,4)-6+i).map(y=><option key={y} value={y}>{y}</option>)}</select><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button>
           <select value={fType} onChange={e=>setFType(e.target.value)} style={{background:C.card,border:"1px solid "+C.border,borderRadius:8,padding:"7px 10px",color:C.t1,fontSize:13,outline:"none",fontFamily:"inherit"}}>
-            <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}{canManage&&<option value="special">Special days only</option>}<option value="festival">Festival</option><option value="company">Company</option>
+            <option value="All">Holidays{isClientUser?"":" and birthdays"}</option>{!isClientUser&&<option value="birthday">Birthdays only</option>}{!isClientUser&&<option value="special">Special days only</option>}<option value="festival">Festival</option><option value="company">Company</option>
           </select>
           {canManage&&<><button onClick={()=>setSatModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#14b8a6"}}>⚙ Saturdays</button><button onClick={()=>setManageKind("holiday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#22c55e"}}>+ Holiday</button><button onClick={()=>setManageKind("birthday")} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#ec4899"}}>+ Birthday</button><button onClick={()=>setSpModal(true)} style={{...GBtn,padding:"7px 14px",fontSize:13,color:"#f59e0b"}}>⭐ Special Days</button></>}
           <button onClick={exportXlsx} style={{...GBtn,padding:"7px 14px",fontSize:13}}>⬇ Excel</button>
@@ -9563,10 +9562,11 @@ function HolidayCalendarPage({me,users}){
       </div>
       <div style={{display:"flex",gap:6,marginBottom:12}}>
         {[["month","Month"],["year","Full year"],["list","List"],...(isClientUser?[]:[["birthdays","🎂 All birthdays & Anniversary"]])].map(([k,l])=><button key={k} onClick={()=>setMode(k)} style={btn(mode===k)}>{l}</button>)}
+        <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:8}}><button onClick={()=>setYear(y=>y-1)} style={btn(false)}>◀</button><b style={{color:C.t1,fontSize:15,minWidth:44,textAlign:"center"}}>{year}</b><button onClick={()=>setYear(y=>y+1)} style={btn(false)}>▶</button></div>
         <div style={{flex:1}}/>
-        {Object.keys(TC).filter(t=>t!=="special"||canManage).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
+        {Object.keys(TC).filter(t=>t!=="national"&&t!=="public"&&((t!=="special"&&t!=="birthday")||!isClientUser)).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
-      {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]} canManage={canManage}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
+      {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]} canManage={!isClientUser}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
         <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
       ):mode==="month"?(
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16}}>
