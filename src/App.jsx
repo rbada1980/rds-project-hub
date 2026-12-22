@@ -9549,7 +9549,7 @@ function HolidayCalendarPage({me,users}){
         {cells.map((d,i)=>{
           if(!d)return<div key={"e"+i}/>;
           const ds=dayKey(y,m,d);const hs=byDate[ds]||[];const lv=leaveByDate[ds]||[];const isSun=dow(y,m,d)===6;const isToday=ds===today;
-          const hol0=hs.find(h=>h.type!=="birthday");const c=hs.length?tcol((hol0||hs[0]).type||"public"):null;
+          const hol0=hs.find(h=>h.type!=="birthday");const c=hs.length?tcol((hol0||hs[0]).ckey||(hol0||hs[0]).type||"public"):null;
           return(
             <div key={ds} onClick={()=>(hs.length||lv.length)&&setDayInfo(ds)} title={[...hs.map(h=>h.name),...(lv.length?["On leave: "+lv.join(", ")]:[])].join(" | ")}
               style={{position:"relative",minHeight:mini?22:74,borderRadius:mini?4:8,padding:mini?"2px":"6px 7px",cursor:(hs.length||lv.length)?"pointer":"default",background:c?c+"22":isSun?"#ef444410":C.surface,border:"1px solid "+(isToday?C.accent:c?c+"66":C.border),textAlign:mini?"center":"left"}}>
@@ -10014,7 +10014,7 @@ function BirthdaysPage({users,canManage=false}){
   const chip=(u,showDays)=>{
     const t=md(u).m===todayM&&md(u).d===todayD;const dt=daysTo(u);
     return(<div key={u.id} style={{display:"flex",alignItems:"center",gap:10,background:t?"#ec489914":C.bg,border:"1px solid "+(t?"#ec489966":C.border),borderRadius:10,padding:"8px 12px"}}>
-      <span style={{fontSize:18}}>{t?"🎉":u.special?"⭐":"🎂"}</span>
+      <span style={{fontSize:18}}>{t?"🎉":u.special?(u.role==="Anniversary"?"🏆":u.role==="Birthday"?"🎂":"⭐"):"🎂"}</span>
       <div style={{flex:1,minWidth:0}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{u.name}</div><div style={{fontSize:11,color:C.t3}}>{u.role}</div></div>
       <div style={{textAlign:"right"}}><div style={{fontWeight:700,fontSize:12,color:t?"#ec4899":C.t1}}>{t?"Today!":fmt(u)}</div>{showDays&&!t&&<div style={{fontSize:11,color:C.t3}}>{wday(u)} · in {dt} d</div>}</div>
     </div>);
