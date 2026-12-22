@@ -9566,7 +9566,7 @@ function HolidayCalendarPage({me,users}){
         <div style={{flex:1}}/>
         {Object.keys(TC).filter(t=>t!=="special"||canManage).map(t=><span key={t} style={{fontSize:11,color:C.t2,display:"flex",alignItems:"center",gap:4}}><span style={{width:10,height:10,borderRadius:3,background:TC[t]}}/>{t}</span>)}
       </div>
-      {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
+      {mode==="birthdays"&&!isClientUser?(<BirthdaysPage users={[]} canManage={canManage}/>):ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:allEvents.length===0?(
         <div style={{textAlign:"center",padding:50,color:C.t3,background:C.card,border:"1px solid "+C.border,borderRadius:12}}>No holidays added for {year} yet. HR can add them from the HR dashboard.</div>
       ):mode==="month"?(
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16}}>
@@ -9788,11 +9788,13 @@ function SatRuleModal({cfg,onClose,onDone}){
 
 // ─── Special persons birthdays (clients, owners, guests...). Stored in settings as JSON: [{id,name,md:"MM-DD",note}] ───
 const SPECIAL_BD_KEY="special_birthdays";
+const SP_TYPES=["Birthday","Anniversary","Wedding Day"];
+const spTypeOpts=cur=>SP_TYPES.includes(cur)||!cur?SP_TYPES:[cur,...SP_TYPES]; // keeps older free-text values selectable
 async function attSpecialBdGet(){const v=await attSetGet(SPECIAL_BD_KEY);try{const a=v?JSON.parse(v):[];return Array.isArray(a)?a:[];}catch(_){return[];}}
 function SpecialBirthdaysModal({onClose,onChanged}){
   const [list,setList]=useState([]);
   const [name,setName]=useState("");
-  const [note,setNote]=useState("");
+  const [note,setNote]=useState("Birthday");
   const [bd,setBd]=useState("");
   const [editId,setEditId]=useState(null);
   const [eName,setEName]=useState("");
@@ -9814,7 +9816,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
     if(!bd){setMsg("Select the day and month.");return;}
     const item={name:name.trim(),md:String(bd).slice(5,10),note:note.trim()};
     await persist([...list,{id:Date.now().toString(36),...item}]);
-    setName("");setNote("");setBd("");
+    setName("");setNote("Birthday");setBd("");
   }
   // Edit opens its own small popup on top, so it is visible wherever the list is scrolled
   function startEdit(p){setEditId(p.id);setEName(p.name);setENote(p.note||"");setEBd("2000-"+p.md);setMsg(null);}
@@ -9833,7 +9835,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
         <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Any special day to remember: birthdays, anniversaries, client or office events. Visible only to Admin, Manager and HR (on this calendar).</div>
         <div style={{display:"flex",flexDirection:"column",gap:10,background:C.surface,border:"1px solid "+C.border,borderRadius:10,padding:12}}>
           <div><label style={lbl}>Name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Mr. Ravi Kumar or Construction Cadd" style={inp}/></div>
-          <div><label style={lbl}>What is it? (optional)</label><input value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Birthday, Anniversary, Client owner" style={inp}/></div>
+          <div><label style={lbl}>Type</label><select value={note} onChange={e=>setNote(e.target.value)} style={inp}>{spTypeOpts(note).map(t=><option key={t} value={t}>{t}</option>)}</select></div>
           <div><label style={lbl}>Date (day and month)</label><DMYSelects value={bd} onChange={setBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
           <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button disabled={busy} onClick={add} style={{...GBtn,padding:"7px 16px",fontSize:13,color:"#ec4899",opacity:busy?.6:1}}>+ Add</button></div>
         </div>
@@ -9861,7 +9863,7 @@ function SpecialBirthdaysModal({onClose,onChanged}){
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}><div style={{fontSize:16,fontWeight:800,color:C.t1}}>✏️ Edit Special Day</div><button onClick={cancelEdit} title="Close" style={{background:"transparent",border:"1px solid "+C.border,borderRadius:8,color:C.t2,width:30,height:30,fontSize:16,cursor:"pointer",fontFamily:"inherit",lineHeight:1}}>✕</button></div>
             <div style={{display:"flex",flexDirection:"column",gap:10}}>
               <div><label style={lbl}>Name</label><input value={eName} onChange={e=>setEName(e.target.value)} style={inp}/></div>
-              <div><label style={lbl}>What is it? (optional)</label><input value={eNote} onChange={e=>setENote(e.target.value)} style={inp}/></div>
+              <div><label style={lbl}>Type</label><select value={eNote||"Birthday"} onChange={e=>setENote(e.target.value)} style={inp}>{spTypeOpts(eNote).map(t=><option key={t} value={t}>{t}</option>)}</select></div>
               <div><label style={lbl}>Date (day and month)</label><DMYSelects value={eBd} onChange={setEBd} noYear style={{...inp,padding:"8px 6px"}}/></div>
               {msg&&<div style={{fontSize:12,color:"#ef4444"}}>{msg}</div>}
               <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
@@ -9930,7 +9932,7 @@ function CalendarManageModal({kind,people,year,defaultDate,onClose,onDone}){
 }
 
 // ─── All Birthdays list (every team member, grouped by month) ───
-function BirthdaysPage({users}){
+function BirthdaysPage({users,canManage=false}){
   const today=localDateStr();
   const [list,setList]=useState([]);
   const [ldng,setLdng]=useState(true);
@@ -9941,7 +9943,9 @@ function BirthdaysPage({users}){
     let data=null;
     try{const r=await supabase.from("users").select("id,name,role,date_of_birth,is_active").neq("role","Client");data=r.data;}catch(_){}
     const src=(data&&data.length?data:users)||[];
-    setList(src.filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.date_of_birth));
+    let sp=[];
+    if(canManage){try{sp=(await attSpecialBdGet()).map(p=>({id:"sp"+p.id,name:p.name,role:p.note||"Special day",date_of_birth:"2000-"+p.md,special:true}));}catch(_){}}
+    setList([...src.filter(u=>u.role!=="Client"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.date_of_birth),...sp]);
     setLdng(false);
   })();},[]);
   const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -9978,7 +9982,7 @@ function BirthdaysPage({users}){
   const chip=(u,showDays)=>{
     const t=md(u).m===todayM&&md(u).d===todayD;const dt=daysTo(u);
     return(<div key={u.id} style={{display:"flex",alignItems:"center",gap:10,background:t?"#ec489914":C.bg,border:"1px solid "+(t?"#ec489966":C.border),borderRadius:10,padding:"8px 12px"}}>
-      <span style={{fontSize:18}}>{t?"🎉":"🎂"}</span>
+      <span style={{fontSize:18}}>{t?"🎉":u.special?"⭐":"🎂"}</span>
       <div style={{flex:1,minWidth:0}}><div style={{fontWeight:700,fontSize:13,color:C.t1}}>{u.name}</div><div style={{fontSize:11,color:C.t3}}>{u.role}</div></div>
       <div style={{textAlign:"right"}}><div style={{fontWeight:700,fontSize:12,color:t?"#ec4899":C.t1}}>{t?"Today!":fmt(u)}</div>{showDays&&!t&&<div style={{fontSize:11,color:C.t3}}>{wday(u)} · in {dt} d</div>}</div>
     </div>);
