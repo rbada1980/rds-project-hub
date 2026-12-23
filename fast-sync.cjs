@@ -8,7 +8,8 @@
 // • Uses normal REST calls (NO Supabase Realtime -> no Realtime message charges)
 // • Reads only rows whose updated_at is newer than the last cursor (usually 0 rows)
 // • The newer updated_at always wins (never overwrites a newer row)
-// • Deletes are NOT handled here: the 5-minute full sync (sync.cjs) still does that
+// • Deletes done ONLINE are mirrored to offline about once a minute (tasks, projects, task_revisions);
+//   offline never brings an online-deleted row back
 //
 // Start:  pm2 start fast-sync.cjs --name rds-fast-sync   then   pm2 save
 // Logs:   pm2 logs rds-fast-sync
@@ -204,9 +205,44 @@ async function pull(table) {
   return applied;
 }
 
+// ── RULE: deletes done ONLINE are mirrored to the offline DB (offline never brings them back)
+// A local row is removed only when ALL are true:
+//   - it is missing from Supabase (full id list read successfully)
+//   - it was already pushed (its updated_at is not newer than the push cursor), so brand-new
+//     offline rows that are still waiting to be pushed are never touched
+//   - the number of rows to delete is small (safety stop if the cloud list looks wrong)
+const MIRROR_TABLES = ["task_revisions", "tasks", "projects"];
+async function mirrorDeletes(table) {
+  const ids = new Set();
+  for (let from = 0; ; from += 1000) {
+    const res = await cloud(`${table}?select=id&order=id.asc&limit=1000&offset=${from}`);
+    if (!res.ok) throw new Error(`mirror ${table}: HTTP ${res.status}`);
+    const page = await res.json();
+    if (!Array.isArray(page)) throw new Error(`mirror ${table}: bad response`);
+    page.forEach(x => ids.add(x.id));
+    if (page.length < 1000) break;
+  }
+  if (ids.size === 0) return 0;                       // never wipe local data on an empty answer
+  const loc = await pool.query(`SELECT id, ${TS_SQL} AS "_ts" FROM "${table}"`);
+  const gone = loc.rows.filter(r => !ids.has(r.id) && r._ts && ms(r._ts) <= ms(state[table].push)).map(r => r.id);
+  if (!gone.length) return 0;
+  if (gone.length > Math.max(20, loc.rows.length * 0.2)) {
+    console.log(`⚠️  mirror ${table}: ${gone.length} rows look deleted - too many, skipped for safety`);
+    return 0;
+  }
+  const r = await pool.query(`DELETE FROM "${table}" WHERE id = ANY($1::uuid[])`, [gone]);
+  console.log(`🗑  ${table}: ${r.rowCount} row(s) deleted online -> removed offline`);
+  return r.rowCount || 0;
+}
+
 // ── main loop
 let lastErr = "", errCount = 0, lastBeat = Date.now(), cycles = 0;
 async function cycle() {
+  if (cycles % 12 === 0) {            // about once a minute
+    for (const t of MIRROR_TABLES) {
+      try { await initCursors(t); await mirrorDeletes(t); } catch (e) { console.log("⚠️  " + e.message.slice(0, 160)); }
+    }
+  }
   for (const t of TABLES) {
     try {
       await initCursors(t);

@@ -8304,7 +8304,7 @@ function CapacityView({tasks,users,projects,onReassign,canEdit}){
               const proj=projectById.get(t.project_id);
               return(
                 <div key={t.id}
-                  draggable={canEdit}
+                  draggable={false}
                   onDragStart={e=>{e.dataTransfer.setData("taskId",String(t.id));setDragId(t.id);}}
                   onDragEnd={()=>setDragId(null)}
                   style={{background:C.surface,border:"1px solid "+C.border,borderRadius:8,padding:"9px 11px",cursor:canEdit?"grab":"default",display:"flex",gap:8,alignItems:"flex-start",opacity:dragId===t.id?0.4:1,transition:"opacity .1s"}}>
@@ -18876,7 +18876,7 @@ export default function App(){
                 onDrop={dropTask}
                 onDuplicate={canEdit?duplicateTask:null}
                 canEditFn={t=>canEdit||(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker))}
-                canMove={canEdit}
+                canMove={false}
                 canDelete={canEdit}
                 selTasks={selTasks}
                 onToggleTask={canEdit?toggleTask:null}
@@ -19245,7 +19245,7 @@ export default function App(){
                   const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
                   const colCount=(canEdit?2:0)+(isClient?10:12);
-                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
+                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
                   taskRevs.forEach(rv=>{const rClr=getStatusColor(rv.status);const proj=projectById.get(t.project_id);rows.push(<tr key={"rev-"+rv.id} style={{background:rClr+"06",borderLeft:`3px solid ${rClr}`,borderBottom:"1px solid rgba(255,255,255,0.03)"}}>{canEdit&&<td style={{padding:"0 10px",width:30}}/>}{canEdit&&<td style={{padding:"0 4px",width:44}}/>}<td style={{padding:"7px 14px 7px 28px"}}><div style={{display:"flex",alignItems:"center",gap:7,overflow:"hidden"}}><span style={{flexShrink:0,fontSize:10,fontWeight:700,background:rClr,color:"#fff",borderRadius:20,padding:"2px 9px",letterSpacing:"0.02em",whiteSpace:"nowrap"}}>↳ Rev {rv.revision_number}</span><span style={{fontSize:12,color:"#94a3b8",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:1,maxWidth:220}} title={t.title}>{t.title}</span>{rv.notes&&<span style={{fontSize:11,color:"#64748b",fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:2}} title={rv.notes}>· {rv.notes}</span>}</div></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.name||"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.client||"-"}</td>}<td style={{padding:"7px 14px",textAlign:"center"}}><span style={{fontSize:11,fontWeight:600,color:rClr,background:rClr+"1a",padding:"3px 11px",borderRadius:20,whiteSpace:"nowrap",border:`1px solid ${rClr}30`}}>{rv.status}</span></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{t.assignee||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{[t.detailer,t.checker].filter(Boolean).join(" / ")||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,fontWeight:500,color:"#cbd5e1"}}>{rv.client_sub_date?<span><span style={{fontSize:10,color:"#64748b",fontWeight:600}}>sub </span>{fmtD(rv.client_sub_date)}</span>:"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td>}{isClient?<td/>:<td style={{padding:"7px 14px",textAlign:"center"}}>{canEdit&&<button onClick={e=>{e.stopPropagation();set(t);stm(true);stnl(ordered);}} style={{background:"transparent",border:"1px solid rgba(148,163,184,0.3)",borderRadius:6,cursor:"pointer",padding:"3px 10px",fontSize:11,color:"#94a3b8",display:"inline-flex",alignItems:"center",gap:4,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="#94a3b8";e.currentTarget.style.color="#e2e8f0";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(148,163,184,0.3)";e.currentTarget.style.color="#94a3b8";}}>✏ Edit</button>}</td>}</tr>);});
                   return rows;
                 });
@@ -19552,7 +19552,7 @@ export default function App(){
                         onEdit={()=>{set(t);stm(true);stnl(ordered);}}
                         onDelete={canEdit?delTask:()=>{}}
                         onDuplicate={canEdit?duplicateTask:null}
-                        onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,pp.id):null}
+                        onDragTask={null}
                         onMoveUp={canEdit&&i>0?()=>handleTaskDrop(t.id,ordered[i-1].id,ordered,pp.id):null}
                         onMoveDown={canEdit&&i<ordered.length-1?()=>handleTaskDrop(t.id,ordered[i+1].id,ordered,pp.id):null}
                         readonly={!canEdit} canDelete={canEdit}
