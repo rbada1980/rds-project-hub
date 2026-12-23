@@ -219,13 +219,13 @@ function MiniBarChart({data,onBarClick}){
   );
 }
 
-function Modal({title,onClose,children,wide=false}){
+function Modal({title,onClose,children,wide=false,hideClose=false}){
   return(
     <div style={{position:"fixed",inset:0,background:"#00000090",display:"flex",alignItems:"center",justifyContent:"center",zIndex:20000,backdropFilter:"blur(4px)"}}>
       <div className="rds-modal-inner" style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,padding:"22px 28px",width:wide?"90vw":"480px",maxWidth:"96vw",minWidth:0,maxHeight:"90vh",overflowY:"auto",boxShadow:"0 24px 64px #00000080"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
           <h3 style={{margin:0,color:C.t1,fontSize:17}}>{title}</h3>
-          <IBtn icon="✕" onClick={onClose}/>
+          {!hideClose&&<IBtn icon="✕" onClick={onClose}/>}
         </div>
         {children}
       </div>
@@ -3384,7 +3384,7 @@ function ChangePasswordModal({me,onClose,forced=false}){
     ssv(false);
   }
   return(
-    <Modal title={forced?"🔐 Set your own password":"🔐 Change Password"} onClose={()=>{if(forced&&!ok)return;onClose();}}>
+    <Modal hideClose={forced&&!ok} title={forced?"🔐 Set your own password":"🔐 Change Password"} onClose={()=>{if(forced&&!ok)return;onClose();}}>
       {forced&&!ok&&<div style={{background:C.accent+"18",border:`1px solid ${C.accent}55`,borderRadius:8,padding:"9px 14px",marginBottom:14,color:C.t1,fontSize:13}}>For security, please replace the default password with your own before continuing.</div>}
       {ok?(
         <div style={{textAlign:"center",padding:"24px 0"}}>
