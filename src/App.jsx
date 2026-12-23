@@ -3352,7 +3352,8 @@ function MyDatesModal({me,onClose,onSaved}){
     </Modal>
   );
 }
-function ChangePasswordModal({me,onClose}){
+const DEFAULT_PWS=["RDSTechserv@2026","Client@RDS2026"];
+function ChangePasswordModal({me,onClose,forced=false}){
   const [cur,scur]=useState("");
   const [np,snp]=useState("");
   const [conf,sconf]=useState("");
@@ -3366,6 +3367,7 @@ function ChangePasswordModal({me,onClose}){
     if(np!==conf){se("New passwords do not match.");return;}
     if(np.length<6){se("Password must be at least 6 characters.");return;}
     if(np===cur){se("New password must be different from current password.");return;}
+    if(DEFAULT_PWS.includes(np)){se("Please choose your own password, not the default one.");return;}
     ssv(true);
     const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm");
     const sb=createClient("https://xypcbioltukahipkqqzc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5cGNiaW9sdHVrYWhpcGtxcXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MzEzNjUsImV4cCI6MjA5NTAwNzM2NX0.DG5sv2bpx8j3Mmz0mqIsoDVaCMP2TmWqh-OQUfSZFRw");
@@ -3382,7 +3384,8 @@ function ChangePasswordModal({me,onClose}){
     ssv(false);
   }
   return(
-    <Modal title="🔐 Change Password" onClose={onClose}>
+    <Modal title={forced?"🔐 Set your own password":"🔐 Change Password"} onClose={()=>{if(forced&&!ok)return;onClose();}}>
+      {forced&&!ok&&<div style={{background:C.accent+"18",border:`1px solid ${C.accent}55`,borderRadius:8,padding:"9px 14px",marginBottom:14,color:C.t1,fontSize:13}}>For security, please replace the default password with your own before continuing.</div>}
       {ok?(
         <div style={{textAlign:"center",padding:"24px 0"}}>
           <div style={{fontSize:48,marginBottom:12}}>✅</div>
@@ -3420,7 +3423,7 @@ function ChangePasswordModal({me,onClose}){
             return(
               <div style={{display:"flex",gap:10,justifyContent:"flex-end",alignItems:"center"}}>
                 <span style={{flex:1,fontSize:12,color:canSave?C.accent:C.t3,fontWeight:600}}>{canSave?"● Ready to save":"Fill all fields correctly"}</span>
-                <button onClick={onClose} style={GBtn}>Cancel</button>
+                {!forced&&<button onClick={onClose} style={GBtn}>Cancel</button>}
                 <button onClick={save} disabled={!canSave}
                   title={!canSave?"Fill all fields correctly to enable":""}
                   style={{...SBtn,opacity:canSave?1:0.35,cursor:canSave?"pointer":"not-allowed",boxShadow:canSave?"0 0 0 2px #f97316,0 2px 10px #f9731655":"none",transition:"opacity 0.2s,box-shadow 0.2s"}}>
@@ -16187,6 +16190,7 @@ export default function App(){
   const [userModal,sum]     = useState(false);
   const [clientModal,scm]   = useState(false);
   const [pwModal,spwm]      = useState(false);
+  const [forcePwDone,setForcePwDone]=useState(false);
   const [myDatesModal,setMyDatesModal] = useState(false);
 
   const [statModal,ssm]     = useState(null);
@@ -19288,7 +19292,7 @@ export default function App(){
       }} onClose={()=>setCmdOpen(false)}/>}
       {statModal&&<StatTaskModal title={statModal.title} tasks={statModal.tasks} projects={projects} today={today} canEdit={canEdit} onEdit={t=>{set(t);stm(true);ssm(null);stnl(statModal.tasks||[]);}} onClose={()=>ssm(null)} allRevisions={allRevisions} onSyncDate={syncRevDate}/>}
       {clientModal&&<ClientsModal clients={clients} users={users} tasks={tasks} projects={projects} onAdd={addClient} onEdit={editClient} onDelete={deleteClient} onSavePortal={savePortal} onClose={()=>scm(false)}/>}
-      {pwModal&&<ChangePasswordModal me={me} onClose={()=>spwm(false)}/>}
+      {(pwModal||(me&&DEFAULT_PWS.includes(me.password)&&!forcePwDone))&&<ChangePasswordModal me={me} forced={!pwModal} onClose={()=>{spwm(false);setForcePwDone(true);}}/>}
       {myDatesModal&&<MyDatesModal me={me} onClose={()=>setMyDatesModal(false)} onSaved={vals=>{sm(p=>({...p,...vals}));try{const st=JSON.parse(localStorage.getItem("rds_user")||"{}");localStorage.setItem("rds_user",JSON.stringify({...st,...vals}));}catch(_){}su(l=>l.map(u=>u.id===me.id?{...u,...vals}:u));}}/>}
 
       {userModal&&<UsersModal users={users} currentUser={me} projects={projects} clients={clients} tasks={tasks} onAdd={addUser} onEdit={editUserFn} onDelete={delUser} onClose={()=>sum(false)}/>}
