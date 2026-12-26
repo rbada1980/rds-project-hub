@@ -8797,6 +8797,200 @@ async function attReqList(){
     const d=await r.json();return Array.isArray(d)?d:[];
   }catch(_){return[];}
 }
+// ── Leave balance: each employee's leave year runs from their joining date to the day before the next anniversary.
+// Used days = approved Leave requests starting inside that window (Sick -> sick, Casual -> casual, anything else -> annual).
+// On the anniversary the window moves forward, so old leave expires and the count starts again from 0.
+function leaveWindow(doj,ref){
+  const today=ref||localDateStr();const y=+today.slice(0,4);let m=1,d=1;
+  const sd=doj?normDate(doj):"";if(sd&&sd.length>=10){m=+sd.slice(5,7);d=+sd.slice(8,10);}
+  const p2=n=>String(n).padStart(2,"0");
+  const ann=yy=>{const dim=new Date(yy,m,0).getDate();return yy+"-"+p2(m)+"-"+p2(Math.min(d,dim));};
+  const thisA=ann(y);const from=thisA<=today?thisA:ann(y-1);const next=ann(+from.slice(0,4)+1);
+  const e=new Date(next+"T12:00:00");e.setDate(e.getDate()-1);
+  return{from,to:localDateStr(e),next};
+}
+// ── Leave rules (RDS): 12 Casual + 6 Sick per leave year (counted from joining date, restarts on the anniversary, no carry-over).
+// More leave than the balance = Loss of Pay (LOP). Every 4 late logins in a month = 1 day taken from Casual (LOP when none is left).
+const LV_CASUAL=12,LV_SICK=6;
+async function attRowsRange(userId,from,to){
+  try{const{data}=await supabase.from("attendance").select("*").eq("user_id",userId).gte("date",from).lte("date",to).order("date",{ascending:true}).limit(1000);return(data||[]).map(r=>({...r,date:normDate(r.date)}));}catch(_){return[];}
+}
+function leavePeriods(w,today){
+  const out=[];let cur=w.from;const stop=w.to<today?w.to:today;
+  while(cur<=stop){
+    const y=+cur.slice(0,4),m=+cur.slice(5,7);const mEnd=localDateStr(new Date(y,m,0));const end=mEnd<stop?mEnd:stop;
+    out.push({start:cur,end,month:cur.slice(0,7)});
+    const nx=new Date(end+"T12:00:00");nx.setDate(nx.getDate()+1);cur=localDateStr(nx);
+  }
+  return out;
+}
+function leaveLedger(u,reqs,rows,holSet,ref){
+  const today=ref||localDateStr();const w=leaveWindow(u.date_of_joining,today);
+  const mine=(reqs||[]).filter(l=>l.type==="Leave"&&(l.employee_name===u.name||l.employee_name===u.username)&&l.status!=="Rejected"&&normDate(l.start_date)>=w.from&&normDate(l.start_date)<=w.to)
+    .sort((a,b)=>normDate(a.start_date).localeCompare(normDate(b.start_date)));
+  const daysOf=l=>{let d=Number(l.duration_days);if(!d){const a=normDate(l.start_date),b=normDate(l.end_date||l.start_date);d=Math.max(1,Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)+1);}return d;};
+  const periods=leavePeriods(w,today).map(p=>{const s=attMonthStats(u,rows,holSet,reqs,p.start,p.end);return{...p,late:s.lateCnt,ded:Math.floor(s.lateCnt/4)};});
+  const events=[];
+  mine.forEach(l=>events.push({d:normDate(l.start_date),k:"leave",l}));
+  periods.forEach(p=>{if(p.ded>0)events.push({d:p.end,k:"late",p});});
+  events.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==="late"?1:-1));
+  let cas=LV_CASUAL,sick=LV_SICK,pendC=0,pendS=0,lopLeave=0,lopLate=0,casReq=0,sickReq=0;const items=[];
+  events.forEach(ev=>{
+    if(ev.k==="late"){const n=ev.p.ded;const take=Math.min(cas,n);cas-=take;lopLate+=n-take;return;}
+    const l=ev.l;const n=daysOf(l);const isSick=/sick/i.test(l.leave_type||"");
+    if(l.status==="Pending"){if(isSick)pendS+=n;else pendC+=n;items.push({l,days:n,sick:isSick,lop:0,pending:true});return;}
+    if(isSick){const take=Math.min(sick,n);sick-=take;const lop=n-take;lopLeave+=lop;sickReq+=n;items.push({l,days:n,sick:true,lop});}
+    else{const take=Math.min(cas,n);cas-=take;const lop=n-take;lopLeave+=lop;casReq+=n;items.push({l,days:n,sick:false,lop});}
+  });
+  const lateCnt=periods.reduce((t,p)=>t+p.late,0),lateDays=periods.reduce((t,p)=>t+p.ded,0);
+  return{u,from:w.from,to:w.to,next:w.next,casualTotal:LV_CASUAL,sickTotal:LV_SICK,casualAvail:cas,sickAvail:sick,casualUsed:LV_CASUAL-cas,sickUsed:LV_SICK-sick,casReq,sickReq,pendC,pendS,lateCnt,lateDays,lopLeave,lopLate,lopTotal:lopLeave+lopLate,periods,items};
+}
+async function leaveLedgerAll(users){
+  const today=localDateStr();
+  const emps=(users||[]).filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
+  const reqs=await attReqList();
+  let minFrom=today;emps.forEach(u=>{const w=leaveWindow(u.date_of_joining,today);if(w.from<minFrom)minFrom=w.from;});
+  let hols=new Set();try{hols=new Set((await attHolidaysMerged(minFrom,today)).map(h=>h.date));}catch(_){}
+  const out=[];let i=0;
+  async function worker(){while(i<emps.length){const u=emps[i++];const w=leaveWindow(u.date_of_joining,today);const rows=await attRowsRange(u.id,w.from,today<w.to?today:w.to);out.push(leaveLedger(u,reqs,rows,hols,today));}}
+  await Promise.all([worker(),worker(),worker(),worker(),worker()]);
+  out.sort((a,b)=>(a.u.name||"").localeCompare(b.u.name||""));
+  return{ledgers:out,reqs,today};
+}
+function useMyLeaveLedger(me){
+  const [led,setLed]=useState(null);
+  useEffect(()=>{
+    if(!me||!me.id||me.role==="Client"||me.role==="Admin"){setLed(null);return;}
+    let ok=true;
+    async function load(){try{const today=localDateStr();const w=leaveWindow(me.date_of_joining,today);
+      const [reqs,hol,rows]=await Promise.all([attReqList(),attHolidaysMerged(w.from,w.to),attRowsRange(me.id,w.from,today<w.to?today:w.to)]);
+      if(ok)setLed(leaveLedger(me,reqs,rows,new Set(hol.map(h=>h.date)),today));}catch(_){}}
+    load();const id=setInterval(load,60000);
+    return()=>{ok=false;clearInterval(id);};
+  },[me&&me.id,me&&me.date_of_joining]);// eslint-disable-line react-hooks/exhaustive-deps
+  return led;
+}
+// Live notice in the Apply forms: balance + how many days would be Loss of Pay
+function LopNotice({led,type,days,date}){
+  if(!led)return null;
+  const sick=/sick/i.test(type||"");
+  const avail=(date&&date>led.to)?(sick?LV_SICK:LV_CASUAL):Math.max(0,sick?led.sickAvail-led.pendS:led.casualAvail-led.pendC);
+  const lop=Math.max(0,(days||0)-avail);
+  const bad=days>0&&lop>0;const col=bad?"#ef4444":"#3b82f6";
+  return(<div style={{background:col+"14",border:"1px solid "+col+"55",borderRadius:8,padding:"8px 12px",margin:"8px 0",fontSize:12,color:C.t1,lineHeight:1.5}}>
+    <div>Available now: <b>Casual {Math.max(0,led.casualAvail-led.pendC)}</b> of {LV_CASUAL} · <b>Sick {Math.max(0,led.sickAvail-led.pendS)}</b> of {LV_SICK}{(led.pendC+led.pendS)>0?" (pending requests already counted)":""}</div>
+    {days>0&&(bad?<div style={{color:"#ef4444",fontWeight:700,marginTop:2}}>⚠ You are applying {days} day{days>1?"s":""} but only {avail} {sick?"sick":"casual"} day{avail===1?"":"s"} available. {lop} day{lop>1?"s":""} will be Loss of Pay (LOP).</div>:<div style={{color:"#16a34a",fontWeight:600,marginTop:2}}>✓ Within your balance - no LOP.</div>)}
+  </div>);
+}
+// Employee dashboard card
+function LeaveBalanceCard({me}){
+  const led=useMyLeaveLedger(me);
+  if(!led)return null;
+  const fd=d=>fmtDDMMYYYY(d);
+  const box=(label,main,sub,col)=>(<div key={label} style={{flex:"1 1 150px",minWidth:140,background:C.surface,borderRadius:8,padding:"8px 12px"}}><div style={{fontSize:11,color:C.t3}}>{label}</div><div style={{fontSize:20,fontWeight:800,color:col}}>{main}</div><div style={{fontSize:11,color:C.t3}}>{sub}</div></div>);
+  return(
+    <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16,marginBottom:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:6,marginBottom:10}}>
+        <div style={{fontWeight:700,fontSize:14,color:C.t1}}>🏖 My Leave Balance</div>
+        <div style={{fontSize:12,color:C.t3}}>Leave year: {fd(led.from)} to {fd(led.to)} · restarts {fd(led.next)}</div>
+      </div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+        {box("Casual leaves available",led.casualAvail+" / "+LV_CASUAL,"used "+led.casualUsed+(led.pendC?" · pending "+led.pendC:""),led.casualAvail>0?"#22c55e":"#ef4444")}
+        {box("Sick leaves available",led.sickAvail+" / "+LV_SICK,"used "+led.sickUsed+(led.pendS?" · pending "+led.pendS:""),led.sickAvail>0?"#22c55e":"#ef4444")}
+        {box("Late logins (this leave year)",led.lateCnt,led.lateDays+" day"+(led.lateDays===1?"":"s")+" deducted from casual","#f59e0b")}
+        {box("Loss of Pay (LOP) days",led.lopTotal,"leave "+led.lopLeave+" · late "+led.lopLate,led.lopTotal>0?"#ef4444":C.t2)}
+      </div>
+      <div style={{marginTop:12,background:C.surface,borderRadius:8,padding:"10px 14px",fontSize:12,color:C.t2,lineHeight:1.6}}>
+        <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>📌 Leave rules</div>
+        <div>• Every year you get <b>{LV_CASUAL} Casual</b> and <b>{LV_SICK} Sick</b> leaves. The year is counted from your joining date, and unused leaves expire on your joining anniversary.</div>
+        <div>• If you apply more days than your balance, the extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</div>
+        <div>• <b>4 late logins in a month = 1 day leave</b> (after 9:45 AM). It is taken from your Casual balance, and becomes LOP if no Casual is left.</div>
+        <div>• Sundays and holidays are not counted as leave days. Permissions and OT do not use leave balance.</div>
+      </div>
+    </div>
+  );
+}
+async function exportLeaveBalanceXlsx(users){
+  const {ledgers,today}=await leaveLedgerAll(users);
+  const ser=ds=>ds?Math.round((Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10))-Date.UTC(1899,11,30))/86400000):"";
+  const DF="dd-mm-yyyy";
+  const B={style:"thin",color:{rgb:"D1D5DB"}};const BR={top:B,bottom:B,left:B,right:B};
+  const sTitle={font:{bold:true,sz:15,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"F97316"}},alignment:{vertical:"center"}};
+  const sSub={font:{italic:true,sz:10,color:{rgb:"7C2D12"}},fill:{fgColor:{rgb:"FFEDD5"}}};
+  const sHead={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F2A44"}},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:BR};
+  const sCell=(z)=>({font:{sz:10},border:BR,alignment:{horizontal:"center"},...(z?{numFmt:z}:{})});
+  const sTot={font:{bold:true,sz:10},fill:{fgColor:{rgb:"E5E7EB"}},border:BR,alignment:{horizontal:"center"}};
+  const sLop={font:{bold:true,sz:10,color:{rgb:"B91C1C"}},border:BR,alignment:{horizontal:"center"}};
+  const T=(v,s)=>({t:"s",v:v==null?"":String(v),s:s||sCell()});
+  const N=(v,f,s)=>{const c={t:"n",v,s:s||sCell()};if(f)c.f=f;return c;};
+  const D=(ds,s)=>({t:"n",v:ser(ds),z:DF,s:s||sCell()});
+  const NMAX=3000;const LD="'Leave Details'",LL="'Late Logins'";
+  // ── Sheet 2: Leave Details
+  const det=[];ledgers.forEach(L=>L.items.forEach(it=>det.push({L,it})));
+  const dHead=["Employee","Role","Leave Type","Pool (formula)","Start Date","End Date","Days","Status","LOP Days (calculated, oldest first)","Reason"];
+  const dRows=[[T("Leave Details - leave year of each employee",sTitle)],[T("Generated "+today+" · Pool = Sick if the type contains the word Sick, otherwise Casual · Only Approved rows are counted in the Balance Summary",sSub)],[],dHead.map(h=>T(h,sHead))];
+  det.forEach(({L,it},i)=>{
+    const r=5+i;const l=it.l;
+    dRows.push([T(L.u.name,sCell()),T(L.u.role),T(l.leave_type||"Leave"),{t:"s",v:it.sick?"Sick":"Casual",f:'IF(ISNUMBER(SEARCH("sick",C'+r+')),"Sick","Casual")',s:sCell()},D(normDate(l.start_date)),D(normDate(l.end_date||l.start_date)),N(it.days),T(l.status),N(it.lop,null,it.lop>0?sLop:sCell()),T(l.reason||"")]);
+  });
+  // ── Sheet 3: Late Logins
+  const late=[];ledgers.forEach(L=>L.periods.forEach(p=>late.push({L,p})));
+  const lRows=[[T("Late Logins by month (login after 9:45 AM)",sTitle)],[T("Every 4 late logins in a period = 1 day (Days Deducted = INT(Late Logins / 4)). The day is taken from Casual leave.",sSub)],[],["Employee","Period Start","Period End","Late Logins","Days Deducted","Note"].map(h=>T(h,sHead))];
+  late.forEach(({L,p},i)=>{const r=5+i;const ded=Math.floor(p.late/4);
+    lRows.push([T(L.u.name),D(p.start),D(p.end),N(p.late),N(ded,"INT(D"+r+"/4)"),T(ded>0?ded+" day deducted from Casual":"")]);});
+  // ── Sheet 1: Balance Summary (all formulas)
+  const sHeadRow=["Emp ID","Employee","Role","Date of Joining","Leave Year Start","Leave Year End","Casual Entitled","Sick Entitled","Casual Days Applied (Approved)","Sick Days Applied (Approved)","Late Logins (year)","Late Days Deducted","Casual Used (incl. late)","Casual Available","Sick Used","Sick Available","LOP - Casual/Late","LOP - Sick","TOTAL LOP Days","Pending Days (not counted)"];
+  const sRows=[[T("RDS Leave Balance Report",sTitle)],[T("Generated "+today+" · 12 Casual + 6 Sick per leave year from the joining date · All numbers are live formulas - they recalculate if you edit the Leave Details or Late Logins sheets",sSub)],[],sHeadRow.map(h=>T(h,sHead))];
+  const sumifs=(pool,status,r)=>"SUMIFS("+LD+"!$G$5:$G$"+NMAX+","+LD+"!$A$5:$A$"+NMAX+",$B"+r+","+LD+"!$D$5:$D$"+NMAX+',"'+pool+'",'+LD+"!$H$5:$H$"+NMAX+',"'+status+'",'+LD+"!$E$5:$E$"+NMAX+',">="&$E'+r+","+LD+"!$E$5:$E$"+NMAX+',"<="&$F'+r+")";
+  const lsum=(col,r)=>"SUMIFS("+LL+"!$"+col+"$5:$"+col+"$"+NMAX+","+LL+"!$A$5:$A$"+NMAX+",$B"+r+","+LL+"!$B$5:$B$"+NMAX+',">="&$E'+r+","+LL+"!$B$5:$B$"+NMAX+',"<="&$F'+r+")";
+  const tot={casUsed:0};const sumCols={};const addTot=(k,v)=>{sumCols[k]=(sumCols[k]||0)+v;};
+  ledgers.forEach((L,i)=>{
+    const r=5+i;const cr=L.casReq,sr=L.sickReq,ld=L.lateDays;
+    const vals={G:LV_CASUAL,H:LV_SICK,I:cr,J:sr,K:L.lateCnt,L:ld,M:Math.min(LV_CASUAL,cr+ld),N:Math.max(0,LV_CASUAL-cr-ld),O:Math.min(LV_SICK,sr),P:Math.max(0,LV_SICK-sr),Q:Math.max(0,cr+ld-LV_CASUAL),R:Math.max(0,sr-LV_SICK),T:L.pendC+L.pendS};
+    vals.S=vals.Q+vals.R;Object.keys(vals).forEach(k=>addTot(k,vals[k]));
+    sRows.push([T(L.u.employee_id||""),T(L.u.name),T(L.u.role),L.u.date_of_joining?D(normDate(L.u.date_of_joining)):T("-"),D(L.from),D(L.to),
+      N(LV_CASUAL),N(LV_SICK),
+      N(vals.I,sumifs("Casual","Approved",r)),N(vals.J,sumifs("Sick","Approved",r)),
+      N(vals.K,lsum("D",r)),N(vals.L,lsum("E",r)),
+      N(vals.M,"MIN(G"+r+",I"+r+"+L"+r+")"),N(vals.N,"MAX(0,G"+r+"-I"+r+"-L"+r+")"),
+      N(vals.O,"MIN(H"+r+",J"+r+")"),N(vals.P,"MAX(0,H"+r+"-J"+r+")"),
+      N(vals.Q,"MAX(0,I"+r+"+L"+r+"-G"+r+")",vals.Q>0?sLop:sCell()),N(vals.R,"MAX(0,J"+r+"-H"+r+")",vals.R>0?sLop:sCell()),
+      N(vals.S,"Q"+r+"+R"+r,vals.S>0?sLop:sCell()),
+      N(vals.T,sumifs("Casual","Pending",r)+"+"+sumifs("Sick","Pending",r))]);
+  });
+  const lastR=4+ledgers.length;const totR=lastR+1;
+  const totRow=[T("",sTot),T("TOTAL",sTot),T("",sTot),T("",sTot),T("",sTot),T("",sTot)];
+  "GHIJKLMNOPQRST".split("").forEach(c=>totRow.push(N(sumCols[c]||0,"SUM("+c+"5:"+c+lastR+")",sTot)));
+  sRows.push(totRow);
+  // ── Sheet 4: Rules
+  const rules=[["RDS Leave Rules and Formula Guide"],[""],
+    ["1. Entitlement: every employee gets 12 Casual + 6 Sick leaves per leave year."],
+    ["2. Leave year: from the Date of Joining to the day before the next anniversary (e.g. joined 26-12-2026 -> 26-12-2026 to 25-12-2027). Unused leaves expire on the anniversary (no carry-over)."],
+    ["3. Only Approved leaves are counted. Sunday/holiday days are not counted. Pending leaves are shown separately."],
+    ["4. Casual Days Applied (col I) = SUMIFS of Leave Details Days where Pool = Casual, Status = Approved and Start Date is inside the leave year."],
+    ["5. Late Logins (col K) = sum of Late Logins sheet for the leave year. Late Days Deducted (col L) = INT(Late Logins / 4) for each month, added up."],
+    ["6. Casual Used (col M) = MIN(Casual Entitled, Casual Applied + Late Days). Casual Available (col N) = MAX(0, Entitled - Applied - Late Days)."],
+    ["7. LOP - Casual/Late (col Q) = MAX(0, Casual Applied + Late Days - Casual Entitled). LOP - Sick (col R) = MAX(0, Sick Applied - Sick Entitled)."],
+    ["8. TOTAL LOP Days (col S) = Q + R. These days are Loss of Pay."],
+    ["9. Late rule: login after 9:45 AM is late. Every 4 late logins in a month = 1 day leave (taken from Casual, becomes LOP if Casual is finished)."]].map(r=>r.map((v,i)=>T(v,i===0&&r[0].startsWith("RDS")?sTitle:{font:{sz:11},alignment:{wrapText:true,vertical:"top"}})));
+  const mk=(rows,widths,merge,hdrRow)=>{const ws=XLSXS.utils.aoa_to_sheet(rows);ws["!cols"]=widths.map(w=>({wch:w}));if(merge)ws["!merges"]=merge;ws["!rows"]=[{hpt:28}];return ws;};
+  const wb=XLSXS.utils.book_new();
+  const w1=mk(sRows,[9,22,14,13,13,13,10,10,13,13,10,11,12,11,9,10,11,9,11,13],[{s:{r:0,c:0},e:{r:0,c:19}},{s:{r:1,c:0},e:{r:1,c:19}}]);
+  w1["!rows"]=[{hpt:28},{hpt:18},{hpt:6},{hpt:48}];
+  w1["!autofilter"]={ref:"A4:T"+lastR};
+  const w2=mk(dRows,[22,14,16,12,13,13,7,10,16,40],[{s:{r:0,c:0},e:{r:0,c:9}},{s:{r:1,c:0},e:{r:1,c:9}}]);w2["!autofilter"]={ref:"A4:J"+Math.max(5,4+det.length)};w2["!rows"]=[{hpt:28},{hpt:18},{hpt:6},{hpt:36}];
+  const w3=mk(lRows,[22,13,13,11,13,32],[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}]);w3["!autofilter"]={ref:"A4:F"+Math.max(5,4+late.length)};w3["!rows"]=[{hpt:28},{hpt:18},{hpt:6},{hpt:30}];
+  const w4=mk(rules,[150],null);
+  XLSXS.utils.book_append_sheet(wb,w1,"Balance Summary");
+  XLSXS.utils.book_append_sheet(wb,w2,"Leave Details");
+  XLSXS.utils.book_append_sheet(wb,w3,"Late Logins");
+  XLSXS.utils.book_append_sheet(wb,w4,"Rules");
+  XLSXS.writeFile(wb,"RDS_Leave_Balance_Report_"+today+".xlsx");
+}
+function LeaveBalanceExcelButton({users,style}){
+  const [busy,setBusy]=useState(false);
+  return(<button disabled={busy} onClick={async()=>{setBusy(true);try{await exportLeaveBalanceXlsx(users);}catch(e){alert("Excel failed: "+e.message);}setBusy(false);}} style={style||{background:C.green,color:"#fff",border:"none",borderRadius:7,padding:"5px 14px",cursor:busy?"wait":"pointer",fontWeight:700,fontSize:12,fontFamily:"inherit"}}>{busy?"Preparing…":"⬇ Leave Balance Excel"}</button>);
+}
 async function attReqCreate(p){
   if(IS_LOCAL){const r=await fetch(LOCAL_BASE+"/api/leave_requests",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});if(!r.ok)throw new Error("Save failed");return;}
   const r=await fetch(SUPA_URL+"/rest/v1/leave_requests",{method:"POST",headers:{...ATT_HDR,Prefer:"return=minimal"},body:JSON.stringify(p)});
@@ -9452,7 +9646,8 @@ function MyMonthCard({me,month,rows}){
   const mTo=localDateStr(new Date(+month.slice(0,4),+month.slice(5,7),0));
   const s=attMonthStats(me,rows.map(r=>({...r,user_id:me.id})),new Set(hols),reqs,mFrom,mTo);
   const lb=me.leave_balance;
-  const left=lb?((lb.annual||0)-(lb.annual_used||0))+((lb.sick||0)-(lb.sick_used||0))+((lb.casual||0)-(lb.casual_used||0)):null;
+  const _led=useMyLeaveLedger(me);
+  const left=_led?(_led.casualAvail+_led.sickAvail):null;
   const items=[["Full days",s.full,"#22c55e"],["Half days",s.half,"#eab308"],["Leave (no login)",s.leave-s.apprLeave,"#ef4444"],["Approved leave",s.apprLeave+" d","#3b82f6"],["Permission",s.permCnt?s.permCnt+" / "+fmtHM(s.permMin):"0","#0ea5e9"],["Late logins",s.lateCnt+" / 4",s.lateCnt>=3?"#ef4444":"#f97316"],["OT approved",fmtHM(s.otOk),"#8b5cf6"],["OT awaiting approval",fmtHM(s.otPending),"#6366f1"],["Extra OT (Sun/Holiday)",fmtHM(s.extraOT),"#a855f7"],["Holidays",s.holidayCnt,"#64748b"],["Leave balance",left==null?"-":left+" d","#0ea5e9"],["Comp-off",s.compOff,"#14b8a6"]];
   return(
     <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:16,marginBottom:16}}>
@@ -9716,6 +9911,7 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
   const [msg,setMsg]=useState("");
   const [busy,setBusy]=useState(false);
   const [lreqs,setLreqs]=useState([]);
+  const myLed=useMyLeaveLedger(me);
   useEffect(()=>{(async()=>{const all=await attReqList();setLreqs(all.filter(l=>l.type==="Leave"&&(l.status==="Approved"||l.status==="Pending")&&l.employee_name!==me.name));})();},[]);
   const crowd=(()=>{
     if(tab!=="leave")return null;
@@ -9779,7 +9975,7 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
           {tab==="leave"&&<>
             <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-              <div style={{flex:"1 1 150px"}}><label style={lbl}>Leave type</label><select value={leaveType} onChange={e=>setLeaveType(e.target.value)} style={{...inp,width:"100%"}}>{["Sick Leave","Casual Leave","Earned Leave","Emergency Leave"].map(o=><option key={o}>{o}</option>)}</select></div>
+              <div style={{flex:"1 1 150px"}}><label style={lbl}>Leave type</label><select value={leaveType} onChange={e=>setLeaveType(e.target.value)} style={{...inp,width:"100%"}}>{["Sick Leave","Casual Leave"].map(o=><option key={o}>{o}</option>)}</select></div>
               <div style={{flex:"1 1 150px"}}><label style={lbl}>To date (for more days)</label><input type="date" min={date} value={endDate} onChange={e=>setEndDate(e.target.value)} style={{...inp,width:"100%",colorScheme:"dark"}}/></div>
             </div>
           </>}
@@ -9802,6 +9998,7 @@ function CalendarApplyModal({me,date,offDay,holidayName,onClose,onDone}){
             </div>
           </>}
           <div><label style={lbl}>Reason</label><textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason (required)" style={{...inp,width:"100%",boxSizing:"border-box",resize:"vertical"}}/></div>
+          {tab==="leave"&&<LopNotice led={myLed} type={leaveType} date={date} days={(endDate&&endDate>=date)?attLeaveDays(date,endDate):0}/>}
           {crowd&&crowd.who.length>0&&(()=>{const warn=crowd.who.length>=3;const col=warn?"#f59e0b":"#3b82f6";return(<div style={{background:col+"18",border:"1px solid "+col+"66",borderRadius:8,padding:"8px 10px",fontSize:12,color:C.t1}}>
             <b style={{color:col}}>{warn?"⚠ ":"ℹ "}{crowd.who.length} {crowd.who.length===1?"person":"people"} already {crowd.who.length===1?"has":"have"} leave on {crowd.d}{warn?". Please check with your manager before applying.":"."}</b>
             <div style={{marginTop:3,color:C.t2}}>{crowd.who.map(l=>l.employee_name+(l.status==="Pending"?" (pending)":"")).join(", ")}</div></div>);})()}
@@ -12338,6 +12535,8 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
   function fmtMoney(n){if(n>=1000000)return"$"+(n/1000000).toFixed(1)+"M";if(n>=1000)return"$"+(n/1000).toFixed(1)+"K";return"$"+n.toFixed(0);}
   function fmtDate(d){return fmtDDMMYYYY(d);}
   function yearsAt(d){if(!d)return null;const y=Math.floor((Date.now()-new Date(d))/(365.25*24*3600*1000));return y>=0?y:null;}
+  const [ledgers,setLedgers]=useState({});
+  useEffect(()=>{let ok=true;leaveLedgerAll(users).then(r=>{if(!ok)return;const m={};r.ledgers.forEach(L=>{m[L.u.id]=L;});setLedgers(m);}).catch(()=>{});return()=>{ok=false;};},[users.length]);// eslint-disable-line react-hooks/exhaustive-deps
   function LeaveBar({used,total}){
     if(total==null)return<span style={{color:C.t3,fontSize:11}}>-</span>;
     const pct=total>0?Math.min(100,Math.round((used||0)/total*100)):0;
@@ -12590,12 +12789,13 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
         <div style={{...card}}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
             <div style={{fontWeight:700,fontSize:14,color:C.t1}}>👤 Employee Directory</div>
+            <LeaveBalanceExcelButton users={users}/>
           </div>
           <div style={{overflowX:"auto"}}>
             <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:700}}>
               <thead>
                 <tr style={{borderBottom:`2px solid ${C.border}`,background:C.bg}}>
-                  {["Emp ID","Name","Role","Date of Joining","Experience","Date of Birth","Annual Leave","Sick Leave","Casual Leave",""].map(h=>(
+                  {["Emp ID","Name","Role","Date of Joining","Experience","Date of Birth","Casual (12)","Sick (6)","LOP / Late",""].map(h=>(
                     <th key={h} style={{padding:"9px 12px",textAlign:"left",color:C.t3,fontWeight:700,fontSize:11,textTransform:"uppercase",letterSpacing:0.4,whiteSpace:"nowrap"}}>{h}</th>
                   ))}
                 </tr>
@@ -12603,6 +12803,8 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
               <tbody>
                 {employees.map((u,i)=>{
                   const lb=u.leave_balance||{};
+                  const au=ledgers[u.id]||leaveWindow(u.date_of_joining);
+                  const LL2=ledgers[u.id];
                   const exp=yearsAt(u.date_of_joining);
                   return(
                     <tr key={u.id} style={{borderBottom:`1px solid ${C.border}`,background:i%2===0?"transparent":C.bg}}>
@@ -12614,12 +12816,12 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
                         </div>
                       </td>
                       <td style={{padding:"9px 12px",color:C.t2,whiteSpace:"nowrap"}}>{u.role}</td>
-                      <td style={{padding:"9px 12px",color:C.t3,whiteSpace:"nowrap"}}>{fmtDate(u.date_of_joining)}</td>
+                      <td style={{padding:"9px 12px",color:C.t3,whiteSpace:"nowrap"}}>{fmtDate(u.date_of_joining)}{u.date_of_joining&&<div style={{fontSize:10,color:C.t3}} title="Leave balance restarts on this date">leave resets {fmtDate(au.next)}</div>}</td>
                       <td style={{padding:"9px 12px",color:C.t2,whiteSpace:"nowrap",fontWeight:600}}>{exp!=null?exp+" yr"+(exp===1?"":"s"):<span style={{color:C.t3,fontWeight:400}}>-</span>}</td>
                       <td style={{padding:"9px 12px",color:C.t3,whiteSpace:"nowrap"}}>{bdLabel(u.date_of_birth)}</td>
-                      <td style={{padding:"9px 12px",minWidth:110}}><LeaveBar used={lb.annual_used} total={lb.annual}/></td>
-                      <td style={{padding:"9px 12px",minWidth:110}}><LeaveBar used={lb.sick_used} total={lb.sick}/></td>
-                      <td style={{padding:"9px 12px",minWidth:110}}><LeaveBar used={lb.casual_used} total={lb.casual}/></td>
+                      <td style={{padding:"9px 12px",minWidth:110}}><LeaveBar used={LL2?LL2.casualUsed:0} total={LV_CASUAL}/></td>
+                      <td style={{padding:"9px 12px",minWidth:110}}><LeaveBar used={LL2?LL2.sickUsed:0} total={LV_SICK}/></td>
+                      <td style={{padding:"9px 12px",minWidth:110,fontSize:11,color:C.t2}}>{LL2?<><div style={{color:LL2.lopTotal>0?"#ef4444":C.t2,fontWeight:700}}>LOP {LL2.lopTotal} d</div><div>Late {LL2.lateCnt} ({LL2.lateDays} d)</div></>:"-"}</td>
                       <td style={{padding:"9px 12px",whiteSpace:"nowrap"}}>
                         <button onClick={()=>setEditEmp({
                           id:u.id,name:u.name,
@@ -12660,14 +12862,9 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
                   </div>
                 ))}
                 <div style={{fontSize:11,fontWeight:700,color:C.t3,marginBottom:8,textTransform:"uppercase",letterSpacing:0.4}}>Leave Balance</div>
+                <div style={{fontSize:11,color:C.t3,marginBottom:8}}>Every employee gets 12 Casual + 6 Sick leaves per year from the joining date. Used days, late-login deductions and LOP are calculated automatically and restart on the joining anniversary.</div>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:14}}>
                   {[
-                    {label:"Annual Total",key:"lb_annual"},
-                    {label:"Sick Total",key:"lb_sick"},
-                    {label:"Casual Total",key:"lb_casual"},
-                    {label:"Annual Used",key:"lb_annual_used"},
-                    {label:"Sick Used",key:"lb_sick_used"},
-                    {label:"Casual Used",key:"lb_casual_used"},
                   ].map(f=>(
                     <div key={f.key}>
                       <div style={{fontSize:10,fontWeight:600,color:C.t3,marginBottom:3}}>{f.label}</div>
@@ -15662,6 +15859,7 @@ function MyDayView({me,tasks,projects,today,isAdmin,isManager,isTeamLeader,isFin
 // ─── LeavePermissionPage ──────────────────────────────────────────────────────
 function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,today}){
   const canApprove=isManager; // only the Manager approves/rejects leaves and permissions (HR & Finance is view-only)
+  const myLed=useMyLeaveLedger(me);
   const initTab=isAdmin?'overview':'apply';
   const [tab,setTab]=useState(initTab);
   const [records,setRecords]=useState([]);
@@ -15925,8 +16123,9 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
                 <div>
                   <label style={lbl}>Leave Type *</label>
                   <select value={form.leave_type} onChange={e=>setForm(p=>({...p,leave_type:e.target.value}))} style={sel}>
-                    {['Sick Leave','Casual Leave','Earned Leave','Emergency Leave'].map(o=><option key={o}>{o}</option>)}
+                    {['Sick Leave','Casual Leave'].map(o=><option key={o}>{o}</option>)}
                   </select>
+                  <LopNotice led={myLed} type={form.leave_type} date={form.start_date} days={(form.start_date&&form.end_date&&form.end_date>=form.start_date)?calcDays(form.start_date,form.end_date):0}/>
                 </div>
                 <div style={{display:'flex',gap:12}}>
                   <div style={{flex:1}}>
@@ -16131,6 +16330,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
               </select>
               {expPeriod==='custom'&&<><input type="date" value={expStart} onChange={e=>setExpStart(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/><input type="date" value={expEnd} onChange={e=>setExpEnd(e.target.value)} style={{...inp,width:'auto',fontSize:12,padding:'5px 8px'}}/></>}
               <button onClick={()=>{const[s,e]=getExportRange();const filtered=overviewRows.filter(r=>(r.start_date||'')>=s&&(r.start_date||'')<=e);exportExcel(filtered,'Leave & Permission Overview');}} style={{background:C.green,color:'#fff',border:'none',borderRadius:7,padding:'5px 14px',cursor:'pointer',fontWeight:700,fontSize:12,fontFamily:'inherit'}}>⬇ Export Excel</button>
+              {(isAdmin||isManager||isFinance)&&<LeaveBalanceExcelButton users={users}/>}
             </div>
           </div>
           {loading?<div style={{color:C.t3,padding:20}}>Loading…</div>:overviewRows.length===0?<div style={{color:C.t3,padding:20,textAlign:'center'}}>No records found.</div>:(
@@ -18095,6 +18295,7 @@ export default function App(){
             onProjectRestored={(proj,tasks)=>{sp(ps=>[...ps,proj]);st(ts=>[...ts,...tasks]);}}/>
         }{view==="backup"&&isAdmin&&<BackupCenter me={me}/>}
         {view==="dashboard"&&!isClient&&<SpecialDayBanner today={today}/>}
+        {view==="dashboard"&&!isClient&&!isAdmin&&<LeaveBalanceCard me={me}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}
