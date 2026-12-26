@@ -17248,7 +17248,8 @@ export default function App(){
       const dd=t.due_date||t.created_at||"";
       if(!dd)return false;
       const yr=dd.slice(0,4);const mo=dd.slice(5,7);
-      if(yr!==_effectiveYear)return false;
+      // Default view (no year picked): unfinished tasks from ANY year always stay visible
+      if(yr!==_effectiveYear&&!(dashYear==="All"&&!dashYearExplicit&&dashMonth==="All"&&!isTaskDone(t)))return false;
       if(dashMonth!=="All"&&mo!==dashMonth)return false;
     }else if(dashMonth!=="All"){
       const dd=t.due_date||t.created_at||"";
