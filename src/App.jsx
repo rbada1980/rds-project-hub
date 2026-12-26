@@ -475,6 +475,7 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const holdPrevRef=useRef(null); // remembers detailer/checker status while a task is put On Hold
   function computeAutoStatus(ds,cs){
     const dDone=isDone(ds);const cDone=isDone(cs);
+    if(ds==="On Hold"&&cs==="On Hold")return"On Hold"; // both On Hold → task is On Hold (same as the Hold button)
     if(dDone&&cDone)return"Completed";          // Both done → Complete
     if(dDone&&!cDone)return"In Progress";        // Detailer done, checker pending → In Progress
     if(ds==="In Progress")return"In Progress";   // Detailer working
@@ -484,8 +485,9 @@ function TaskForm({initial={},projects,members,clients=[],users=[],onSave,onClos
   const s=k=>v=>sf(p=>{
     const next={...p,[k]:v};
     if(k==="detailer_status"||k==="checker_status"){
-      // Don't override if user manually set On Hold
-      if(p.status!=="On Hold"){
+      // Keep a manual/auto On Hold only while BOTH statuses are still On Hold
+      const _dsN=k==="detailer_status"?v:p.detailer_status,_csN=k==="checker_status"?v:p.checker_status;
+      if(p.status!=="On Hold"||!(_dsN==="On Hold"&&_csN==="On Hold")){
         next.status=computeAutoStatus(k==="detailer_status"?v:p.detailer_status,k==="checker_status"?v:p.checker_status);
       }
     }
