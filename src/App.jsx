@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
+import TrainingPage from "./Training.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -12,8 +13,36 @@ const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 const IS_LOCAL = typeof window!=="undefined" && (window.location.port==="3000" || window.location.port==="8080" || window.location.port==="8443");
 const LOCAL_BASE = IS_LOCAL ? `${typeof window!=="undefined"?window.location.protocol:"https:"}//${typeof window!=="undefined"?window.location.hostname:"192.168.0.159"}:${typeof window!=="undefined"?window.location.port:"8443"}` : "";
 const supabase = IS_LOCAL ? createLocalClient(LOCAL_BASE) : createClient(SUPA_URL, SUPA_KEY);
-const SUPA_SERVICE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh5cGNiaW9sdHVrYWhpcGtxcXpjIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTQzMTM2NSwiZXhwIjoyMDk1MDA3MzY1fQ.AoLxjBk3MR3_qjsCP50xzbyx7cp_kaQlVmN_eP_xuYU";
-const supabaseAdmin = IS_LOCAL ? createLocalClient(LOCAL_BASE) : createClient(SUPA_URL, SUPA_SERVICE_KEY);
+// Admin writes (users / clients) go through the server function /api/admin-db, which holds the secret key.
+// No secret key exists in this file any more.
+function createAdminClient(){
+  return{from:(table)=>{
+    const q={table,action:null,payload:null,filters:[],select:false,single:false};
+    async function run(){
+      let u={};try{u=JSON.parse(localStorage.getItem("rds_user")||"{}");}catch(_){}
+      let j;let ok=false;
+      try{
+        const r=await fetch("/api/admin-db",{method:"POST",headers:{"Content-Type":"application/json","x-user-id":u.id||"","x-user-pass":u.password||""},body:JSON.stringify(q)});
+        ok=r.ok;try{j=await r.json();}catch(_){j={error:{message:"Server error "+r.status}};}
+      }catch(e){return{data:null,error:{message:"Network error: "+e.message}};}
+      if(!ok||(j&&j.error))return{data:null,error:{message:(j&&j.error&&j.error.message)||"Request failed"}};
+      const rows=Array.isArray(j.data)?j.data:[];
+      if(q.single){if(rows.length!==1)return{data:null,error:{message:"No matching record"}};return{data:rows[0],error:null};}
+      return{data:q.select?rows:null,error:null};
+    }
+    const b={
+      insert(p){q.action="insert";q.payload=p;return b;},
+      update(p){q.action="update";q.payload=p;return b;},
+      delete(){q.action="delete";return b;},
+      eq(c,v){q.filters.push([c,v]);return b;},
+      select(){q.select=true;return b;},
+      single(){q.single=true;return b;},
+      then(res,rej){return run().then(res,rej);}
+    };
+    return b;
+  }};
+}
+const supabaseAdmin = IS_LOCAL ? createLocalClient(LOCAL_BASE) : createAdminClient();
 const SUPER_ADMIN = "ramesh";
 // Hardcoded fallback notification emails - used when billing_notify_config is not saved
 const NOTIFY_ADMIN_EMAIL = "ramesh@rdstechserv.com";
@@ -4457,6 +4486,7 @@ function stateToUrl(v,pid,client,projs=[]){
   if(v==='leaves')return'/leaves';
   if(v==='clientinfo')return'/clientinfo';
   if(v==='holidays')return'/holidays';
+  if(v==='training')return'/training';
   if(v==='birthdays')return'/birthdays';
   if(v==='clientprojects'&&client)return`/clients/${encodeURIComponent(client)}`;
   return'/';
@@ -4479,6 +4509,7 @@ function urlToState(path,projs=[]){
   if(path==='/leaves')return{view:'leaves',pid:null,client:null};
   if(path==='/clientinfo')return{view:'clientinfo',pid:null,client:null};
   if(path==='/holidays')return{view:'holidays',pid:null,client:null};
+  if(path==='/training')return{view:'training',pid:null,client:null};
   if(path==='/birthdays')return{view:'birthdays',pid:null,client:null};
   const pm=path.match(/^\/projects\/([^/]+)$/);
   if(pm){
@@ -4511,6 +4542,7 @@ const VIEW_CRUMB_REGISTRY={
   clientinfo:    {label:'📇 All Client Info',       href:'/clientinfo'},
   holidays:      {label:'🎉 Holiday & Birthday Calendar', href:'/holidays'},
   birthdays:     {label:'🎂 Birthdays',             href:'/birthdays'},
+  training:      {label:'🎓 Training for Freshers',  href:'/training'},
   // ↑ ADD NEW PAGES HERE - breadcrumbs will appear automatically
 };
 // ── Breadcrumb ───────────────────────────────────────────────────────────────
@@ -17873,7 +17905,7 @@ export default function App(){
     }
   }
   const kanbanCols=["Not Yet Started","In Progress","Completed","On Hold"];
-  const navs=isClient?[["dashboard","🏠","Dashboard"],["projects","📁","Projects"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["clientinfo","📇","All Client Info"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
+  const navs=isClient?[["dashboard","🏠","Dashboard"],["projects","📁","Projects"],["list","✅","Task List"],["submissions","📬","Submission List"],["billing","💰","Invoices"],["holidays","🎉","Holiday & Birthday Calendar"]]:isAdmin?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["workflows","⚙️","Workflows"],["backup","🛡","Backup & Recovery"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["billing","💰","Billing"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isManager?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["billing","💰","Billing"],["auditlog","🔎","Audit Log"],["recycle","🗑️","Recycle Bin"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"],["training","🎓","Training for Freshers"]]:isTeamLeader?[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["clientfeedback","🏢","Client Feedback"],["analytics","📊","Analytics"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:isFinance?[["dashboard","🏠","Dashboard"],["list","✅","Task List"],["projects","📁","Projects"],["billing","💰","Billing"],["timings","⏱","Timings"],["clientinfo","📇","All Client Info"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]]:[["dashboard","🏠","Dashboard"],["kanban","🗂️","Kanban"],["list","✅","Task List"],["projects","📁","Projects"],["submissions","📬","Submission List"],["timings","⏱","Timings"],["leaves","🗓","Leaves & Permissions"],["holidays","🎉","Holiday & Birthday Calendar"]];
   const sel=(active)=>({display:"flex",alignItems:"center",gap:10,width:"100%",background:active?C.sideActive:"transparent",border:active?`1px solid ${C.sideBorder}`:"1px solid transparent",borderRadius:8,padding:"9px 12px",cursor:"pointer",color:active?C.sideT1:C.sideT2,fontWeight:active?700:500,fontSize:13,textAlign:"left",marginBottom:2,fontFamily:"inherit",transition:"all .15s"});
   return(
     <MobileCtx.Provider value={isMobile}>
@@ -19010,6 +19042,9 @@ export default function App(){
         )}
         {view==="holidays"&&(
           <HolidayCalendarPage me={me}/>
+        )}
+        {view==="training"&&isManager&&(
+          <TrainingPage C={C}/>
         )}
         {view==="clientinfo"&&isFinance&&(
           <ClientInfoPage tasks={tasks} projects={accessibleProjects} clients={clients} today={today} onOpenProject={pid=>navTo('list',pid)}/>
