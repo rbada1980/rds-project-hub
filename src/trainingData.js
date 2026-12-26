@@ -1,5 +1,5 @@
 // Training for Freshers - course content (AutoCAD rebar + Tekla steel)
-// Each lesson: goal, key points, steps, do's, don'ts, correct vs wrong example, practice task, 2 quiz questions.
+// Each lesson: goal, key points, steps, do's, don'ts, correct vs wrong example, practice task.
 // Lesson id doubles as the 3D scene id. Numbers follow usual US practice (ACI 318 / AISC); project documents always win.
 
 export const COURSES = {
@@ -29,10 +29,6 @@ export const COURSES = {
         right: "Footing size taken from the footing schedule on the latest revision.",
         wrong: "Footing size copied from an older sketch because it looked the same.",
         practice: "Pick a finished project. List 5 things the placing drawing shows that the structural drawing does not (bar marks, bend shapes, lap lengths...).",
-        quiz: [
-          { q: "Two documents give different bar spacing. What do you do?", options: ["Pick the one you like", "Follow the newer or higher document and raise an RFI", "Use the closer spacing"], answer: 1, why: "Never pick silently. Ask." },
-          { q: "What does the fabricator get from us?", options: ["Only the structural drawings", "Only the total tons", "Placing drawings and bar lists"], answer: 2, why: "The bar list tells them what to cut and bend." },
-        ],
       },
       {
         id: "a2", title: "Screen, units and layers", time: "25 min",
@@ -53,10 +49,6 @@ export const COURSES = {
         right: "Bars on the REBAR layer, notes on the TEXT layer.",
         wrong: "Everything drawn on layer 0 in one colour.",
         practice: "Draw a line, a circle and a text note. Put each on the correct layer. Freeze one layer, then turn it back on.",
-        quiz: [
-          { q: "Which layer do you use for a rebar line?", options: ["0", "TEXT", "REBAR"], answer: 2, why: "Each item has its own layer so you can show or hide it." },
-          { q: "Which units do US drawings use?", options: ["Feet and inches", "Metres", "Millimetres"], answer: 0, why: "Check UNITS before you start." },
-        ],
       },
       {
         id: "a3", title: "Drawing commands and accuracy", time: "30 min",
@@ -77,10 +69,6 @@ export const COURSES = {
         right: "Line from endpoint to endpoint. Length reads exactly 7'-0\".",
         wrong: "Line clicked near the end. Length reads 6'-11 7/8\".",
         practice: "Draw the footing plan above. Check every length with the LIST command.",
-        quiz: [
-          { q: "What does OFFSET do?", options: ["Moves an object", "Deletes a line", "Copies a line parallel at a set distance"], answer: 2, why: "Perfect for cover lines." },
-          { q: "Which key turns OSNAP on and off?", options: ["F8", "F3", "F1"], answer: 1, why: "F3 is OSNAP. F8 is ORTHO." },
-        ],
       },
       {
         id: "a4", title: "Reading structural drawings", time: "30 min",
@@ -101,10 +89,6 @@ export const COURSES = {
         right: "F2 is 5 ft square in the schedule, so F2 is drawn 5 ft square.",
         wrong: "F2 drawn like F1 because they sit next to each other.",
         practice: "Take a plan with 3 footings. Make a table: mark, size, depth, bars, cover.",
-        quiz: [
-          { q: "Where do you find the size of footing F2?", options: ["Footing schedule", "Title block", "Bar list"], answer: 0, why: "The schedule lists size and bars for each mark." },
-          { q: "You see a revision cloud. What does it mean?", options: ["A drawing error", "That area changed", "Ignore it"], answer: 1, why: "Always check what changed." },
-        ],
       },
       {
         id: "a5", title: "Bar sizes and weights", time: "25 min",
@@ -124,10 +108,6 @@ export const COURSES = {
         right: "10 bars #4 x 10 ft = 100 ft x 0.668 = 66.8 lb.",
         wrong: "Using the #5 weight for a #4 bar.",
         practice: "Find the weight of 12 bars #6 x 14 ft. Show your working.",
-        quiz: [
-          { q: "What is the diameter of a #6 bar?", options: ["6 in", "3/4 in", "1 in"], answer: 1, why: "6 / 8 = 3/4 in." },
-          { q: "Weight of 10 bars #4, each 10 ft long?", options: ["6.68 lb", "100 lb", "66.8 lb"], answer: 2, why: "100 ft x 0.668 = 66.8 lb." },
-        ],
       },
       {
         id: "a6", title: "Cover, hooks and bends", time: "30 min",
@@ -148,10 +128,6 @@ export const COURSES = {
         right: "Cover 3 in against soil, as the notes say.",
         wrong: "Cover 1 1/2 in against soil to fit the bar.",
         practice: "Find the tail length of a 90 degree hook on #4, #5, #6 and #8 bars.",
-        quiz: [
-          { q: "Usual cover for concrete poured against soil?", options: ["3/4 in", "1/2 in", "3 in"], answer: 2, why: "ACI gives 3 in. The project notes win." },
-          { q: "Tail of a 90 degree hook on a #6 bar?", options: ["9 in", "6 in", "12 in"], answer: 0, why: "12 x 3/4 in = 9 in." },
-        ],
       },
       {
         id: "a7", title: "Detailing a footing", time: "40 min",
@@ -172,10 +148,6 @@ export const COURSES = {
         right: "8 #8 dowels, same as the 8 #8 column bars.",
         wrong: "4 #8 dowels under an 8 bar column.",
         practice: "Detail footing F1 from a real project. Ask your Team Leader to check it.",
-        quiz: [
-          { q: "(9) #6 E.W. means:", options: ["9 bars of #6 in each direction", "6 bars of #9", "9 bars in total"], answer: 0, why: "E.W. = each way." },
-          { q: "Footing dowels must match:", options: ["The footing bars", "The tie size", "The column bars above"], answer: 2, why: "The load passes bar to bar." },
-        ],
       },
       {
         id: "a8", title: "Detailing columns", time: "40 min",
@@ -196,10 +168,6 @@ export const COURSES = {
         right: "Ties at 3 in near the ends and 12 in in the middle, as scheduled.",
         wrong: "Ties at 12 in for the full height.",
         practice: "Detail column C1 for one floor with its lap bars.",
-        quiz: [
-          { q: "Where are ties usually closer together?", options: ["Mid-height only", "Near the top and bottom", "Same everywhere"], answer: 1, why: "These zones carry the most stress." },
-          { q: "Where do you find the tie spacing?", options: ["Ask the fabricator", "Guess from other jobs", "Column schedule and notes"], answer: 2, why: "Always from the project documents." },
-        ],
       },
       {
         id: "a9", title: "Beams and walls", time: "40 min",
@@ -220,10 +188,6 @@ export const COURSES = {
         right: "Stirrups at 4 in near supports and 8 in at mid-span, as noted.",
         wrong: "Stirrups at 8 in everywhere.",
         practice: "Detail beam B1 with bars, stirrups and a section at the support.",
-        quiz: [
-          { q: "Where do top bars go in a beam?", options: ["Over the supports", "Only at mid-span", "Nowhere"], answer: 0, why: "The support zone needs top steel." },
-          { q: "Stirrups are closest together:", options: ["At mid-span", "Near the supports", "At random"], answer: 1, why: "The shear is highest there." },
-        ],
       },
       {
         id: "a10", title: "Slabs and openings", time: "40 min",
@@ -244,10 +208,6 @@ export const COURSES = {
         right: "Cut bars replaced by trim bars on each side of the opening.",
         wrong: "Bars simply stopped at the opening.",
         practice: "Detail a 20 ft x 15 ft slab with one 3 ft x 3 ft opening.",
-        quiz: [
-          { q: "A bar is cut by an opening. What do you add?", options: ["Trim bars around the opening", "Nothing", "A thicker slab"], answer: 0, why: "The steel that was cut must be replaced." },
-          { q: "What do chairs do?", options: ["Hold the mats at the right height", "Join two bars", "Mark the cover"], answer: 0, why: "Without them bars sink and lose cover." },
-        ],
       },
       {
         id: "a11", title: "Laps, bar marks and bar lists", time: "40 min",
@@ -268,10 +228,6 @@ export const COURSES = {
         right: "Mark 101 (20 ft) and mark 102 (18 ft) are different bars.",
         wrong: "Both bars called 101 with different lengths.",
         practice: "Make a full bar list for footing F1 and its dowels.",
-        quiz: [
-          { q: "Two bars have the same size but different lengths. Marks?", options: ["The same mark", "Different marks", "No marks"], answer: 1, why: "A mark means exactly one bar." },
-          { q: "Where do lap lengths come from?", options: ["Your memory", "The ironworker", "General notes and schedules"], answer: 2, why: "They depend on bar size and concrete." },
-        ],
       },
       {
         id: "a12", title: "Check and send", time: "30 min",
@@ -292,10 +248,6 @@ export const COURSES = {
         right: "Checked, reviewed, comments closed, then sent.",
         wrong: "Sent first, checked after the fabricator called.",
         practice: "Take your footing drawing from lesson 7. Check it with a full checklist and fix what you find.",
-        quiz: [
-          { q: "When do you send a drawing?", options: ["After your check and a review", "As soon as it is drawn", "After the fabricator asks"], answer: 0, why: "Check first, then send." },
-          { q: "What do you do with comments?", options: ["Fix every one and log it", "Keep the ones you like", "Ignore small ones"], answer: 0, why: "Open comments become site errors." },
-        ],
       },
     ],
   },
@@ -326,10 +278,6 @@ export const COURSES = {
         right: "Change the model, then update the drawing.",
         wrong: "Edit the drawing lines by hand.",
         practice: "Open a finished model. Find a beam in the model, in a drawing and in a report.",
-        quiz: [
-          { q: "Where do Tekla drawings come from?", options: ["The 3D model", "Hand sketches", "Copied files"], answer: 0, why: "One model, many outputs." },
-          { q: "The model is wrong. What do you fix?", options: ["The drawing", "The model", "The report"], answer: 1, why: "Fix the source, then update." },
-        ],
       },
       {
         id: "t2", title: "Grids, levels and views", time: "25 min",
@@ -350,10 +298,6 @@ export const COURSES = {
         right: "Grid A to B = 25 ft, as the drawing shows.",
         wrong: "Grid distances typed from memory.",
         practice: "Create a 3 x 3 grid with two levels. Compare it with the drawing.",
-        quiz: [
-          { q: "Grid lines are used to:", options: ["Colour parts", "Position columns and members", "Print drawings"], answer: 1, why: "Everything is placed from the grid." },
-          { q: "Where do level heights come from?", options: ["The project drawings", "Your guess", "Default values"], answer: 0, why: "Always from the documents." },
-        ],
       },
       {
         id: "t3", title: "Profiles and materials", time: "25 min",
@@ -374,10 +318,6 @@ export const COURSES = {
         right: "W14x90, A992, 20 ft long = 1,800 lb.",
         wrong: "W14x90 with A36 because it was the default.",
         practice: "Model one of each shape: W, HSS, L, C and a plate. Note their weights.",
-        quiz: [
-          { q: "In W14x90, what does 90 mean?", options: ["90 in long", "90 mm wide", "90 lb per foot"], answer: 2, why: "Weight per foot of length." },
-          { q: "Usual grade for W shapes?", options: ["A992", "A36", "A500"], answer: 0, why: "A992 is standard for W shapes." },
-        ],
       },
       {
         id: "t4", title: "Columns and beams", time: "35 min",
@@ -398,10 +338,6 @@ export const COURSES = {
         right: "Beam top at the level shown on the drawing.",
         wrong: "Beam centred on the level, so its top is 4 in too high.",
         practice: "Model a 2-bay frame with four columns and four beams.",
-        quiz: [
-          { q: "What do you model first?", options: ["Bolts", "Columns on the grid", "Drawings"], answer: 1, why: "Everything hangs on the columns." },
-          { q: "A beam looks 4 in too high. What do you check?", options: ["Colour", "Numbering", "Position depth"], answer: 2, why: "Depth setting moves the beam up or down." },
-        ],
       },
       {
         id: "t5", title: "Base plates and anchor rods", time: "35 min",
@@ -422,10 +358,6 @@ export const COURSES = {
         right: "Rod pattern matches the anchor bolt plan.",
         wrong: "Rod pattern copied from another column.",
         practice: "Model a base for column C1 with plate, four rods, nuts and washers.",
-        quiz: [
-          { q: "Why are plate holes bigger than the rods?", options: ["To save steel", "To allow small setting errors", "For paint"], answer: 1, why: "Rods are never perfectly placed." },
-          { q: "Where does the rod layout come from?", options: ["Anchor bolt plan", "Another column", "Your guess"], answer: 0, why: "Wrong rods cannot be fixed easily on site." },
-        ],
       },
       {
         id: "t6", title: "Connections", time: "40 min",
@@ -446,10 +378,6 @@ export const COURSES = {
         right: "Connection settings taken from the schedule.",
         wrong: "Default settings accepted without checking.",
         practice: "Connect two beams to one column with shear tabs. Check bolts and welds.",
-        quiz: [
-          { q: "Most common simple beam connection?", options: ["Shear tab", "Base plate", "Anchor rod"], answer: 0, why: "Plate plus bolts to the beam web." },
-          { q: "Where do connection settings come from?", options: ["Defaults", "The connection schedule", "Memory"], answer: 1, why: "Defaults may be wrong for your job." },
-        ],
       },
       {
         id: "t7", title: "Bolts and welds", time: "35 min",
@@ -470,10 +398,6 @@ export const COURSES = {
         right: "3 bolts at 3 x diameter spacing, edge distance from the table.",
         wrong: "Bolts 1 in from the edge to fit the plate.",
         practice: "Make a plate with 6 bolts in 2 rows. Check spacing and edge distance.",
-        quiz: [
-          { q: "A usual bolt spacing is:", options: ["1 x diameter", "10 x diameter", "3 x diameter"], answer: 2, why: "Too close means the plate can tear." },
-          { q: "A weld made on site is a:", options: ["Shop weld", "Field weld", "Tack weld"], answer: 1, why: "Shop = factory. Field = site." },
-        ],
       },
       {
         id: "t8", title: "Bracing and secondary members", time: "40 min",
@@ -494,10 +418,6 @@ export const COURSES = {
         right: "Brace centre lines meet at one work point.",
         wrong: "Brace ends miss each other, so the connection is off-centre.",
         practice: "Model a braced frame with 4 purlins and gusset plates.",
-        quiz: [
-          { q: "What do braces do?", options: ["Hold the roof sheet", "Resist side loads", "Hold the bolts"], answer: 1, why: "They stop the frame swaying." },
-          { q: "What joins a brace to a beam or column?", options: ["A gusset plate", "Paint", "Concrete"], answer: 0, why: "Gusset plates carry the brace force." },
-        ],
       },
       {
         id: "t9", title: "Numbering", time: "30 min",
@@ -518,10 +438,6 @@ export const COURSES = {
         right: "4 equal beams, all B1.",
         wrong: "4 equal beams with 4 marks because one has an extra hole.",
         practice: "Number a model. Find one case where equal beams got different marks and fix it.",
-        quiz: [
-          { q: "Four identical beams should have:", options: ["Different marks", "No mark", "The same mark"], answer: 2, why: "Same part, same mark." },
-          { q: "After a model change you should:", options: ["Run numbering again", "Do nothing", "Delete the marks"], answer: 0, why: "Marks must match the model." },
-        ],
       },
       {
         id: "t10", title: "Clash check", time: "30 min",
@@ -542,10 +458,6 @@ export const COURSES = {
         right: "Zero clashes before drawings are made.",
         wrong: "Drawings made first, clash found on site.",
         practice: "Run a clash check on a model and fix three clashes.",
-        quiz: [
-          { q: "When should you run a clash check?", options: ["Before drawings", "After the job is finished", "Never"], answer: 0, why: "Cheaper to fix in the model." },
-          { q: "How do you remove a clash?", options: ["Edit the drawing", "Fix the model", "Ignore it"], answer: 1, why: "The model is the source." },
-        ],
       },
       {
         id: "t11", title: "Making drawings", time: "40 min",
@@ -566,10 +478,6 @@ export const COURSES = {
         right: "Drawing from the template, dimensions checked.",
         wrong: "Drawing used as it came, with text on top of text.",
         practice: "Make a GA and an assembly drawing for one beam and clean them up.",
-        quiz: [
-          { q: "Which drawing shows the layout of one floor?", options: ["Single part", "GA drawing", "Bolt list"], answer: 1, why: "GA = general arrangement." },
-          { q: "The model changes. The drawing:", options: ["Stays the same", "Is edited by hand", "Is updated from the model"], answer: 2, why: "Drawings follow the model." },
-        ],
       },
       {
         id: "t12", title: "Reports, NC files and final check", time: "35 min",
@@ -590,10 +498,6 @@ export const COURSES = {
         right: "All checks done, reviewed, then issued.",
         wrong: "NC files made before the clash check.",
         practice: "Run the full final check on a small model and write what you found.",
-        quiz: [
-          { q: "What are NC files for?", options: ["Naming grids", "Machines that cut and drill parts", "Printing drawings"], answer: 1, why: "They drive the CNC machines." },
-          { q: "When do you make NC files?", options: ["Before modelling", "Never", "After the model is checked"], answer: 2, why: "A wrong model gives wrong parts." },
-        ],
       },
     ],
   },

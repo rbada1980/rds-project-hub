@@ -11,7 +11,7 @@ function makeKit(THREE) {
   };
   K.mat = (id, color, o = {}) => {
     const m = new THREE.MeshStandardMaterial(Object.assign({ color, metalness: 0.4, roughness: 0.5 }, o));
-    m.userData.base = { opacity: m.opacity, emissive: m.emissive.clone() };
+    m.userData.base = { opacity: m.opacity, emissive: m.emissive.clone(), color: m.color.clone() };
     parts[id].mats.push(m); return m;
   };
   K.steel = (id, color) => K.mat(id, color, { metalness: 0.65, roughness: 0.42 });
