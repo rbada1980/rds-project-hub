@@ -7582,7 +7582,7 @@ function TaskTabPanel({taskId,projectId,me,isClient,task,activeTimer,timerStart,
       </div>
       <div style={{padding:"4px 0"}}>
         {tab==="timelogs"&&!isHideTimeLogs&&<TaskTimeLogs taskId={taskId} projectId={projectId} me={me} isClient={isClient} task={task} activeTimer={null} timerStart={null} timerPause={null} timerStop={null}/>}
-        {tab==="revisions"&&task?.status==="Completed"&&<TaskRevisions taskId={taskId} me={me} taskStatus={task?.status} onRevisionChange={onRevisionChange} users={users}/>}
+        {tab==="revisions"&&task?.status==="Completed"&&<TaskRevisions taskId={taskId} me={me} taskStatus={task?.status} onRevisionChange={onRevisionChange} users={users} taskTitle={task?.title||""} projectId={task?.project_id||null}/>}
         {tab==="history"&&!isClient&&<TaskHistory taskId={taskId} me={me} historyKey={historyKey}/>}
       </div>
     </div>
@@ -7631,7 +7631,7 @@ function MoveTaskModal({task,projects,onMove,onClose}){
   );
 }
 
-function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
+function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[],taskTitle="",projectId=null}){
   const isClient=me?.role==="Client";
   const isStaff=me?.role==="Admin"||me?.role==="Manager"||me?.role==="Team Leader"||me?.role==="Employee";
   const canAdd=isStaff&&taskStatus!=="On Hold";// Block adding revisions when task is On Hold
@@ -7675,8 +7675,24 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
     setEditId(rev.id);setShowForm(true);
   }
 
+  // Audit log for revisions (create / edit / delete) - shows under the task in the Audit Log
+  const REV_AUD={client_sub_date:"Sub Date",status:"Status",detailer:"Detailer",detailer_status:"Detailer Status",checker:"Checker",checker_status:"Checker Status",hours:"Hours",notes:"Notes"};
+  async function auditRev(revNum,kind,oldObj,newObj){
+    try{
+      const base={actor_id:me?.id||null,actor_name:me?.name||me?.username||"?",actor_role:me?.role||"",entity_type:"task",entity_id:taskId,entity_label:taskTitle||String(taskId),action:"update",project_id:projectId};
+      const rows=[];
+      if(kind==="create")rows.push({...base,field:"Rev "+revNum,old_value:null,new_value:"Added (sub date "+(newObj?.client_sub_date||"-")+")"});
+      else if(kind==="delete")rows.push({...base,field:"Rev "+revNum,old_value:"Sub date "+(oldObj?.client_sub_date||"-"),new_value:"Deleted"});
+      else Object.entries(REV_AUD).forEach(([k,lab])=>{const o=oldObj?.[k]==null?"":String(oldObj[k]);const n=newObj?.[k]==null?"":String(newObj[k]);if(o!==n)rows.push({...base,field:"Rev "+revNum+" "+lab,old_value:o||null,new_value:n||null});});
+      if(!rows.length)return;
+      await supabase.from("audit_logs").insert(rows);
+      if(IS_LOCAL)await fetch(LOCAL_BASE+"/api/audit-logs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rows)}).catch(()=>{});
+    }catch(e){console.warn("rev audit:",e.message);}
+  }
+
   async function deleteRevision(id){
     if(!window.confirm("Delete this revision?"))return;
+    const _delRev=revisions.find(r=>r.id===id);
     try{
       if(IS_LOCAL){
         const r=await fetch(LOCAL_BASE+"/api/task-revisions/"+id,{method:"DELETE"});
@@ -7685,6 +7701,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
         const{error}=await supabase.from("task_revisions").delete().eq("id",id);
         if(error)throw new Error(error.message);
       }
+      if(_delRev)auditRev(_delRev.revision_number,"delete",_delRev,null);
       await load();
       if(onRevisionChange) onRevisionChange(taskId);
     }catch(e){console.error("Revision delete error:",e.message);alert("Delete failed: "+e.message);}
@@ -7703,6 +7720,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
           const{error}=await supabase.from("task_revisions").update({...cleanForm,updated_at:new Date().toISOString()}).eq("id",editId);
           if(error)throw new Error(error.message);
         }
+        {const _r=revisions.find(r=>r.id===editId);auditRev(_r?.revision_number||"","edit",_r,cleanForm);}
       } else {
         // INSERT - calculate next revision_number first
         const revNum=revisions.length+1;
@@ -7713,6 +7731,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[]}){
           const{error}=await supabase.from("task_revisions").insert(payload);
           if(error)throw new Error(error.message);
         }
+        auditRev(revNum,"create",null,cleanForm);
       }
       setShowForm(false);
       await load();
