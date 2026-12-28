@@ -389,23 +389,15 @@ export default function TrainingPage({ C: theme, course: courseProp, onCourse })
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { if (courseProp && courseProp !== courseId) { setCourseId(courseProp); setActive(null); setSelected(null); setCelebrate(false); } }, [courseProp]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stepsDone = lesson.steps.filter((_, i) => checks[lesson.id + ":" + i]).length;
-  const complete = stepsDone === lesson.steps.length;
+  const complete = !!done[lesson.id];
 
   function goTo(i, scroll = true) {
     clearTimeout(timer.current); setCelebrate(false); setActive(null); setSelected(null);
     setIdx(p => ({ ...p, [courseId]: i }));
     if (scroll && topRef.current) topRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  useEffect(() => {
-    if (complete && !done[lesson.id]) {
-      setStore(s => ({ ...s, done: { ...s.done, [lesson.id]: true } }));
-      setCelebrate(true);
-      if (li < course.lessons.length - 1) { clearTimeout(timer.current); timer.current = setTimeout(() => goTo(li + 1), 2200); }
-    }
-  }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markDone = () => setStore(st => (st.done[lesson.id] ? st : { ...st, done: { ...st.done, [lesson.id]: true } }));
 
-  const tickStep = i => setStore(s => ({ ...s, checks: { ...s.checks, [lesson.id + ":" + i]: !s.checks[lesson.id + ":" + i] } }));
   function resetCourse() {
     if (!window.confirm("Clear your progress for the " + course.short + " course?")) return;
     const ids = new Set(course.lessons.map(l => l.id));
@@ -514,10 +506,6 @@ export default function TrainingPage({ C: theme, course: courseProp, onCourse })
             </div>
             <h2 style={{ margin: "10px 0 6px", fontSize: 24, color: C.t1, lineHeight: 1.2 }}>{lesson.title}</h2>
             <div style={{ fontSize: 14, color: C.t2 }}>🎯 {lesson.goal}</div>
-            <div style={{ marginTop: 14 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, fontWeight: 800, color: C.t3, marginBottom: 3 }}><span>STEPS DONE</span><span>{stepsDone}/{lesson.steps.length}</span></div>
-              <div style={{ height: 6, borderRadius: 9, background: C.surface, overflow: "hidden" }}><div style={{ width: (stepsDone / lesson.steps.length) * 100 + "%", height: "100%", background: complete ? C.green : lvl.color, transition: "width .4s" }} /></div>
-            </div>
           </div>
 
           {learn && <Understand C={C} learn={learn} accent={accent} />}
@@ -532,17 +520,13 @@ export default function TrainingPage({ C: theme, course: courseProp, onCourse })
             </div>
           </Block>
 
-          <Block C={C} icon="🛠" title="Do it yourself - tick each step" color={accent}>
-            <div style={{ display: "grid", gap: 6 }}>
-              {lesson.steps.map((s, i) => {
-                const on = !!checks[lesson.id + ":" + i];
-                return (
-                  <label key={i} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 12px", borderRadius: 12, cursor: "pointer", background: on ? C.green + "14" : C.surface, border: "1px solid " + (on ? C.green + "77" : C.border), transition: "all .2s" }}>
-                    <input type="checkbox" checked={on} onChange={() => tickStep(i)} style={{ width: 17, height: 17, accentColor: C.green }} />
-                    <span style={{ fontSize: 14, color: on ? C.t2 : C.t1, textDecoration: on ? "line-through" : "none", lineHeight: 1.5 }}>{s}</span>
-                  </label>
-                );
-              })}
+          <Block C={C} icon="🛠" title="Steps to follow" color={accent}>
+            <div style={{ display: "grid", gap: 8 }}>
+              {lesson.steps.map((st2, i) => (
+                <div key={i} style={{ display: "flex", gap: 10, fontSize: 14, color: C.t1, lineHeight: 1.55 }}>
+                  <span style={{ flex: "0 0 auto", width: 22, height: 22, borderRadius: 7, background: accent + "22", color: accent, fontWeight: 800, fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span><span>{st2}</span>
+                </div>
+              ))}
             </div>
           </Block>
 
@@ -567,20 +551,9 @@ export default function TrainingPage({ C: theme, course: courseProp, onCourse })
             <div style={{ fontSize: 14, color: C.t1, lineHeight: 1.55 }}>{lesson.practice}</div>
           </div>
 
-          <div style={{ ...card, textAlign: "center", borderColor: complete ? C.green : C.border, background: complete ? C.green + "12" : C.card, animation: celebrate ? "trPop .5s ease" : "none" }}>
-            {complete ? (
-              <>
-                <div style={{ fontSize: 34 }}>🎉</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: C.green }}>Lesson {li + 1} complete!</div>
-                <div style={{ fontSize: 13, color: C.t2, margin: "4px 0 12px" }}>{li < course.lessons.length - 1 ? (celebrate ? "Opening the next lesson..." : "Ready for the next one.") : "You finished the " + course.short + " course."}</div>
-              </>
-            ) : (
-              <div style={{ fontSize: 13, color: C.t2 }}>Tick all {lesson.steps.length} steps ({stepsDone}/{lesson.steps.length}). The next lesson opens by itself.</div>
-            )}
-          </div>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, gap: 10 }}>
             <button disabled={li === 0} onClick={() => goTo(li - 1)} style={{ padding: "8px 16px", borderRadius: 999, border: "1px solid " + C.border, background: "transparent", color: C.t2, cursor: li === 0 ? "default" : "pointer", opacity: li === 0 ? 0.4 : 1, fontFamily: "inherit", fontSize: 13, fontWeight: 700 }}>← Previous</button>
-            {li < course.lessons.length - 1 && <button onClick={() => goTo(li + 1)} style={{ padding: "8px 20px", borderRadius: 999, border: "none", background: accent, color: "#0b1020", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Next lesson →</button>}
+            {li < course.lessons.length - 1 ? <button onClick={() => { markDone(); goTo(li + 1); }} style={{ padding: "8px 20px", borderRadius: 999, border: "none", background: accent, color: "#0b1020", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Next lesson →</button> : <button onClick={markDone} style={{ padding: "8px 20px", borderRadius: 999, border: "none", background: complete ? C.green : accent, color: "#0b1020", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{complete ? "✓ Course finished" : "Finish course"}</button>}
           </div>
           <div style={{ fontSize: 10.5, color: C.t3, marginTop: 8 }}>Models are for training only. Project documents always win.</div>
         </div>
