@@ -86,7 +86,6 @@ export const NOTES = {
   a12: Object.assign({}, FOOT, {
     gb: "Why: it ties footings together and carries walls. Check: size and depth in the beam schedule.",
     gbbars: "Why: they carry the beam load. Check: bar count, stirrup spacing and the lap into the footing.",
-    check: "Why: it reminds you to check before you send. Check: dimensions, cover, bar count, marks, notes, revision.",
   }),
   t1: {
     grid: "Why: every part is placed from the grid. Check: the grid matches the drawings.",

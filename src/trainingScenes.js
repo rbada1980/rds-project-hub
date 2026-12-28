@@ -279,14 +279,11 @@ S.a12 = K => {
   footingAssembly(K, 0);
   K.part("gb", "Grade beam", "CONCRETE", "#7aa2ff", "A beam that ties the footing to the next one.", [6, 0, 0]);
   K.part("gbbars", "Beam bars and stirrups", "REBAR", "#f97316", "Checked against the beam schedule.", [6, 1.5, 0]);
-  K.part("check", "Check mark", "FINAL CHECK", "#22c55e", "Everything checked and reviewed before sending.", [0, 3.4, 0]);
   K.glass("gb", 6, 1.8, 1.4, 6.5, 1.1, 0, BLUE, 0.1);
   const mb = K.mat("gbbars", "#f97316"), ms = K.mat("gbbars", "#34d399");
   [-0.35, 0.35].forEach(z => { K.seg("gbbars", [3.6, 0.5, z], [9.3, 0.5, z], 0.06, mb); K.seg("gbbars", [3.6, 1.7, z], [9.3, 1.7, z], 0.06, mb); });
   for (let x = 3.9; x < 9.2; x += 0.5) { const z = 0.5; K.seg("gbbars", [x, 0.4, -z], [x, 0.4, z], 0.03, ms, 8); K.seg("gbbars", [x, 0.4, z], [x, 1.8, z], 0.03, ms, 8); K.seg("gbbars", [x, 1.8, z], [x, 1.8, -z], 0.03, ms, 8); K.seg("gbbars", [x, 1.8, -z], [x, 0.4, -z], 0.03, ms, 8); }
-  const mk = K.mat("check", "#22c55e", { emissive: new K.THREE.Color("#0f7a3a") });
-  K.seg("check", [-0.7, 7.1, 0], [-0.2, 6.6, 0], 0.09, mk); K.seg("check", [-0.2, 6.6, 0], [0.9, 7.9, 0], 0.09, mk);
-  K.info.target.set(2.8, 3.2, 0); K.info.radius = 24;
+  K.info.target.set(2.8, 2.6, 0); K.info.radius = 18;
 };
 
 // ----- Tekla -----

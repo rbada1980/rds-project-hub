@@ -238,7 +238,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             else if (a.side === "R" && a.cx < W / 2 - 50) a.side = "L";
           });
           ["L", "R"].forEach(side => {
-            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); const pe = panelRef.current; let last = side === "L" && S.isFull && pe ? 250 + 40 : 40;
+            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); const pe = panelRef.current; let last = side === "L" && S.isFull && S.selected && pe ? 250 + 40 : 40;
             arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; });
           });
           items.forEach(a => {
@@ -327,9 +327,9 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         {!selPart && !sk.on && <div style={{ fontSize: 11, color: "#7f8fc0" }}>Click a part to expand it and change its colour · Drag to rotate in any direction · Scroll to zoom</div>}
         {sk.on && <div style={{ fontSize: 11, color: "#fbbf24" }}>Sketch is on: drawing on the screen. Turn it off to rotate the model.</div>}
       </div>
-      {isFull && (
+      {isFull && selected && (
         <div ref={panelRef} style={{ position: "absolute", zIndex: 6, left: 14, top: 64, width: 300, height: 250, overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
-          <PartInfo p={partList.find(x => x.id === (selected || active))} color={ovr} dark />
+          <PartInfo p={partList.find(x => x.id === selected)} color={ovr} dark />
         </div>
       )}
     </div>
