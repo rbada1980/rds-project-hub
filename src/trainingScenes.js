@@ -278,13 +278,15 @@ S.a11 = K => {
 
 S.a12 = K => {
   footingAssembly(K, 0);
-  K.part("gb", "Grade beam", "CONCRETE", "#7aa2ff", "A beam that ties the footing to the next one.", [6, 0, 0]);
-  K.part("gbbars", "Beam bars and stirrups", "REBAR", "#f97316", "Checked against the beam schedule.", [6, 1.5, 0]);
-  K.glass("gb", 6, 1.8, 1.4, 6.5, 1.1, 0, BLUE, 0.1);
+  K.part("gb", "Grade beam", "CONCRETE", "#7aa2ff", "A beam that frames into the pier and ties this footing to the next one.", [6, 0, 0]);
+  K.part("gbbars", "Beam bars and stirrups", "REBAR", "#f97316", "Top and bottom bars run into the pier and hook down. Checked against the beam schedule.", [6, 1.5, 0]);
+  K.glass("gb", 8.65, 1.8, 1.4, 5.175, 3.3, 0, BLUE, 0.1);
   const mb = K.mat("gbbars", "#f97316"), ms = K.mat("gbbars", "#34d399");
-  [-0.35, 0.35].forEach(z => { K.seg("gbbars", [3.6, 0.5, z], [9.3, 0.5, z], 0.06, mb); K.seg("gbbars", [3.6, 1.7, z], [9.3, 1.7, z], 0.06, mb); });
-  for (let x = 3.9; x < 9.2; x += 0.5) { const z = 0.5; K.seg("gbbars", [x, 0.4, -z], [x, 0.4, z], 0.03, ms, 8); K.seg("gbbars", [x, 0.4, z], [x, 1.8, z], 0.03, ms, 8); K.seg("gbbars", [x, 1.8, z], [x, 1.8, -z], 0.03, ms, 8); K.seg("gbbars", [x, 1.8, -z], [x, 0.4, -z], 0.03, ms, 8); }
-  K.info.target.set(2.8, 2.6, 0); K.info.radius = 18;
+  [-0.35, 0.35].forEach(z => {
+    [2.6, 4.0].forEach(y => { K.seg("gbbars", [0.4, y, z], [9.3, y, z], 0.06, mb); K.seg("gbbars", [0.4, y, z], [0.4, y === 2.6 ? y + 0.7 : y - 0.7, z], 0.06, mb); });
+  });
+  for (let x = 1.3; x < 9.2; x += 0.5) { const z = 0.5; K.seg("gbbars", [x, 2.5, -z], [x, 2.5, z], 0.03, ms, 8); K.seg("gbbars", [x, 2.5, z], [x, 4.1, z], 0.03, ms, 8); K.seg("gbbars", [x, 4.1, z], [x, 4.1, -z], 0.03, ms, 8); K.seg("gbbars", [x, 4.1, -z], [x, 2.5, -z], 0.03, ms, 8); }
+  K.info.target.set(3.2, 3, 0); K.info.radius = 18;
 };
 
 // ----- Tekla -----

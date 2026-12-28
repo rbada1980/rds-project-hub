@@ -85,8 +85,8 @@ export const NOTES = {
     stag: "Why: if all bars lap in one place the section is weak. Check: stagger laps as the notes ask.",
   },
   a12: Object.assign({}, FOOT, {
-    gb: "Why: it ties footings together and carries walls. Check: size and depth in the beam schedule.",
-    gbbars: "Why: they carry the beam load. Check: bar count, stirrup spacing and the lap into the footing.",
+    gb: "Why: it frames into the pier and ties the footings together. Check: size, depth and the top level in the beam schedule.",
+    gbbars: "Why: they carry the beam load. Check: bar count, stirrup spacing, and that the bars run into the pier with a hook.",
   }),
   t1: {
     grid: "Why: every part is placed from the grid. Check: the grid matches the drawings.",
