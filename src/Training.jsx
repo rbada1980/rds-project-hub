@@ -413,27 +413,25 @@ export default function TrainingPage({ C: theme, course: courseProp, onCourse })
         .tr-node{transition:transform .15s}.tr-node:hover{transform:translateY(-3px)}
       `}</style>
 
-      <div style={{ borderRadius: 22, padding: "22px 26px", marginBottom: 16, border: "1px solid #25306a", background: "radial-gradient(ellipse at 90% 0%, #2a3f94 0%, #0e1536 55%, #080b1e 100%)", position: "relative", overflow: "hidden" }}>
-        <div style={{ position: "absolute", right: -70, top: -90, width: 320, height: 320, borderRadius: "50%", background: "radial-gradient(circle," + accent + "55,transparent 65%)" }} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", position: "relative" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: ".18em", color: "#22d3ee", fontWeight: 800 }}>RDS TECHSERV</div>
-            <h1 style={{ margin: "2px 0 0", fontSize: 32, lineHeight: 1.1, color: "#fff", fontWeight: 800 }}><span style={{ background: "linear-gradient(90deg,#22d3ee,#818cf8)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Training</span></h1>
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {Object.values(COURSES).map(c => {
-              const on = c.id === courseId, n = c.lessons.filter(l => done[l.id]).length, pos = idx[c.id] + 1;
-              return (
-                <button key={c.id} onClick={() => { setCourseId(c.id); onCourse && onCourse(c.id); setActive(null); setSelected(null); setCelebrate(false); }}
-                  style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "10px 16px", minWidth: 210, borderRadius: 14, color: "#fff", border: "1px solid " + (on ? c.color : "#2b3770"), background: on ? c.color + "26" : "#0b1230aa", boxShadow: on ? "0 8px 28px " + c.color + "33" : "none" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 16, fontWeight: 800 }}>{c.short}</span><span style={{ fontSize: 11, color: c.color, fontWeight: 800 }}>Lesson {pos}/{c.lessons.length}</span></div>
-                  <div style={{ fontSize: 11, color: "#9fb0e6", marginBottom: 6 }}>{c.tagline}</div>
-                  <div style={{ height: 5, borderRadius: 9, background: "#ffffff1f", overflow: "hidden" }}><div style={{ width: (pos / c.lessons.length) * 100 + "%", height: "100%", background: c.color, transition: "width .5s" }} /></div>
-                  <div style={{ fontSize: 10, color: "#9fb0e6", marginTop: 4 }}>✓ {n} completed</div>
-                </button>
-              );
-            })}
-          </div>
+      <div style={{ borderRadius: 20, padding: "16px 20px 14px", marginBottom: 16, border: "1px solid #25306a", background: "radial-gradient(ellipse at 90% 0%, #2a3f94 0%, #0e1536 55%, #080b1e 100%)", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", right: -70, top: -90, width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle," + accent + "44,transparent 65%)", pointerEvents: "none" }} />
+        <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap", position: "relative", marginBottom: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.1, fontWeight: 800 }}><span style={{ background: "linear-gradient(90deg,#22d3ee,#818cf8)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Training</span></h1>
+          <span style={{ fontSize: 10, letterSpacing: ".18em", color: "#22d3ee", fontWeight: 800 }}>RDS TECHSERV</span>
+          <span style={{ fontSize: 12, color: "#9fb0e6" }}>{course.tagline}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, position: "relative" }}>
+          {Object.values(COURSES).map(c => {
+            const on = c.id === courseId, n = c.lessons.filter(l => done[l.id]).length, pos = idx[c.id] + 1;
+            return (
+              <button key={c.id} onClick={() => { setCourseId(c.id); onCourse && onCourse(c.id); setActive(null); setSelected(null); setCelebrate(false); }}
+                style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "8px 12px", borderRadius: 12, color: "#fff", border: "1px solid " + (on ? c.color : "#2b3770"), borderBottom: "3px solid " + (on ? c.color : "#2b3770"), background: on ? c.color + "26" : "#0b1230aa", boxShadow: on ? "0 6px 20px " + c.color + "33" : "none" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}><span style={{ fontSize: 14, fontWeight: 800 }}>{c.short}</span><span style={{ fontSize: 10, color: c.color, fontWeight: 800 }}>{pos}/{c.lessons.length}</span></div>
+                <div style={{ height: 4, borderRadius: 9, background: "#ffffff1f", overflow: "hidden", margin: "6px 0 3px" }}><div style={{ width: (pos / c.lessons.length) * 100 + "%", height: "100%", background: c.color, transition: "width .5s" }} /></div>
+                <div style={{ fontSize: 10, color: "#9fb0e6" }}>✓ {n} completed</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
