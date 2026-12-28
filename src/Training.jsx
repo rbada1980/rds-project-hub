@@ -421,13 +421,14 @@ export default function TrainingPage({ C: theme }) {
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {Object.values(COURSES).map(c => {
-              const on = c.id === courseId, n = c.lessons.filter(l => done[l.id]).length;
+              const on = c.id === courseId, n = c.lessons.filter(l => done[l.id]).length, pos = idx[c.id] + 1;
               return (
                 <button key={c.id} onClick={() => { setCourseId(c.id); setActive(null); setSelected(null); setCelebrate(false); }}
                   style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "10px 16px", minWidth: 210, borderRadius: 14, color: "#fff", border: "1px solid " + (on ? c.color : "#2b3770"), background: on ? c.color + "26" : "#0b1230aa", boxShadow: on ? "0 8px 28px " + c.color + "33" : "none" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 16, fontWeight: 800 }}>{c.short}</span><span style={{ fontSize: 11, color: c.color, fontWeight: 800 }}>{n}/{c.lessons.length}</span></div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 16, fontWeight: 800 }}>{c.short}</span><span style={{ fontSize: 11, color: c.color, fontWeight: 800 }}>Lesson {pos}/{c.lessons.length}</span></div>
                   <div style={{ fontSize: 11, color: "#9fb0e6", marginBottom: 6 }}>{c.tagline}</div>
-                  <div style={{ height: 5, borderRadius: 9, background: "#ffffff1f", overflow: "hidden" }}><div style={{ width: (n / c.lessons.length) * 100 + "%", height: "100%", background: c.color, transition: "width .5s" }} /></div>
+                  <div style={{ height: 5, borderRadius: 9, background: "#ffffff1f", overflow: "hidden" }}><div style={{ width: (pos / c.lessons.length) * 100 + "%", height: "100%", background: c.color, transition: "width .5s" }} /></div>
+                  <div style={{ fontSize: 10, color: "#9fb0e6", marginTop: 4 }}>✓ {n} completed</div>
                 </button>
               );
             })}
