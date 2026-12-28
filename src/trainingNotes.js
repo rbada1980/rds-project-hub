@@ -74,6 +74,7 @@ export const NOTES = {
     lapA: "Why: the first bar of the splice. Check: the bar size and mark.",
     lapB: "Why: the second bar overlaps the first so the load passes across. Check: it is the same size as bar A.",
     dim: "Why: the lap length gives the overlap needed. Check: take it from the notes, never guess.",
+    cbar: "Why: these bars are spliced without a long lap. Check: both bars are the same size and sit fully inside the coupler.",
     cpl: "Why: a coupler joins bars end to end without a long lap. Check: use only if the drawings show it.",
     stag: "Why: if all bars lap in one place the section is weak. Check: stagger laps as the notes ask.",
   },

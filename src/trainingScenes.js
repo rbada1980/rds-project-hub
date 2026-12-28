@@ -261,11 +261,12 @@ S.a11 = K => {
   K.part("lapB", "Bar B", "REBAR", "#fbbf24", "Second bar. It overlaps bar A by the lap length.", [0, -0.2, 0]);
   K.part("dim", "Lap length", "DIMENSION", "#22c55e", "From the notes. Do not guess it.", [0, 1.6, 0]);
   K.part("cpl", "Mechanical coupler", "ALTERNATIVE", "#22d3ee", "Joins two bars end to end. Use only when the drawings show it.", [0, 0, 1.5]);
+  K.part("cbar", "Bars joined by the coupler", "REBAR", "#fb923c", "Two bars that meet end to end inside the coupler.", [0, 0, 1.5]);
   K.part("stag", "Staggered laps", "GOOD PRACTICE", "#a78bfa", "Laps in different places so not all bars splice at one section.", [0, 0, -1.5]);
   const mA = K.mat("lapA", "#f97316"), mB = K.mat("lapB", "#fbbf24"), mD = K.mat("dim", "#22c55e"), mC = K.steel("cpl", "#22d3ee"), mS = K.mat("stag", "#a78bfa");
   K.seg("lapA", [-6, 0.5, 0], [1.6, 0.5, 0], 0.07, mA); K.seg("lapB", [-1.6, 0.8, 0], [6, 0.8, 0], 0.07, mB);
   K.dim("dim", [-1.6, 1.4, 0], [1.6, 1.4, 0], mD);
-  K.seg("cpl", [-6, 0.6, 3], [-0.3, 0.6, 3], 0.07, mA); K.seg("cpl", [0.3, 0.6, 3], [6, 0.6, 3], 0.07, mB); K.cyl("cpl", 0.14, 0.9, 0, 0.6, 3, mC, 16, "z");
+  const mCb = K.mat("cbar", "#fb923c"); K.seg("cbar", [-6, 0.6, 3], [-0.3, 0.6, 3], 0.07, mCb); K.seg("cbar", [0.3, 0.6, 3], [6, 0.6, 3], 0.07, mCb); K.cyl("cpl", 0.14, 0.9, 0, 0.6, 3, mC, 16, "z");
   [[-3, 0], [-1.5, 0.5], [0, 1]].forEach(([s, k]) => { const z = -2.6 - k * 0.5; K.seg("stag", [-6, 0.5, z], [s + 1.4, 0.5, z], 0.06, mS); K.seg("stag", [s - 1.4 + 1.4, 0.7, z], [6, 0.7, z], 0.06, mS); });
   K.info.target.set(0, 0.8, 0); K.info.radius = 15;
 };
