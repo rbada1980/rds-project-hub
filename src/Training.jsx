@@ -31,13 +31,14 @@ const COLORS = {}; // sceneId -> { partId: "#hex" } colour picked by the user (k
 const NS = "http://www.w3.org/2000/svg";
 
 // ───────────────────────── 3D viewer ─────────────────────────
-function Viewer3D({ sceneId, accent, title, partList, active, setActive, selected, setSelected, onParts, onColor, height }) {
+function Viewer3D({ sceneId, accent, title, partList, active, setActive, selected, setSelected, onParts, onColor, onFull, height }) {
   const panelRef = useRef(null), wrapRef = useRef(null), hostRef = useRef(null), canvasRef = useRef(null), labelRef = useRef(null), svgRef = useRef(null);
   const st = useRef({}), api = useRef({});
   const [err, setErr] = useState(""), [ready, setReady] = useState(false);
   const [exploded, setExploded] = useState(false), [auto, setAuto] = useState(true), [resetKey, setResetKey] = useState(0), [notes, setNotes] = useState(true);
   const [full, setFull] = useState(false), [cssFull, setCssFull] = useState(false), [, bump] = useState(0);
   const isFull = full || cssFull, sk = useSketch();
+  useEffect(() => { onFull && onFull(isFull ? wrapRef.current : null); return () => { onFull && onFull(null); }; }, [isFull]); // eslint-disable-line react-hooks/exhaustive-deps
   Object.assign(st.current, { active, selected, exploded, auto, resetKey, notes, leftPad: 12, isFull, setActive, setSelected });
 
   useEffect(() => {
@@ -362,7 +363,7 @@ export default function TrainingPage({ C: theme }) {
   const [store, setStore] = useState(() => { const s = loadStore(); return { done: s.done || {}, checks: s.checks || {} }; });
   const [active, setActive] = useState(null), [selected, setSelected] = useState(null);
   const [partList, setPartList] = useState([]);
-  const [celebrate, setCelebrate] = useState(false), [, setCtick] = useState(0), [tabs, setTabs] = useState({});
+  const [celebrate, setCelebrate] = useState(false), [, setCtick] = useState(0), [tabs, setTabs] = useState({}), [fsEl, setFsEl] = useState(null);
   const topRef = useRef(null), timer = useRef(null);
   const course = COURSES[courseId], li = idx[courseId], lesson = course.lessons[li], accent = course.color, lvl = levelOf(li);
   const { done, checks } = store;
@@ -402,7 +403,7 @@ export default function TrainingPage({ C: theme }) {
 
   return (
     <div ref={topRef} style={{ maxWidth: 1320, margin: "0 auto", paddingBottom: 40 }}>
-      <CalcFloat C={C} accent={accent} />
+      <CalcFloat accent={accent} portalTo={fsEl} />
       <style>{`
         @keyframes trFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         @keyframes trPop{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
@@ -471,7 +472,7 @@ export default function TrainingPage({ C: theme }) {
           )}
           {tab === "3d" && (<>
           <Viewer3D key={lesson.id} sceneId={lesson.id} accent={accent} title={"Lesson " + (li + 1) + " model"} partList={partList}
-            active={active} setActive={setActive} selected={selected} setSelected={setSelected} onParts={setPartList} onColor={() => setCtick(t => t + 1)} height={470} />
+            active={active} setActive={setActive} selected={selected} setSelected={setSelected} onParts={setPartList} onColor={() => setCtick(t => t + 1)} onFull={setFsEl} height={470} />
           <div style={{ ...card, marginTop: 12, padding: 14 }}>
             <div style={{ fontSize: 10.5, letterSpacing: ".1em", fontWeight: 800, color: C.t3, marginBottom: 8 }}>PARTS IN THIS MODEL (CLICK TO EXPAND)</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
