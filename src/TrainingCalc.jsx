@@ -69,7 +69,7 @@ export default function CalcFloat({ accent, portalTo }) {
   const [open, setOpen] = useState(false), [mini, setMini] = useState(false), [showHist, setShowHist] = useState(false);
   const [exp, setExp] = useState(""), [deg, setDeg] = useState(true);
   const [ans, setAns] = useState(0), [shown, setShown] = useState(null), [mem, setMem] = useState(0), [hist, setHist] = useState([]), [info, setInfo] = useState("");
-  const [pos, setPos] = useState(null), [scale, setScale] = useState(1), [vw, setVw] = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
+  const [pos, setPos] = useState(null), [scale, setScale] = useState(1), [userScale, setUserScale] = useState(1), [vw, setVw] = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
   const drag = useRef(null), boxRef = useRef(null);
   useEffect(() => { const f = () => setVw(window.innerWidth); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   useEffect(() => { if (open && boxRef.current) boxRef.current.focus(); }, [open, portalTo]);
@@ -78,13 +78,13 @@ export default function CalcFloat({ accent, portalTo }) {
   useLayoutEffect(() => {
     if (!open || !boxRef.current) return;
     const el = boxRef.current, h = el.offsetHeight, w = PW, vh = window.innerHeight, ww = window.innerWidth;
-    const sc = Math.max(0.55, Math.min(1, (vh - 24) / h, (ww - 16) / w)); setScale(sc);
+    const sc = Math.max(0.5, Math.min(userScale, (vh - 24) / h, (ww - 16) / w)); setScale(sc);
     setPos(p => {
       const W = w * sc, H = h * sc;
       if (!p) return { x: Math.max(8, ww - W - 16), y: Math.max(8, vh - H - 78) };
       return { x: Math.min(Math.max(8, p.x), Math.max(8, ww - W - 8)), y: Math.min(Math.max(8, p.y), Math.max(8, vh - H - 8)) };
     });
-  }, [open, mini, showHist, hist.length, info, vw, portalTo]);
+  }, [open, mini, showHist, hist.length, info, vw, portalTo, userScale]);
 
   const live = exp && shown === null ? safeEval(exp, deg, ans) : null;
   const out = shown !== null ? shown : live;
@@ -122,6 +122,11 @@ export default function CalcFloat({ accent, portalTo }) {
     void H;
   };
   const endDrag = () => { drag.current = null; };
+  const grip = useRef(false);
+  const gripDown = e => { e.stopPropagation(); grip.current = true; e.currentTarget.setPointerCapture(e.pointerId); };
+  const gripMove = e => { if (!grip.current) return; const r = boxRef.current.getBoundingClientRect(); setUserScale(Math.min(2, Math.max(0.6, (e.clientX - r.left) / PW))); };
+  const gripUp = () => { grip.current = false; };
+  const zoom = d => setUserScale(v => Math.min(2, Math.max(0.6, Math.round((v + d) * 10) / 10)));
 
   const K = {
     num: { bg: "linear-gradient(180deg,#38437a,#2a3366)", fg: "#fff" }, op: { bg: "linear-gradient(180deg,#5a6bd0,#4553b0)", fg: "#fff" },
@@ -157,9 +162,11 @@ export default function CalcFloat({ accent, portalTo }) {
           <div onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
             style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 10px 9px 12px", cursor: "grab", background: "linear-gradient(90deg,#0b1230,#15204a)", borderBottom: "1px solid #25306a", userSelect: "none", touchAction: "none" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8, color: "#fff", fontWeight: 800, fontSize: 13 }}>
-              <span style={{ color: "#7f8fc0", letterSpacing: 1 }}>⠿</span><CalcIcon size={17} color={accent} /> Engineering Calculator
+              <span style={{ color: "#7f8fc0", letterSpacing: 1 }}>⠿</span><CalcIcon size={17} color={accent} /> Calculator
             </span>
             <span style={{ display: "flex", gap: 4 }}>
+              <button title="Smaller" onClick={() => zoom(-0.1)} style={{ background: "#ffffff14", border: "none", color: "#cbd5e1", borderRadius: 8, width: 26, height: 26, cursor: "pointer", fontSize: 11, fontWeight: 800 }}>A−</button>
+              <button title="Bigger" onClick={() => zoom(0.1)} style={{ background: "#ffffff14", border: "none", color: "#cbd5e1", borderRadius: 8, width: 26, height: 26, cursor: "pointer", fontSize: 13, fontWeight: 800 }}>A+</button>
               <button title="History" onClick={() => setShowHist(v => !v)} style={{ background: showHist ? accent : "#ffffff14", border: "none", color: showHist ? "#0b1020" : "#cbd5e1", borderRadius: 8, width: 26, height: 26, cursor: "pointer", fontSize: 13 }}>🕘</button>
               <button title={mini ? "Expand" : "Minimise"} onClick={() => setMini(v => !v)} style={{ background: "#ffffff14", border: "none", color: "#cbd5e1", borderRadius: 8, width: 26, height: 26, cursor: "pointer", fontSize: 15, lineHeight: 1 }}>{mini ? "▢" : "–"}</button>
               <button title="Close" onClick={() => setOpen(false)} style={{ background: "#ffffff14", border: "none", color: "#fca5a5", borderRadius: 8, width: 26, height: 26, cursor: "pointer", fontSize: 14, lineHeight: 1 }}>✕</button>
@@ -175,6 +182,10 @@ export default function CalcFloat({ accent, portalTo }) {
               {info && <div style={{ marginTop: 6, fontSize: 12, color: "#fde68a", fontWeight: 700, textAlign: "center" }}>{info}</div>}
               {showHist && (
                 <div style={{ marginTop: 8, padding: "6px 8px", borderRadius: 10, background: "#0b1230", border: "1px solid #25306a" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <span style={{ fontSize: 10, letterSpacing: ".1em", fontWeight: 800, color: "#7f8fc0" }}>HISTORY</span>
+                    <button onClick={() => setHist([])} disabled={!hist.length} style={{ background: "#7f1d1d", border: "none", color: "#fecaca", borderRadius: 8, padding: "3px 10px", fontSize: 11, fontWeight: 800, cursor: hist.length ? "pointer" : "default", opacity: hist.length ? 1 : 0.4, fontFamily: "inherit" }}>🗑 Clear history</button>
+                  </div>
                   {hist.length === 0 && <div style={{ fontSize: 12, color: "#7f8fc0" }}>No calculations yet.</div>}
                   {hist.map((h, i) => (
                     <div key={i} onClick={() => { setExp(fmt(h.v)); setShown(null); }} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#cbd5e1", cursor: "pointer", padding: "2px 0" }}>
@@ -193,6 +204,8 @@ export default function CalcFloat({ accent, portalTo }) {
               <button onClick={() => conv("ft")} className="cc-k" style={{ marginTop: 8, width: "100%", height: 32, borderRadius: 10, border: "1px solid #ffffff1f", background: K.mem.bg, color: "#86efac", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 3px 0 #00000066" }}>decimal ft → ft-in (7.5 = 7'-6")</button>
             </div>
           )}
+          <div title="Drag to resize" onPointerDown={gripDown} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={gripUp}
+            style={{ position: "absolute", right: 0, bottom: 0, width: 22, height: 22, cursor: "nwse-resize", touchAction: "none", background: "linear-gradient(135deg,transparent 50%," + accent + "cc 50%)", borderBottomRightRadius: 20 }} />
         </div>
       )}
     </>
