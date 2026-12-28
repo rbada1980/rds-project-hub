@@ -1,6 +1,7 @@
 // Training for Freshers - course content (AutoCAD rebar + Tekla steel)
 // Each lesson: goal, key points, steps, do's, don'ts, correct vs wrong example, practice task.
 // Lesson id doubles as the 3D scene id. Numbers follow usual US practice (ACI 318 / AISC); project documents always win.
+import { COURSES2 } from "./trainingData2.js";
 
 export const COURSES = {
   autocad: {
@@ -502,3 +503,5 @@ export const COURSES = {
     ],
   },
 };
+
+Object.assign(COURSES, COURSES2);

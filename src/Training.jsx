@@ -359,7 +359,7 @@ function PartInfo({ p, color, dark, C }) {
 export default function TrainingPage({ C: theme, course: courseProp, onCourse }) {
   const C = theme || { bg: "#0f1424", card: "#171d33", surface: "#1d2540", border: "#2a3358", t1: "#f1f5f9", t2: "#cbd5e1", t3: "#8b97b8", accent: "#f97316", green: "#22c55e", red: "#ef4444" };
   const [courseId, setCourseId] = useState(courseProp || "autocad");
-  const [idx, setIdx] = useState({ autocad: 0, tekla: 0 });
+  const [idx, setIdx] = useState({ autocad: 0, tekla: 0, precast: 0, bim: 0, mep: 0 });
   const [store, setStore] = useState(() => { const s = loadStore(); return { done: s.done || {}, checks: s.checks || {} }; });
   const [active, setActive] = useState(null), [selected, setSelected] = useState(null);
   const [partList, setPartList] = useState([]);

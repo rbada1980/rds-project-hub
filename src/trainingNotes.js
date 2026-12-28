@@ -1,4 +1,5 @@
 // Extra explanation for every 3D part: why it matters and what to check. Key = lesson id, then part id.
+import { NOTES2 } from "./trainingScenes2.js";
 const FOOT = {
   conc: "Why: it is the base that carries the column load into the soil. Check: size and depth in the footing schedule, and cover from every face.",
   pier: "Why: it passes the column load down into the footing. Check: its size, and that the footing dowels fit inside it.",
@@ -169,3 +170,5 @@ export const NOTES = {
     brace: "Why: it makes the frame stable. Check: gusset plates at both ends.",
   },
 };
+
+Object.assign(NOTES, NOTES2);

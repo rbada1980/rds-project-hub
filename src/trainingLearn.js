@@ -1,4 +1,5 @@
 // Beginner material for lessons 1-4 of each course (flowchart, words, plain explanations) and the Elements cards.
+import { LEARN2, ELEMENTS2 } from "./trainingLearn2.js";
 export const LEARN = {
   a1: {
     explain: [
@@ -183,3 +184,6 @@ export const ELEMENTS = {
     { k: "weld", n: "Weld", c: "#ef4444", what: "Metal melted to join two parts.", does: "Joins parts permanently.", extra: ["Tekla", "Set size and mark shop or field."], look: "Weld symbol on the drawing." },
   ],
 };
+
+Object.assign(LEARN, LEARN2);
+Object.assign(ELEMENTS, ELEMENTS2);

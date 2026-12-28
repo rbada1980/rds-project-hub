@@ -4509,7 +4509,7 @@ function urlToState(path,projs=[]){
   if(path==='/leaves')return{view:'leaves',pid:null,client:null};
   if(path==='/clientinfo')return{view:'clientinfo',pid:null,client:null};
   if(path==='/holidays')return{view:'holidays',pid:null,client:null};
-  const tm=path.match(/^\/training(?:\/(autocad|tekla))?\/?$/);
+  const tm=path.match(/^\/training(?:\/(autocad|tekla|precast|bim|mep))?\/?$/);
   if(tm)return{view:'training',pid:null,client:null,course:tm[1]||null};
   if(path==='/birthdays')return{view:'birthdays',pid:null,client:null};
   const pm=path.match(/^\/projects\/([^/]+)$/);
@@ -17364,7 +17364,7 @@ export default function App(){
       const v=s?.view||'dashboard';
       prevViewRef.current=v;
       sv(v);sap(s?.pid||null);sac(s?.client||null);
-      if(v==='training'){const tm=window.location.pathname.match(/^\/training\/(autocad|tekla)/);if(tm)setTrainCourse(tm[1]);}
+      if(v==='training'){const tm=window.location.pathname.match(/^\/training\/(autocad|tekla|precast|bim|mep)/);if(tm)setTrainCourse(tm[1]);}
       if(v==='dashboard'){sst('');sfs('All');sfa('All');sfc('All');sfp('All');}
     }
     window.addEventListener('popstate',onPop);
@@ -17980,7 +17980,7 @@ export default function App(){
                   </a>
                   {trainOpen&&(
                     <div style={{margin:"0 0 4px 14px",paddingLeft:10,borderLeft:`2px solid ${C.sideBorder}`}}>
-                      {[["autocad","📐","AutoCAD","#f97316"],["tekla","🏗","Tekla","#22d3ee"]].map(([ck,ci,cl,cc])=>{
+                      {[["autocad","📐","AutoCAD","#f97316"],["tekla","🏗","Tekla","#22d3ee"],["precast","🧱","Precast","#a78bfa"],["bim","🏢","BIM","#f472b6"],["mep","🔧","MEP","#facc15"]].map(([ck,ci,cl,cc])=>{
                         const on=tActive&&trainCourse===ck;
                         return(
                           <a key={ck} href={stateToUrl(k,null,null,projects,ck)} onClick={e=>{e.preventDefault();if(view!=="training"){setTrainCourse(ck);navTo("training",null);}else pickTrainCourse(ck);if(isMobile)setSO(false);}}

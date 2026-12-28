@@ -1,5 +1,6 @@
 // 3D scenes for Training (one scene per lesson). Units: 1 unit = 1 ft (visual only, not for fabrication).
 // buildScene(THREE, id) -> { root, parts, pickables, target, radius, groundY }
+import register2 from "./trainingScenes2.js";
 
 function makeKit(THREE) {
   const V = THREE.Vector3, root = new THREE.Group(), parts = {}, pickables = [], up = new V(0, 1, 0);
@@ -450,6 +451,8 @@ S.t12 = K => {
   K.seg("brace", [-3.6, 0.4, 0.4], [3.6, 5.0, 0.4], 0.07, K.steel("brace", "#a78bfa"), 4);
   K.info.target.set(0, 2.8, 0); K.info.radius = 21;
 };
+
+register2(S);
 
 export function buildScene(THREE, id) {
   const K = makeKit(THREE);
