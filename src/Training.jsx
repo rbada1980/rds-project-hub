@@ -176,12 +176,16 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             if (!m0) { a.g.style.display = "none"; return; }
             // fixed anchor = centre of the biggest mesh of the part (stable, always on the part)
             m0.getWorldPosition(cc); const pt = cc;
-            tmp.copy(pt).sub(camera.position); const dist = tmp.length();
-            ray.set(camera.position, tmp.normalize());
-            const hit = ray.intersectObjects(model.pickables, false).find(h => h.object.userData.partId === p.id || !h.object.material.userData.bt);
-            const vis = !hit || hit.object.userData.partId === p.id || hit.distance > dist - 0.05;
-            a.vs = (a.vs === undefined ? (vis ? 1 : 0) : a.vs) + ((vis ? 1 : 0) - (a.vs === undefined ? (vis ? 1 : 0) : a.vs)) * 0.15; // smooth, no blinking
-            const vis2 = a.vs > 0.5;
+            let vis = false; // visible if any of the part's main pieces can be seen from the camera
+            for (const m of p._cand) {
+              m.getWorldPosition(sz); tmp.copy(sz).sub(camera.position); const dist = tmp.length();
+              ray.set(camera.position, tmp.normalize());
+              const hit = ray.intersectObjects(model.pickables, false).find(h => h.object.userData.partId === p.id || !h.object.material.userData.bt);
+              if (!hit || hit.object.userData.partId === p.id || hit.distance > dist - 0.05) { vis = true; break; }
+            }
+            a.vs = (a.vs === undefined ? (vis ? 1 : 0) : a.vs) + ((vis ? 1 : 0) - (a.vs === undefined ? (vis ? 1 : 0) : a.vs)) * 0.08; // smooth, no blinking
+            if (a.v2 === undefined) a.v2 = a.vs > 0.5; else if (a.v2 && a.vs < 0.25) a.v2 = false; else if (!a.v2 && a.vs > 0.75) a.v2 = true; // hysteresis
+            const vis2 = a.v2;
             tmp.copy(pt).project(camera);
             if (tmp.z > 1) { a.g.style.display = "none"; return; }
             a.vis = vis2; a.g.style.display = ""; a.cx = (tmp.x * 0.5 + 0.5) * W; a.cy = (-tmp.y * 0.5 + 0.5) * H; items.push(a);
