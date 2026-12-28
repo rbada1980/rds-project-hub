@@ -74,6 +74,12 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
       const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tmp = new THREE.Vector3(), bx = new THREE.Box3(), cc = new THREE.Vector3(), sz = new THREE.Vector3();
       // rest centre and size of every part (used for focus)
       plist.forEach(p => { p.group.position.set(0, 0, 0); bx.setFromObject(p.group); p._c = bx.getCenter(new THREE.Vector3()); p._d = bx.getSize(new THREE.Vector3()).length(); p._k = 0; p._hex = undefined; });
+      // candidate anchor meshes per part (biggest first) so dots/arrows always land on real geometry
+      plist.forEach(p => {
+        const arr = [];
+        p.group.traverse(o => { if (o.isMesh) { bx.setFromObject(o); arr.push({ o, v: bx.getSize(new THREE.Vector3()).toArray().reduce((a, b) => a * Math.max(b, 0.02), 1) }); } });
+        arr.sort((a, b) => b.v - a.v); p._cand = arr.slice(0, 4).map(x => x.o);
+      });
       const view = { theta: 0.9, phi: 1.12, radius: model.radius, tTheta: 0.9, tPhi: 1.12, tRadius: model.radius, drag: false, moved: 0, lx: 0, ly: 0, spin: 0, tg: model.target.clone() };
       let lastReset = st.current.resetKey, hoverId = null;
       api.current.setView = (th, ph) => {
@@ -87,10 +93,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
       svg.innerHTML = "";
       const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
       const ann = plist.map((p, i) => {
-        const g = mk("g", {}), style = i % 3;
-        const shape = style === 0 ? mk("ellipse", { fill: "none", "stroke-dasharray": "7 4", "stroke-linecap": "round" })
-          : style === 1 ? mk("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
-          : mk("circle", { fill: "none", "stroke-dasharray": "1 7", "stroke-linecap": "round" });
+        const g = mk("g", {});
         const leader = mk("path", { fill: "none", "stroke-linecap": "round" }), arrow = mk("polygon", {}), dot = mk("circle", { r: 5, stroke: "#fff", "stroke-width": 1.5 });
         const lab = mk("g", { style: "cursor:pointer;pointer-events:auto" });
         const bg = mk("rect", { height: 24, rx: 12, fill: "#0b1230", "fill-opacity": 0.92, "stroke-width": 1.5 });
@@ -100,8 +103,8 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         lab.append(bg, badge, num, txt);
         lab.addEventListener("click", ev => { ev.stopPropagation(); st.current.setSelected(st.current.selected === p.id ? null : p.id); });
         lab.addEventListener("mouseenter", () => st.current.setActive(p.id)); lab.addEventListener("mouseleave", () => st.current.setActive(null));
-        g.append(shape, leader, arrow, dot, lab); svg.appendChild(g);
-        return { p, i, style, g, shape, leader, arrow, dot, lab, bg, badge, lw: Math.min(230, p.name.length * 6.6 + 42) };
+        g.append(leader, arrow, dot, lab); svg.appendChild(g);
+        return { p, i, g, leader, arrow, dot, lab, bg, badge, lw: Math.min(230, p.name.length * 6.6 + 42) };
       });
       ann.forEach(a => { a.bg.setAttribute("width", a.lw); });
 
@@ -168,15 +171,19 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         if (S.notes) {
           const items = [];
           ann.forEach(a => {
-            const p = a.p; bx.setFromObject(p.group);
-            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, behind = false;
-            for (let i = 0; i < 8; i++) {
-              tmp.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera);
-              if (tmp.z > 1) behind = true;
-              const px = (tmp.x * 0.5 + 0.5) * W, py = (-tmp.y * 0.5 + 0.5) * H; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+            const p = a.p; let best = null, bestPt = null, vis = false;
+            for (const m of p._cand) {
+              m.getWorldPosition(cc); tmp.copy(cc).sub(camera.position);
+              ray.set(camera.position, tmp.normalize());
+              const hit = ray.intersectObjects(model.pickables, false).find(h => h.object.userData.partId === p.id || !h.object.material.userData.bt);
+              if (hit && hit.object.userData.partId === p.id) { best = hit.point.clone(); vis = true; break; }
+              if (!bestPt) bestPt = cc.clone();
             }
-            if (behind || bx.isEmpty()) { a.g.style.display = "none"; return; }
-            a.g.style.display = ""; a.cx = (x0 + x1) / 2; a.cy = (y0 + y1) / 2; a.w = x1 - x0; a.h = y1 - y0; items.push(a);
+            const pt = best || bestPt;
+            if (!pt) { a.g.style.display = "none"; return; }
+            tmp.copy(pt).project(camera);
+            if (tmp.z > 1) { a.g.style.display = "none"; return; }
+            a.vis = vis; a.g.style.display = ""; a.cx = (tmp.x * 0.5 + 0.5) * W; a.cy = (-tmp.y * 0.5 + 0.5) * H; items.push(a);
           });
           ["L", "R"].forEach(side => {
             const arr = items.filter(a => (side === "L") === (a.cx < W / 2)).sort((a, b) => a.cy - b.cy); let last = 40;
@@ -185,13 +192,6 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
           items.forEach(a => {
             const p = a.p, col = ovr[p.id] || p.color, on = act === p.id || sel === p.id, fade = sel && sel !== p.id ? 0.18 : 1, sw = on ? 3 : 2;
             a.g.setAttribute("opacity", fade);
-            const rx = Math.max(16, a.w / 2 * 1.08 + 10), ry = Math.max(16, a.h / 2 * 1.08 + 10);
-            if (a.style === 0) { a.shape.setAttribute("cx", a.cx); a.shape.setAttribute("cy", a.cy); a.shape.setAttribute("rx", rx); a.shape.setAttribute("ry", ry); a.shape.setAttribute("transform", "rotate(-4 " + a.cx + " " + a.cy + ")"); }
-            else if (a.style === 1) {
-              const L = Math.min(16, rx, ry), l = a.cx - rx, r = a.cx + rx, t = a.cy - ry, b = a.cy + ry;
-              a.shape.setAttribute("d", "M" + l + " " + (t + L) + "V" + t + "H" + (l + L) + "M" + (r - L) + " " + t + "H" + r + "V" + (t + L) + "M" + r + " " + (b - L) + "V" + b + "H" + (r - L) + "M" + (l + L) + " " + b + "H" + l + "V" + (b - L));
-            } else { a.shape.setAttribute("cx", a.cx); a.shape.setAttribute("cy", a.cy); a.shape.setAttribute("r", Math.max(rx, ry) * 0.9); }
-            a.shape.setAttribute("stroke", col); a.shape.setAttribute("stroke-width", sw);
             const lx = a.side === "L" ? S.leftPad : W - 14 - a.lw, ly = a.ly - 12, ax = a.side === "L" ? lx + a.lw : lx, ay = a.ly;
             a.lab.setAttribute("transform", "translate(" + lx + "," + ly + ")");
             a.bg.setAttribute("stroke", col); a.badge.setAttribute("fill", col);
@@ -199,7 +199,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             const ang = Math.atan2(a.cy - ay, a.cx - ax), hx = a.cx - Math.cos(ang) * 6, hy = a.cy - Math.sin(ang) * 6, ah = 9, aw = 5;
             const bxp = hx - Math.cos(ang) * ah, byp = hy - Math.sin(ang) * ah, nx = -Math.sin(ang) * aw, ny = Math.cos(ang) * aw;
             a.arrow.setAttribute("points", hx + "," + hy + " " + (bxp + nx) + "," + (byp + ny) + " " + (bxp - nx) + "," + (byp - ny)); a.arrow.setAttribute("fill", col);
-            a.dot.setAttribute("cx", a.cx); a.dot.setAttribute("cy", a.cy); a.dot.setAttribute("fill", col);
+            a.dot.setAttribute("cx", a.cx); a.dot.setAttribute("cy", a.cy); a.dot.setAttribute("fill", a.vis ? col : "#0b1230"); a.dot.setAttribute("stroke", a.vis ? "#fff" : col); a.leader.setAttribute("stroke-dasharray", a.vis ? "" : "5 4");
           });
         }
       }
