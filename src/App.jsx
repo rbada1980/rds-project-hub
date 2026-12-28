@@ -4465,7 +4465,7 @@ function userMatchesStr(me,str){
 }
 // ── URL routing helpers ──────────────────────────────────────────────────────
 function slugify(s){return(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
-function stateToUrl(v,pid,client,projs=[]){
+function stateToUrl(v,pid,client,projs=[],course=null){
   if(v==='list'&&pid){
     const p=projs.find(pr=>pr.id===pid);
     return p?`/projects/${slugify(p.name)}`:`/projects/${pid}`;
@@ -4486,7 +4486,7 @@ function stateToUrl(v,pid,client,projs=[]){
   if(v==='leaves')return'/leaves';
   if(v==='clientinfo')return'/clientinfo';
   if(v==='holidays')return'/holidays';
-  if(v==='training')return'/training';
+  if(v==='training')return course?`/training/${course}`:'/training';
   if(v==='birthdays')return'/birthdays';
   if(v==='clientprojects'&&client)return`/clients/${encodeURIComponent(client)}`;
   return'/';
@@ -4509,7 +4509,8 @@ function urlToState(path,projs=[]){
   if(path==='/leaves')return{view:'leaves',pid:null,client:null};
   if(path==='/clientinfo')return{view:'clientinfo',pid:null,client:null};
   if(path==='/holidays')return{view:'holidays',pid:null,client:null};
-  if(path==='/training')return{view:'training',pid:null,client:null};
+  const tm=path.match(/^\/training(?:\/(autocad|tekla))?\/?$/);
+  if(tm)return{view:'training',pid:null,client:null,course:tm[1]||null};
   if(path==='/birthdays')return{view:'birthdays',pid:null,client:null};
   const pm=path.match(/^\/projects\/([^/]+)$/);
   if(pm){
@@ -17353,9 +17354,9 @@ export default function App(){
   // Keep URL in sync whenever state changes (replaceState - navTo handles pushState)
   useEffect(()=>{
     if(!me||!initialParsed.current)return;
-    const url=stateToUrl(view,activePid,activeClient,projects);
+    const url=stateToUrl(view,activePid,activeClient,projects,view==='training'?trainCourse:null);
     window.history.replaceState({view,pid:activePid,client:activeClient},'',url);
-  },[view,activePid,activeClient,me,projects]);
+  },[view,activePid,activeClient,me,projects,trainCourse]);
   // Handle browser back / forward
   useEffect(()=>{
     function onPop(e){
@@ -17363,6 +17364,7 @@ export default function App(){
       const v=s?.view||'dashboard';
       prevViewRef.current=v;
       sv(v);sap(s?.pid||null);sac(s?.client||null);
+      if(v==='training'){const tm=window.location.pathname.match(/^\/training\/(autocad|tekla)/);if(tm)setTrainCourse(tm[1]);}
       if(v==='dashboard'){sst('');sfs('All');sfa('All');sfc('All');sfp('All');}
     }
     window.addEventListener('popstate',onPop);
@@ -17398,6 +17400,7 @@ export default function App(){
     }
     if(tv!=='dashboard'||tp||tc){
       prevViewRef.current=tv;
+      if(s.course)setTrainCourse(s.course);
       sv(tv);sap(tp);sac(tc);
     }
   },[me,projects,accessibleProjects]);
@@ -17546,6 +17549,11 @@ export default function App(){
   const activeDashTasks=filteredDashTasks;
   const overdueTasks=activeDashTasks.filter(t=>{const eff=dashEffStatus.get(t.id)||t.status;return t.due_date&&t.due_date<today&&!isDone(eff)&&!isTaskDone(t)&&eff!=="On Hold"&&t.status!=="On Hold";});
   function prog(pid){const pts=tasks.filter(t=>t.project_id===pid);return pts.length?Math.round(pts.filter(t=>isDone(t.status)).length/pts.length*100):0;}
+  function pickTrainCourse(ck){
+    if(ck===trainCourse&&view==='training')return;
+    setTrainCourse(ck);
+    if(view==='training')window.history.pushState({view:'training',pid:null,client:null},'',`/training/${ck}`);
+  }
   function navTo(v,pid=null,client=null){
     // Access guard: clients can only access dashboard and list views (read-only)
     if(isClient){
@@ -17964,7 +17972,7 @@ export default function App(){
               const tActive=view==="training";
               return(
                 <div key={k}>
-                  <a href={stateToUrl(k,null,null,projects)} onClick={e=>{e.preventDefault();if(view==="training")setTrainOpen(o=>!o);else{setTrainOpen(true);navTo(k,null);if(isMobile)setSO(false);}}}
+                  <a href={stateToUrl(k,null,null,projects,trainCourse)} onClick={e=>{e.preventDefault();if(view==="training")setTrainOpen(o=>!o);else{setTrainOpen(true);navTo(k,null);if(isMobile)setSO(false);}}}
                     style={{...sel(tActive&&!trainOpen),position:"relative",textDecoration:"none",display:"flex",alignItems:"center"}}>
                     <span style={{fontSize:16}}>{ico}</span>
                     <span style={{flex:1}}>{lbl}</span>
@@ -17975,7 +17983,7 @@ export default function App(){
                       {[["autocad","📐","AutoCAD","#f97316"],["tekla","🏗","Tekla","#22d3ee"]].map(([ck,ci,cl,cc])=>{
                         const on=tActive&&trainCourse===ck;
                         return(
-                          <a key={ck} href={stateToUrl(k,null,null,projects)} onClick={e=>{e.preventDefault();setTrainCourse(ck);if(view!=="training")navTo("training",null);if(isMobile)setSO(false);}}
+                          <a key={ck} href={stateToUrl(k,null,null,projects,ck)} onClick={e=>{e.preventDefault();if(view!=="training"){setTrainCourse(ck);navTo("training",null);}else pickTrainCourse(ck);if(isMobile)setSO(false);}}
                             style={{...sel(on),textDecoration:"none",padding:"7px 10px",fontSize:12.5,borderLeft:on?`3px solid ${cc}`:"3px solid transparent"}}>
                             <span style={{fontSize:14}}>{ci}</span><span style={{flex:1,color:on?cc:undefined}}>{cl}</span>
                           </a>
@@ -19073,7 +19081,7 @@ export default function App(){
           <HolidayCalendarPage me={me}/>
         )}
         {view==="training"&&(isAdmin||isManager||isTeamLeader)&&(
-          <TrainingPage C={C} course={trainCourse} onCourse={setTrainCourse}/>
+          <TrainingPage C={C} course={trainCourse} onCourse={pickTrainCourse}/>
         )}
         {view==="clientinfo"&&isFinance&&(
           <ClientInfoPage tasks={tasks} projects={accessibleProjects} clients={clients} today={today} onOpenProject={pid=>navTo('list',pid)}/>
