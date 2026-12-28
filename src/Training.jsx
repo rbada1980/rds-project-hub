@@ -240,7 +240,8 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             else if (a.side === "R" && a.cx < W / 2 - 50) a.side = "L";
           });
           ["L", "R"].forEach(side => {
-            const arr = items.filter(a => a.side === side).sort((a, b) => { const ka = Math.round(a.cy / 26), kb = Math.round(b.cy / 26); return ka !== kb ? a.cy - b.cy : (side === "L" ? a.cx - b.cx : b.cx - a.cx); }); // same-height dots: nearest gets the top label, so lines fan out and never cross or run through other dots const pe = panelRef.current; let last = side === "L" && S.isFull && S.selected && pe ? 250 + 40 : 40;
+            // same-height dots: nearest gets the top label, so lines fan out and never cross or run through other dots
+            const arr = items.filter(a => a.side === side).sort((a, b) => { const ka = Math.round(a.cy / 26), kb = Math.round(b.cy / 26); return ka !== kb ? a.cy - b.cy : (side === "L" ? a.cx - b.cx : b.cx - a.cx); }); const pe = panelRef.current; let last = side === "L" && S.isFull && S.selected && pe ? 250 + 40 : 40;
             arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; });
           });
           items.forEach(a => {
