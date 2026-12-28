@@ -84,7 +84,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         arr.sort((a, b) => b.v - a.v); p._cand = arr.slice(0, 4).map(x => x.o); p._all = arr.slice(0, 60).map(x => x.o);
       });
       const view = { theta: 0.9, phi: 1.12, radius: model.radius, tTheta: 0.9, tPhi: 1.12, tRadius: model.radius, drag: false, moved: 0, lx: 0, ly: 0, spin: 0, tg: model.target.clone() };
-      let lastReset = st.current.resetKey, hoverId = null;
+      let lastReset = st.current.resetKey, hoverId = null, hoverT = 0;
       api.current.setView = (th, ph) => {
         let d = (th - view.tTheta) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
         view.tTheta += d; view.tPhi = ph; view.tRadius = model.radius; view.spin = 0;
@@ -124,10 +124,15 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         if (view.drag) {
           const dx = e.clientX - view.lx, dy = e.clientY - view.ly; view.lx = e.clientX; view.ly = e.clientY; view.moved += Math.abs(dx) + Math.abs(dy);
           view.tTheta -= dx * 0.008; view.tPhi = Math.min(Math.PI - 0.04, Math.max(0.04, view.tPhi - dy * 0.006));
-        } else { const id = pick(e); if (id !== hoverId) { hoverId = id; st.current.setActive(id); } canvas.style.cursor = id ? "pointer" : "grab"; }
+        } else {
+          const id = pick(e);
+          if (id) { clearTimeout(hoverT); if (id !== hoverId) { hoverId = id; st.current.setActive(id); } canvas.style.cursor = "pointer"; }
+          else if (hoverId && !hoverT) { hoverT = setTimeout(() => { hoverT = 0; hoverId = null; st.current.setActive(null); canvas.style.cursor = "grab"; }, 180); } // short delay: no flicker at part edges
+          else if (!hoverId) canvas.style.cursor = "grab";
+        }
       };
       const up = e => { const click = view.drag && view.moved < 6; view.drag = false; if (click) { const id = pick(e); st.current.setSelected(id && id === st.current.selected ? null : id); } };
-      const leave = () => { if (!view.drag) { hoverId = null; st.current.setActive(null); } };
+      const leave = () => { clearTimeout(hoverT); hoverT = 0; if (!view.drag) { hoverId = null; st.current.setActive(null); } };
       const wheel = e => { e.preventDefault(); view.tRadius = Math.min(model.radius * 1.8, Math.max(model.radius * 0.2, view.tRadius * (1 + Math.sign(e.deltaY) * 0.08))); };
       canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up);
       canvas.addEventListener("pointerleave", leave); canvas.addEventListener("wheel", wheel, { passive: false });
@@ -233,7 +238,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             else if (a.side === "R" && a.cx < W / 2 - 50) a.side = "L";
           });
           ["L", "R"].forEach(side => {
-            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); const pe = panelRef.current; let last = side === "L" && S.isFull && pe ? pe.offsetHeight + 40 : 40;
+            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); const pe = panelRef.current; let last = side === "L" && S.isFull && pe ? 250 + 40 : 40;
             arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; });
           });
           items.forEach(a => {
@@ -254,7 +259,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
       }
       frame(); setReady(true);
       cleanup = () => {
-        cancelAnimationFrame(raf); ro.disconnect(); api.current = {};
+        cancelAnimationFrame(raf); clearTimeout(hoverT); ro.disconnect(); api.current = {};
         canvas.removeEventListener("pointerdown", down); canvas.removeEventListener("pointermove", move); canvas.removeEventListener("pointerup", up);
         canvas.removeEventListener("pointerleave", leave); canvas.removeEventListener("wheel", wheel);
         scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
@@ -323,7 +328,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         {sk.on && <div style={{ fontSize: 11, color: "#fbbf24" }}>Sketch is on: drawing on the screen. Turn it off to rotate the model.</div>}
       </div>
       {isFull && (
-        <div ref={panelRef} style={{ position: "absolute", zIndex: 6, left: 14, top: 64, width: 300, maxHeight: "calc(100% - 150px)", overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
+        <div ref={panelRef} style={{ position: "absolute", zIndex: 6, left: 14, top: 64, width: 300, height: 250, overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
           <PartInfo p={partList.find(x => x.id === (selected || active))} color={ovr} dark />
         </div>
       )}
@@ -478,7 +483,7 @@ export default function TrainingPage({ C: theme }) {
                 );
               })}
             </div>
-            <PartInfo p={shown} color={colors} C={C} />
+            <div style={{ height: 170, overflowY: "auto" }}><PartInfo p={shown} color={colors} C={C} /></div>
           </div>
           </>)}
         </div>
