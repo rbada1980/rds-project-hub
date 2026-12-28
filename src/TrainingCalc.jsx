@@ -1,0 +1,162 @@
+// Scientific / engineering calculator for the Training page only (floating button, bottom right).
+import { useState, useRef, useEffect } from "react";
+
+// ---- safe expression parser (no eval) ----
+function evaluate(src, deg, ans) {
+  const s = src.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/Ans/g, "ans").replace(/\s+/g, "");
+  if (!s) return null;
+  const open = (s.match(/\(/g) || []).length, close = (s.match(/\)/g) || []).length; // close brackets left open while typing
+  return parseAll(s + ")".repeat(Math.max(0, open - close)), deg, ans);
+}
+function parseAll(str, deg, ans) {
+  const s = str; let i = 0;
+  const T = x => (deg ? x * Math.PI / 180 : x), U = x => (deg ? x * 180 / Math.PI : x);
+  const FN = { sin: x => Math.sin(T(x)), cos: x => Math.cos(T(x)), tan: x => Math.tan(T(x)), asin: x => U(Math.asin(x)), acos: x => U(Math.acos(x)), atan: x => U(Math.atan(x)),
+    sqrt: Math.sqrt, cbrt: Math.cbrt, ln: Math.log, log: Math.log10, exp: Math.exp, abs: Math.abs };
+  const fact = n => { if (n < 0 || n !== Math.floor(n) || n > 170) throw new Error("fact"); let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
+  const startsOperand = () => { const c = s[i]; return c !== undefined && (/[0-9.(]/.test(c) || /[a-z]/.test(c)); };
+  function expr() { let v = term(); while (s[i] === "+" || s[i] === "-") { const o = s[i++]; const r = term(); v = o === "+" ? v + r : v - r; } return v; }
+  function term() { let v = unary(); for (;;) { if (s[i] === "*" || s[i] === "/") { const o = s[i++]; const r = unary(); v = o === "*" ? v * r : v / r; } else if (startsOperand()) v = v * unary(); else break; } return v; }
+  function unary() { if (s[i] === "-") { i++; return -unary(); } if (s[i] === "+") { i++; return unary(); } return power(); }
+  function power() { const b = postfix(); if (s[i] === "^") { i++; return Math.pow(b, unary()); } return b; }
+  function postfix() { let v = primary(); for (;;) { if (s[i] === "!") { i++; v = fact(v); } else if (s[i] === "%") { i++; v = v / 100; } else break; } return v; }
+  function primary() {
+    const c = s[i];
+    if (c === "(") { i++; const v = expr(); if (s[i] !== ")") throw new Error("paren"); i++; return v; }
+    if (c !== undefined && /[0-9.]/.test(c)) { const m = /^(\d+\.?\d*|\.\d+)(E[+-]?\d+)?/.exec(s.slice(i)); if (!m) throw new Error("num"); i += m[0].length; return parseFloat(m[0]); }
+    const m = /^[a-z]+/.exec(s.slice(i)); if (!m) throw new Error("tok");
+    const id = m[0]; i += id.length;
+    if (id === "pi") return Math.PI; if (id === "e") return Math.E; if (id === "ans") return ans;
+    if (FN[id]) { if (s[i] !== "(") throw new Error("fn"); i++; const v = expr(); if (s[i] !== ")") throw new Error("paren"); i++; return FN[id](v); }
+    throw new Error("id");
+  }
+  const v = expr(); if (i < s.length) throw new Error("end"); return v;
+}
+function safeEval(src, deg, ans) { try { const v = evaluate(src, deg, ans); if (v === null || !isFinite(v)) return null; return v; } catch (e) { return null; } }
+
+function fmt(v) {
+  if (v === null || v === undefined) return "";
+  if (Math.abs(v) < 1e-12) return "0";
+  if (Math.abs(v) >= 1e12 || Math.abs(v) < 1e-6) return v.toExponential(8).replace(/\.?0+e/, "e").replace("e+", "E").replace("e", "E");
+  return String(parseFloat(v.toPrecision(12)));
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function inchFrac(x) { // decimal inches -> 9 3/8"
+  const neg = x < 0; x = Math.abs(x); const n = Math.round(x * 16), w = Math.floor(n / 16); let r = n % 16, d = 16;
+  if (r) { const g = gcd(r, d); r /= g; d /= g; }
+  return (neg ? "-" : "") + (r ? (w ? w + " " : "") + r + "/" + d : String(w)) + " in";
+}
+function feetIn(x) { // decimal feet -> 7'-6 1/2"
+  const neg = x < 0; x = Math.abs(x); let ft = Math.floor(x), n = Math.round((x - ft) * 12 * 16);
+  if (n >= 192) { ft += 1; n -= 192; }
+  const w = Math.floor(n / 16); let r = n % 16, d = 16; if (r) { const g = gcd(r, d); r /= g; d /= g; }
+  return (neg ? "-" : "") + ft + "'-" + (r ? (w ? w + " " : "") + r + "/" + d : w) + "\"";
+}
+
+export function CalcIcon({ size = 20, color = "currentColor" }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="2.5" width="16" height="19" rx="2.5" /><rect x="7" y="5.5" width="10" height="4" rx="1" />
+      <path d="M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01M8 20h.01M12 20h.01" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+export default function CalcFloat({ C, accent }) {
+  const [open, setOpen] = useState(false), [exp, setExp] = useState(""), [deg, setDeg] = useState(true);
+  const [ans, setAns] = useState(0), [shown, setShown] = useState(null), [mem, setMem] = useState(0), [hist, setHist] = useState([]), [info, setInfo] = useState("");
+  const [pos, setPos] = useState(null), drag = useRef(null), boxRef = useRef(null), [narrow, setNarrow] = useState(false);
+  useEffect(() => { const f = () => setNarrow(window.innerWidth < 700); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  useEffect(() => { if (open && boxRef.current) boxRef.current.focus(); }, [open]);
+
+  const live = exp && shown === null ? safeEval(exp, deg, ans) : null;
+  const out = shown !== null ? shown : live;
+  const add = t => { setInfo(""); if (shown !== null) { setExp(/^[+\-×÷^%!*/]/.test(t) ? "Ans" + t : t); setShown(null); } else setExp(p => p + t); };
+  const equals = () => {
+    if (!exp) return; const v = safeEval(exp, deg, ans);
+    if (v === null) { setInfo("Check the expression"); return; }
+    setHist(h => [{ e: exp, v }, ...h].slice(0, 4)); setAns(v); setShown(v); setInfo("");
+  };
+  const ac = () => { setExp(""); setShown(null); setInfo(""); };
+  const del = () => { if (shown !== null) { ac(); return; } setExp(p => p.replace(/(asin\(|acos\(|atan\(|sqrt\(|cbrt\(|sin\(|cos\(|tan\(|log\(|ln\(|exp\(|abs\(|Ans|.)$/, "")); };
+  const toggleSign = () => { if (shown !== null) { setExp("-(" + fmt(shown) + ")"); setShown(null); } else if (exp) setExp(p => "-(" + p + ")"); else setExp("-"); };
+  const mplus = sg => { const v = out !== null && out !== undefined ? out : null; if (v === null) return; setMem(m => m + sg * v); setInfo("Memory saved"); };
+  const conv = kind => { const v = out; if (v === null || v === undefined) { setInfo("Enter a number first"); return; } setInfo(kind === "in" ? fmt(v) + " in = " + inchFrac(v) : fmt(v) + " ft = " + feetIn(v)); };
+  const onKey = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (/^[0-9.+\-*/^()!%]$/.test(k)) { e.preventDefault(); add(k === "*" ? "×" : k === "/" ? "÷" : k); }
+    else if (k === "Enter" || k === "=") { e.preventDefault(); equals(); }
+    else if (k === "Backspace") { e.preventDefault(); del(); }
+    else if (k === "Escape") { e.preventDefault(); setOpen(false); }
+    else if (k === "Delete") { e.preventDefault(); ac(); }
+    else if (k === "p") { e.preventDefault(); add("π"); } else if (k === "e") { e.preventDefault(); add("e"); } else if (k === "E") { e.preventDefault(); add("E"); }
+  };
+  const startDrag = e => {
+    if (narrow) return; const r = boxRef.current.getBoundingClientRect(); drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const moveDrag = e => { if (drag.current) setPos({ x: Math.max(0, Math.min(window.innerWidth - 120, e.clientX - drag.current.dx)), y: Math.max(0, Math.min(window.innerHeight - 60, e.clientY - drag.current.dy)) }); };
+  const endDrag = () => { drag.current = null; };
+
+  const key = (label, fn, kind, title) => {
+    const kinds = { num: ["#273056", "#fff"], op: ["#3b4a86", "#e0e7ff"], fn: ["#1c2347", "#93c5fd"], eq: [accent, "#0b1020"], ac: ["#7f1d1d", "#fecaca"], mem: ["#14213d", "#86efac"] };
+    const [bg, fg] = kinds[kind || "num"];
+    return <button key={label} title={title} onClick={fn} style={{ padding: "9px 0", borderRadius: 9, border: "1px solid #ffffff14", background: bg, color: fg, fontWeight: 800, fontSize: 13.5, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 2px 0 #00000055" }}>{label}</button>;
+  };
+  const rows = [
+    [[deg ? "DEG" : "RAD", () => setDeg(d => !d), "fn", "Switch degrees / radians"], ["sin", () => add("sin("), "fn"], ["cos", () => add("cos("), "fn"], ["tan", () => add("tan("), "fn"], ["AC", ac, "ac"]],
+    [["√", () => add("√("), "fn"], ["sin⁻¹", () => add("asin("), "fn"], ["cos⁻¹", () => add("acos("), "fn"], ["tan⁻¹", () => add("atan("), "fn"], ["DEL", del, "ac"]],
+    [["x²", () => add("^2"), "fn"], ["xʸ", () => add("^"), "fn"], ["log", () => add("log("), "fn"], ["ln", () => add("ln("), "fn"], ["eˣ", () => add("exp("), "fn"]],
+    [["(", () => add("("), "op"], [")", () => add(")"), "op"], ["%", () => add("%"), "op"], ["n!", () => add("!"), "op"], ["÷", () => add("÷"), "op"]],
+    [["7", () => add("7")], ["8", () => add("8")], ["9", () => add("9")], ["EXP", () => add("E"), "op"], ["×", () => add("×"), "op"]],
+    [["4", () => add("4")], ["5", () => add("5")], ["6", () => add("6")], ["Ans", () => add("Ans"), "op"], ["−", () => add("-"), "op"]],
+    [["1", () => add("1")], ["2", () => add("2")], ["3", () => add("3")], ["π", () => add("π"), "op"], ["+", () => add("+"), "op"]],
+    [["0", () => add("0")], [".", () => add(".")], ["±", toggleSign, "op"], ["e", () => add("e"), "op"], ["=", equals, "eq"]],
+  ];
+  const box = pos && !narrow ? { left: pos.x, top: pos.y } : { right: narrow ? 8 : 20, bottom: narrow ? 76 : 76 };
+  return (
+    <>
+      <button onClick={() => setOpen(o => !o)} title="Calculator"
+        style={{ position: "fixed", right: 20, bottom: narrow ? 84 : 20, zIndex: 9000, display: "flex", alignItems: "center", gap: 8, padding: "11px 18px", borderRadius: 999, border: "1px solid " + accent, background: open ? accent : "#10183a", color: open ? "#0b1020" : "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 10px 30px #000a, 0 0 0 3px " + accent + "33" }}>
+        <CalcIcon color={open ? "#0b1020" : accent} /> Calculator
+      </button>
+      {open && (
+        <div ref={boxRef} tabIndex={0} onKeyDown={onKey}
+          style={{ position: "fixed", ...box, width: narrow ? "calc(100vw - 16px)" : 340, maxWidth: 360, zIndex: 9001, outline: "none", borderRadius: 20, overflow: "hidden", background: "linear-gradient(160deg,#171f45,#0c1230)", border: "1px solid #3a4890", boxShadow: "0 24px 60px #000c" }}>
+          <div onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 12px", cursor: narrow ? "default" : "move", background: "#0b1230", borderBottom: "1px solid #25306a", userSelect: "none" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 7, color: "#fff", fontWeight: 800, fontSize: 13 }}><CalcIcon size={17} color={accent} /> Engineering Calculator</span>
+            <button onClick={() => setOpen(false)} style={{ background: "none", border: "none", color: "#9db0e8", fontSize: 18, cursor: "pointer", lineHeight: 1 }}>✕</button>
+          </div>
+          <div style={{ padding: 12 }}>
+            <div style={{ background: "#b9c9a4", borderRadius: 12, padding: "8px 12px", minHeight: 78, border: "3px solid #0b1020", boxShadow: "inset 0 2px 8px #0005", fontFamily: "'Courier New',monospace", color: "#1b2410" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, fontWeight: 800 }}><span>{deg ? "DEG" : "RAD"}</span><span>{mem !== 0 ? "M " + fmt(mem) : ""}</span></div>
+              <div style={{ minHeight: 22, fontSize: 15, wordBreak: "break-all", textAlign: "right", opacity: 0.8 }}>{exp || "0"}</div>
+              <div style={{ fontSize: 28, fontWeight: 800, textAlign: "right", minHeight: 34, wordBreak: "break-all" }}>{out !== null && out !== undefined ? (shown !== null ? "= " : "") + fmt(out) : ""}</div>
+            </div>
+            {info && <div style={{ marginTop: 6, fontSize: 12, color: "#fde68a", fontWeight: 700 }}>{info}</div>}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6, marginTop: 10 }}>
+              {key("MC", () => { setMem(0); setInfo("Memory cleared"); }, "mem")}{key("MR", () => { add(fmt(mem)); }, "mem")}{key("M+", () => mplus(1), "mem")}{key("M−", () => mplus(-1), "mem")}
+              {key("in→frac", () => conv("in"), "mem", "Decimal inches to fraction")}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6, marginTop: 6 }}>
+              {rows.flat().map(([l, f, k, t]) => key(l, f, k, t))}
+            </div>
+            <button onClick={() => conv("ft")} style={{ marginTop: 8, width: "100%", padding: "8px 0", borderRadius: 9, border: "1px solid #ffffff14", background: "#14213d", color: "#86efac", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}>decimal ft → ft-in (7.5 = 7'-6")</button>
+            {hist.length > 0 && (
+              <div style={{ marginTop: 10, borderTop: "1px solid #25306a", paddingTop: 8 }}>
+                <div style={{ fontSize: 10, letterSpacing: ".1em", fontWeight: 800, color: "#7f8fc0", marginBottom: 4 }}>HISTORY (CLICK TO REUSE)</div>
+                {hist.map((h, i) => (
+                  <div key={i} onClick={() => { setExp(fmt(h.v)); setShown(null); }} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#cbd5e1", cursor: "pointer", padding: "2px 0" }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: 0.8 }}>{h.e}</span><b>= {fmt(h.v)}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ marginTop: 8, fontSize: 10.5, color: "#7f8fc0" }}>You can also type on the keyboard. Enter = equals, Esc = close.</div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

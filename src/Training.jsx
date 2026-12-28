@@ -7,6 +7,7 @@ import { NOTES } from "./trainingNotes.js";
 import { LEARN, ELEMENTS } from "./trainingLearn.js";
 import { Flow, Elements, Understand } from "./TrainingVisuals.jsx";
 import { useSketch, SketchOverlay, SketchBar, SketchPanel } from "./TrainingSketch.jsx";
+import CalcFloat from "./TrainingCalc.jsx";
 
 let _threeP = null;
 function loadThree() {
@@ -401,6 +402,7 @@ export default function TrainingPage({ C: theme }) {
 
   return (
     <div ref={topRef} style={{ maxWidth: 1320, margin: "0 auto", paddingBottom: 40 }}>
+      <CalcFloat C={C} accent={accent} />
       <style>{`
         @keyframes trFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         @keyframes trPop{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
