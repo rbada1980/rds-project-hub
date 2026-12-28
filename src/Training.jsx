@@ -6,6 +6,7 @@ import { buildScene } from "./trainingScenes.js";
 import { NOTES } from "./trainingNotes.js";
 import { LEARN, ELEMENTS } from "./trainingLearn.js";
 import { Flow, Elements, Understand } from "./TrainingVisuals.jsx";
+import { useSketch, SketchOverlay, SketchBar, SketchPanel } from "./TrainingSketch.jsx";
 
 let _threeP = null;
 function loadThree() {
@@ -35,7 +36,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
   const [err, setErr] = useState(""), [ready, setReady] = useState(false);
   const [exploded, setExploded] = useState(false), [auto, setAuto] = useState(true), [resetKey, setResetKey] = useState(0), [notes, setNotes] = useState(true);
   const [full, setFull] = useState(false), [cssFull, setCssFull] = useState(false), [, bump] = useState(0);
-  const isFull = full || cssFull;
+  const isFull = full || cssFull, sk = useSketch();
   Object.assign(st.current, { active, selected, exploded, auto, resetKey, notes, leftPad: 12, isFull, setActive, setSelected });
 
   useEffect(() => {
@@ -284,10 +285,11 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
           </div>
         </div>
       </div>
+      <SketchOverlay sk={sk} />
       {!ready && !err && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#9db0e8", fontSize: 13 }}>Loading 3D model...</div>}
       {err && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fca5a5", fontSize: 13, padding: 24, textAlign: "center" }}>{err}</div>}
       {/* top bar */}
-      <div style={{ position: "absolute", left: 12, right: 12, top: 10, display: "flex", justifyContent: "space-between", gap: 8, pointerEvents: "none", flexWrap: "wrap" }}>
+      <div style={{ position: "absolute", zIndex: 6, left: 12, right: 12, top: 10, display: "flex", justifyContent: "space-between", gap: 8, pointerEvents: "none", flexWrap: "wrap" }}>
         <div style={{ fontSize: isFull ? 16 : 12, fontWeight: 800, color: "#fff", background: "#0b1230cc", border: "1px solid #34407f", borderRadius: 999, padding: "6px 14px", alignSelf: "flex-start" }}>{title}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button style={btn(notes)} onClick={() => setNotes(v => !v)}>✎ Notes {notes ? "on" : "off"}</button>
@@ -298,7 +300,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         </div>
       </div>
       {/* bottom: colour picker + views */}
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "none", padding: "0 10px" }}>
+      <div style={{ position: "absolute", zIndex: 6, left: 0, right: 0, bottom: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "none", padding: "0 10px" }}>
         {selPart && (
           <div style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "center", background: "#0b1230ee", border: "1px solid " + (ovr[selPart.id] || selPart.color), borderRadius: 14, padding: "7px 10px", backdropFilter: "blur(8px)", maxWidth: "100%" }}>
             <button style={vbtn} onClick={() => stepPart(-1)}>◀</button>
@@ -312,14 +314,16 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             <button style={vbtn} onClick={() => setSelected(null)}>✕</button>
           </div>
         )}
+        <SketchBar sk={sk} accent={accent} />
         <div style={{ display: "flex", gap: 5, flexWrap: "wrap", justifyContent: "center" }}>
           {[["Front", 0, 1.5], ["Right", Math.PI / 2, 1.5], ["Back", Math.PI, 1.5], ["Left", -Math.PI / 2, 1.5], ["Top", 0, 0.05], ["Bottom", 0, Math.PI - 0.05]].map(([n, th, ph]) => <button key={n} style={vbtn} onClick={() => view(th, ph)}>{n}</button>)}
           <button style={{ ...vbtn, borderColor: accent, color: accent }} onClick={() => { setAuto(false); setSelected(null); api.current.spin && api.current.spin(); }}>↻ 360° spin</button>
         </div>
-        {!selPart && <div style={{ fontSize: 11, color: "#7f8fc0" }}>Click a part to expand it and change its colour · Drag to rotate in any direction · Scroll to zoom</div>}
+        {!selPart && !sk.on && <div style={{ fontSize: 11, color: "#7f8fc0" }}>Click a part to expand it and change its colour · Drag to rotate in any direction · Scroll to zoom</div>}
+        {sk.on && <div style={{ fontSize: 11, color: "#fbbf24" }}>Sketch is on: drawing on the screen. Turn it off to rotate the model.</div>}
       </div>
       {isFull && (
-        <div ref={panelRef} style={{ position: "absolute", left: 14, top: 64, width: 300, maxHeight: "calc(100% - 150px)", overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
+        <div ref={panelRef} style={{ position: "absolute", zIndex: 6, left: 14, top: 64, width: 300, maxHeight: "calc(100% - 150px)", overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
           <PartInfo p={partList.find(x => x.id === (selected || active))} color={ovr} dark />
         </div>
       )}
@@ -453,10 +457,10 @@ export default function TrainingPage({ C: theme }) {
             ))}
           </div>
           {tab === "flow" && learn && learn.flow && (
-            <div style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Flow C={C} accent={accent} data={learn.flow} /></div>
+            <SketchPanel key={"f" + lesson.id} C={C} accent={accent} style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Flow C={C} accent={accent} data={learn.flow} /></SketchPanel>
           )}
           {tab === "elements" && (
-            <div style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Elements C={C} accent={accent} items={ELEMENTS[courseId]} /></div>
+            <SketchPanel key={"e" + courseId} C={C} accent={accent} style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Elements C={C} accent={accent} items={ELEMENTS[courseId]} /></SketchPanel>
           )}
           {tab === "3d" && (<>
           <Viewer3D key={lesson.id} sceneId={lesson.id} accent={accent} title={"Lesson " + (li + 1) + " model"} partList={partList}
