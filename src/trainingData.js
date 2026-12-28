@@ -94,12 +94,12 @@ export const COURSES = {
         id: "a5", title: "Bar sizes and weights", time: "25 min",
         goal: "Read bar sizes and work out weights correctly.",
         points: [
-          "Bar #n has a diameter of n/8 inch. A #8 bar is 1 in.",
+          "There are 11 standard sizes: #3 to #11, plus #14 and #18. For #3 to #11 the diameter is n/8 inch, so a #8 bar is 1 in. #14 is 1.693 in and #18 is 2.257 in.",
           "Most bars are Grade 60. The notes confirm the grade.",
-          "Weight per foot (lb): #3 0.376, #4 0.668, #5 1.043, #6 1.502, #8 2.670.",
+          "Weight per foot (lb): #3 0.376, #4 0.668, #5 1.043, #6 1.502, #7 2.044, #8 2.670, #9 3.400, #10 4.303, #11 5.313, #14 7.650, #18 13.600.",
         ],
         steps: [
-          "Write bar sizes #3 to #8 with their diameters.",
+          "Write all 11 bar sizes with their diameters and weights.",
           "Weigh 20 bars of #5 x 10 ft: 20 x 10 x 1.043.",
           "Check the answer with a calculator.",
         ],

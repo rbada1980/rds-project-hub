@@ -169,16 +169,20 @@ S.a4 = K => {
 };
 
 S.a5 = K => {
-  const sizes = [[3, "#fde68a", 0.376], [4, "#fcd34d", 0.668], [5, "#fbbf24", 1.043], [6, "#f59e0b", 1.502], [8, "#f97316", 2.670], [11, "#ef4444", 5.313]];
-  sizes.forEach(([n, c, w], i) => {
-    const id = "b" + n; K.part(id, "#" + n + " bar", "DIAMETER " + n + "/8 IN", c, "#" + n + " bar: diameter " + n + "/8 in. Weight " + w + " lb per foot.", [0, i * 0.6, 0]);
-    const r = (n / 96) / 2 * 7;
-    K.cyl(id, r, 5, -4 + i * 1.6, 2.5, 0, K.mat(id, c), 24);
-    K.cyl(id, r * 0.78, 0.02, -4 + i * 1.6, 5.02, 0, K.mat(id, "#fff7e0"), 24);
-  });
+  // all 11 standard bar sizes: diameter in inches and weight in lb per foot
+  const sizes = [[3, 0.375, 0.376, "#fde68a"], [4, 0.5, 0.668, "#fcd34d"], [5, 0.625, 1.043, "#fbbf24"], [6, 0.75, 1.502, "#fb923c"], [7, 0.875, 2.044, "#f97316"], [8, 1.0, 2.670, "#ea580c"],
+    [9, 1.128, 3.400, "#f43f5e"], [10, 1.27, 4.303, "#ec4899"], [11, 1.41, 5.313, "#d946ef"], [14, 1.693, 7.650, "#a855f7"], [18, 2.257, 13.600, "#8b5cf6"]];
   K.part("gnd", "Table", "SURFACE", "#334155", "Just a surface to stand the bars on.", [0, -0.8, 0]);
-  K.box("gnd", 11, 0.1, 2.2, 0.6, -0.05, 0, K.matte("gnd", "#1c2547"));
-  K.info.target.set(0.6, 2.5, 0); K.info.radius = 15;
+  const gap = 1.75, x0 = -(sizes.length - 1) * gap / 2;
+  K.box("gnd", sizes.length * gap + 1, 0.1, 2.4, 0, -0.05, 0, K.matte("gnd", "#1c2547"));
+  sizes.forEach(([n, d, w, c], i) => {
+    const id = "b" + n;
+    K.part(id, "#" + n + " bar", "DIAMETER " + d + " IN", c, "#" + n + " bar: diameter " + d + " in. Weight " + w + " lb per foot.", [0, i * 0.35, 0]);
+    const r = d / 12 / 2 * 7, x = x0 + i * gap;
+    K.cyl(id, r, 5, x, 2.5, 0, K.mat(id, c), 28);
+    K.cyl(id, r * 0.78, 0.02, x, 5.02, 0, K.mat(id, "#fff7e0"), 28);
+  });
+  K.info.target.set(0, 2.5, 0); K.info.radius = 21;
 };
 
 S.a6 = K => {
