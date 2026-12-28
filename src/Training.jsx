@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { COURSES } from "./trainingData.js";
 import { buildScene } from "./trainingScenes.js";
 import { NOTES } from "./trainingNotes.js";
+import { LEARN, ELEMENTS } from "./trainingLearn.js";
+import { Flow, Elements, Understand } from "./TrainingVisuals.jsx";
 
 let _threeP = null;
 function loadThree() {
@@ -304,10 +306,12 @@ export default function TrainingPage({ C: theme }) {
   const [store, setStore] = useState(() => { const s = loadStore(); return { done: s.done || {}, checks: s.checks || {} }; });
   const [active, setActive] = useState(null), [selected, setSelected] = useState(null);
   const [partList, setPartList] = useState([]);
-  const [celebrate, setCelebrate] = useState(false), [, setCtick] = useState(0);
+  const [celebrate, setCelebrate] = useState(false), [, setCtick] = useState(0), [tabs, setTabs] = useState({});
   const topRef = useRef(null), timer = useRef(null);
   const course = COURSES[courseId], li = idx[courseId], lesson = course.lessons[li], accent = course.color, lvl = levelOf(li);
   const { done, checks } = store;
+  const learn = LEARN[lesson.id], tab = tabs[lesson.id] || (learn && learn.flow ? "flow" : "3d");
+  const setTab = t => { setTabs(p => ({ ...p, [lesson.id]: t })); setActive(null); setSelected(null); };
 
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) {} }, [store]);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -397,6 +401,18 @@ export default function TrainingPage({ C: theme }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", gap: 18, alignItems: "start" }}>
         <div style={{ position: "sticky", top: 8 }}>
+          <div style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+            {[learn && learn.flow ? ["flow", "🗺 Flow chart"] : null, ["elements", "🧱 Elements"], ["3d", "🧊 3D model"]].filter(Boolean).map(([k, n]) => (
+              <button key={k} onClick={() => setTab(k)} style={{ padding: "8px 16px", borderRadius: 999, border: "1px solid " + (tab === k ? accent : C.border), background: tab === k ? accent : "transparent", color: tab === k ? "#0b1020" : C.t2, fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{n}</button>
+            ))}
+          </div>
+          {tab === "flow" && learn && learn.flow && (
+            <div style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Flow C={C} accent={accent} data={learn.flow} /></div>
+          )}
+          {tab === "elements" && (
+            <div style={{ ...card, maxHeight: "calc(100vh - 90px)", overflowY: "auto" }}><Elements C={C} accent={accent} items={ELEMENTS[courseId]} /></div>
+          )}
+          {tab === "3d" && (<>
           <Viewer3D key={lesson.id} sceneId={lesson.id} accent={accent} title={"Lesson " + (li + 1) + " model"} partList={partList}
             active={active} setActive={setActive} selected={selected} setSelected={setSelected} onParts={setPartList} onColor={() => setCtick(t => t + 1)} height={470} />
           <div style={{ ...card, marginTop: 12, padding: 14 }}>
@@ -414,6 +430,7 @@ export default function TrainingPage({ C: theme }) {
             </div>
             <PartInfo p={shown} color={colors} C={C} />
           </div>
+          </>)}
         </div>
 
         <div key={lesson.id} className="tr-sec">
@@ -429,6 +446,8 @@ export default function TrainingPage({ C: theme }) {
               <div style={{ height: 6, borderRadius: 9, background: C.surface, overflow: "hidden" }}><div style={{ width: (stepsDone / lesson.steps.length) * 100 + "%", height: "100%", background: complete ? C.green : lvl.color, transition: "width .4s" }} /></div>
             </div>
           </div>
+
+          {learn && <Understand C={C} learn={learn} accent={accent} />}
 
           <Block C={C} icon="💡" title="Key points" color="#60a5fa">
             <div style={{ display: "grid", gap: 8 }}>
