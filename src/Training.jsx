@@ -80,7 +80,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
       plist.forEach(p => {
         const arr = [];
         p.group.traverse(o => { if (o.isMesh) { bx.setFromObject(o); arr.push({ o, v: bx.getSize(new THREE.Vector3()).toArray().reduce((a, b) => a * Math.max(b, 0.02), 1) }); } });
-        arr.sort((a, b) => b.v - a.v); p._cand = arr.slice(0, 4).map(x => x.o);
+        arr.sort((a, b) => b.v - a.v); p._cand = arr.slice(0, 4).map(x => x.o); p._all = arr.slice(0, 60).map(x => x.o);
       });
       const view = { theta: 0.9, phi: 1.12, radius: model.radius, tTheta: 0.9, tPhi: 1.12, tRadius: model.radius, drag: false, moved: 0, lx: 0, ly: 0, spin: 0, tg: model.target.clone() };
       let lastReset = st.current.resetKey, hoverId = null;
@@ -172,17 +172,49 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         if (S.notes) {
           const items = [];
           ann.forEach(a => {
-            const p = a.p, m0 = p._cand[0];
-            if (!m0) { a.g.style.display = "none"; return; }
-            // fixed anchor = centre of the biggest mesh of the part (stable, always on the part)
-            m0.getWorldPosition(cc); const pt = cc;
-            let vis = false; // visible if any of the part's main pieces can be seen from the camera
-            for (const m of p._cand) {
-              m.getWorldPosition(sz); tmp.copy(sz).sub(camera.position); const dist = tmp.length();
+            const p = a.p;
+            if (!p._cand[0]) { a.g.style.display = "none"; return; }
+            a.fr = (a.fr || 0) + 1;
+            let vis = false, pt = null;
+            const ownOrSolid = h => h.object.userData.partId === p.id || !h.object.material.userData.bt;
+            // 1) keep the anchor (a real surface point of THIS part) while it is still visible
+            if (a.anc) {
+              pt = p.group.localToWorld(a.anc.clone()); tmp.copy(pt).sub(camera.position); const d = tmp.length();
               ray.set(camera.position, tmp.normalize());
-              const hit = ray.intersectObjects(model.pickables, false).find(h => h.object.userData.partId === p.id || !h.object.material.userData.bt);
-              if (!hit || hit.object.userData.partId === p.id || hit.distance > dist - 0.05) { vis = true; break; }
+              const h = ray.intersectObjects(model.pickables, false).find(ownOrSolid);
+              vis = !h || h.object.userData.partId === p.id || h.distance > d - 0.05;
+              if (!vis) a.anc = null;
             }
+            // 2) otherwise look for a visible surface point of this part by casting rays over its screen area
+            if (!a.anc && (a.lastVis !== false || a.fr % 5 === 0)) {
+              bx.setFromObject(p.group);
+              let nx0 = 9, ny0 = 9, nx1 = -9, ny1 = -9, ok = true;
+              for (let k = 0; k < 8; k++) {
+                tmp.set(k & 1 ? bx.max.x : bx.min.x, k & 2 ? bx.max.y : bx.min.y, k & 4 ? bx.max.z : bx.min.z).project(camera);
+                if (tmp.z > 1) ok = false; nx0 = Math.min(nx0, tmp.x); nx1 = Math.max(nx1, tmp.x); ny0 = Math.min(ny0, tmp.y); ny1 = Math.max(ny1, tmp.y);
+              }
+              if (ok) {
+                nx0 = Math.max(-1, nx0); nx1 = Math.min(1, nx1); ny0 = Math.max(-1, ny0); ny1 = Math.min(1, ny1);
+                const pts = [], N = 10;
+                for (let gx = 0; gx < N; gx++) for (let gy = 0; gy < N; gy++) {
+                  mouse.set(nx0 + (nx1 - nx0) * (gx + 0.5) / N, ny0 + (ny1 - ny0) * (gy + 0.5) / N); ray.setFromCamera(mouse, camera);
+                  const h = ray.intersectObjects(model.pickables, false).find(ownOrSolid);
+                  if (h && h.object.userData.partId === p.id) pts.push(h.point.clone());
+                }
+                if (!pts.length) for (const m of p._all) { // thin parts: aim straight at each piece
+                  m.getWorldPosition(sz); tmp.copy(sz).sub(camera.position); ray.set(camera.position, tmp.normalize());
+                  const h = ray.intersectObjects(model.pickables, false).find(ownOrSolid);
+                  if (h && h.object.userData.partId === p.id) { pts.push(h.point.clone()); if (pts.length > 8) break; }
+                }
+                if (pts.length) {
+                  const ctr = new THREE.Vector3(); pts.forEach(q => ctr.add(q)); ctr.multiplyScalar(1 / pts.length);
+                  pts.sort((q, w) => q.distanceToSquared(ctr) - w.distanceToSquared(ctr));
+                  a.anc = p.group.worldToLocal(pts[0].clone()); pt = pts[0]; vis = true;
+                }
+              }
+            }
+            a.lastVis = vis;
+            if (!pt) { p._cand[0].getWorldPosition(cc); pt = cc; } // nothing visible: point at the hidden centre, drawn hollow
             a.vs = (a.vs === undefined ? (vis ? 1 : 0) : a.vs) + ((vis ? 1 : 0) - (a.vs === undefined ? (vis ? 1 : 0) : a.vs)) * 0.08; // smooth, no blinking
             if (a.v2 === undefined) a.v2 = a.vs > 0.5; else if (a.v2 && a.vs < 0.25) a.v2 = false; else if (!a.v2 && a.vs > 0.75) a.v2 = true; // hysteresis
             const vis2 = a.v2;
