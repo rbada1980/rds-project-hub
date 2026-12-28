@@ -30,13 +30,13 @@ const NS = "http://www.w3.org/2000/svg";
 
 // ───────────────────────── 3D viewer ─────────────────────────
 function Viewer3D({ sceneId, accent, title, partList, active, setActive, selected, setSelected, onParts, onColor, height }) {
-  const wrapRef = useRef(null), hostRef = useRef(null), canvasRef = useRef(null), labelRef = useRef(null), svgRef = useRef(null);
+  const panelRef = useRef(null), wrapRef = useRef(null), hostRef = useRef(null), canvasRef = useRef(null), labelRef = useRef(null), svgRef = useRef(null);
   const st = useRef({}), api = useRef({});
   const [err, setErr] = useState(""), [ready, setReady] = useState(false);
   const [exploded, setExploded] = useState(false), [auto, setAuto] = useState(true), [resetKey, setResetKey] = useState(0), [notes, setNotes] = useState(true);
   const [full, setFull] = useState(false), [cssFull, setCssFull] = useState(false), [, bump] = useState(0);
   const isFull = full || cssFull;
-  Object.assign(st.current, { active, selected, exploded, auto, resetKey, notes, leftPad: isFull ? 330 : 12, setActive, setSelected });
+  Object.assign(st.current, { active, selected, exploded, auto, resetKey, notes, leftPad: 12, isFull, setActive, setSelected });
 
   useEffect(() => {
     const onFs = () => setFull(document.fullscreenElement === wrapRef.current);
@@ -108,6 +108,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         return { p, i, g, leader, arrow, dot, lab, bg, badge, lw: Math.min(230, p.name.length * 6.6 + 42) };
       });
       ann.forEach(a => { a.bg.setAttribute("width", a.lw); });
+      const maxLw = ann.reduce((m, a) => Math.max(m, a.lw), 0); let camZoom = 1;
 
       function size() { const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); svg.setAttribute("viewBox", "0 0 " + w + " " + h); }
       size(); const ro = new ResizeObserver(size); ro.observe(host);
@@ -141,6 +142,9 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         if (sp) { dTarget = tmp.copy(sp._c).addScaledVector(sp.explode, 1.3); dRadius = Math.min(model.radius * 0.85, Math.max(model.radius * 0.28, sp._d * 1.9 + 3)); }
         view.tg.lerp(dTarget, 0.1);
         view.theta += (view.tTheta - view.theta) * 0.12; view.phi += (view.tPhi - view.phi) * 0.12; view.radius += ((sp ? dRadius : view.tRadius) - view.radius) * 0.1;
+        // keep the model between the two label columns so labels never sit on top of it
+        { const Wz = host.clientWidth, gut = S.notes ? Math.min(maxLw + 26, Wz * 0.22) : 0, tz = Math.max(0.5, (Wz - 2 * gut) / Wz);
+          camZoom += (tz - camZoom) * 0.15; if (Math.abs(camera.zoom - camZoom) > 0.0005) { camera.zoom = camZoom; camera.updateProjectionMatrix(); } }
         camera.position.set(view.tg.x + view.radius * Math.sin(view.phi) * Math.sin(view.theta), view.tg.y + view.radius * Math.cos(view.phi), view.tg.z + view.radius * Math.sin(view.phi) * Math.cos(view.theta));
         camera.lookAt(view.tg);
         plist.forEach(p => {
@@ -228,7 +232,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             else if (a.side === "R" && a.cx < W / 2 - 50) a.side = "L";
           });
           ["L", "R"].forEach(side => {
-            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); let last = 40;
+            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); const pe = panelRef.current; let last = side === "L" && S.isFull && pe ? pe.offsetHeight + 40 : 40;
             arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; });
           });
           items.forEach(a => {
@@ -315,7 +319,7 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         {!selPart && <div style={{ fontSize: 11, color: "#7f8fc0" }}>Click a part to expand it and change its colour · Drag to rotate in any direction · Scroll to zoom</div>}
       </div>
       {isFull && (
-        <div style={{ position: "absolute", left: 14, top: 64, width: 300, maxHeight: "calc(100% - 150px)", overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
+        <div ref={panelRef} style={{ position: "absolute", left: 14, top: 64, width: 300, maxHeight: "calc(100% - 150px)", overflow: "auto", background: "#0b1230ee", border: "1px solid #34407f", borderRadius: 14, padding: 12, backdropFilter: "blur(8px)" }}>
           <PartInfo p={partList.find(x => x.id === (selected || active))} color={ovr} dark />
         </div>
       )}
