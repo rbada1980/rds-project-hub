@@ -16489,6 +16489,9 @@ export default function App(){
   const [filterPinStar,sfps]= useState("all"); // "all"|"starred"
   const [uMenu,sMenu]       = useState(false);
   const [showMore,setShowMore] = useState(false);
+  const [trainOpen,setTrainOpen] = useState(false); // sidebar "Training" group expanded
+  const [trainCourse,setTrainCourse] = useState("autocad"); // which Training course is shown
+  useEffect(()=>{if(view==="training")setTrainOpen(true);},[view]);
   const [saving,ssv]        = useState(false);
   const [dashSearch,sdss]   = useState("");
   const [dashYear,sdsy]     = useState("All");
@@ -17957,6 +17960,32 @@ export default function App(){
         </div>
         <div style={{padding:"0 12px",flex:1,overflow:"auto"}}>
           {navs.map(([k,ico,lbl])=>{
+            if(k==="training"){
+              const tActive=view==="training";
+              return(
+                <div key={k}>
+                  <a href={stateToUrl(k,null,null,projects)} onClick={e=>{e.preventDefault();if(view==="training")setTrainOpen(o=>!o);else{setTrainOpen(true);navTo(k,null);if(isMobile)setSO(false);}}}
+                    style={{...sel(tActive&&!trainOpen),position:"relative",textDecoration:"none",display:"flex",alignItems:"center"}}>
+                    <span style={{fontSize:16}}>{ico}</span>
+                    <span style={{flex:1}}>{lbl}</span>
+                    <span style={{fontSize:11,transition:"transform .2s",transform:trainOpen?"rotate(90deg)":"none"}}>▶</span>
+                  </a>
+                  {trainOpen&&(
+                    <div style={{margin:"0 0 4px 14px",paddingLeft:10,borderLeft:`2px solid ${C.sideBorder}`}}>
+                      {[["autocad","📐","AutoCAD","#f97316"],["tekla","🏗","Tekla","#22d3ee"]].map(([ck,ci,cl,cc])=>{
+                        const on=tActive&&trainCourse===ck;
+                        return(
+                          <a key={ck} href={stateToUrl(k,null,null,projects)} onClick={e=>{e.preventDefault();setTrainCourse(ck);if(view!=="training")navTo("training",null);if(isMobile)setSO(false);}}
+                            style={{...sel(on),textDecoration:"none",padding:"7px 10px",fontSize:12.5,borderLeft:on?`3px solid ${cc}`:"3px solid transparent"}}>
+                            <span style={{fontSize:14}}>{ci}</span><span style={{flex:1,color:on?cc:undefined}}>{cl}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
             const navHref=stateToUrl(k,k==='list'?activePid:null,k==='clientprojects'?activeClient:null,projects);
             const nbadge=k==="clientfeedback"&&feedbackCount>0?feedbackCount:(k==="leaves"&&isManager?reqBadge.leave:(k==="timings"&&isManager?reqBadge.ot:0));
             // When viewing a specific project's tasks, highlight "Projects" in sidebar not "Task List"
@@ -19044,7 +19073,7 @@ export default function App(){
           <HolidayCalendarPage me={me}/>
         )}
         {view==="training"&&(isAdmin||isManager||isTeamLeader)&&(
-          <TrainingPage C={C}/>
+          <TrainingPage C={C} course={trainCourse} onCourse={setTrainCourse}/>
         )}
         {view==="clientinfo"&&isFinance&&(
           <ClientInfoPage tasks={tasks} projects={accessibleProjects} clients={clients} today={today} onOpenProject={pid=>navTo('list',pid)}/>

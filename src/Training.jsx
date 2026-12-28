@@ -356,9 +356,9 @@ function PartInfo({ p, color, dark, C }) {
 }
 
 // ───────────────────────── Page ─────────────────────────
-export default function TrainingPage({ C: theme }) {
+export default function TrainingPage({ C: theme, course: courseProp, onCourse }) {
   const C = theme || { bg: "#0f1424", card: "#171d33", surface: "#1d2540", border: "#2a3358", t1: "#f1f5f9", t2: "#cbd5e1", t3: "#8b97b8", accent: "#f97316", green: "#22c55e", red: "#ef4444" };
-  const [courseId, setCourseId] = useState("autocad");
+  const [courseId, setCourseId] = useState(courseProp || "autocad");
   const [idx, setIdx] = useState({ autocad: 0, tekla: 0 });
   const [store, setStore] = useState(() => { const s = loadStore(); return { done: s.done || {}, checks: s.checks || {} }; });
   const [active, setActive] = useState(null), [selected, setSelected] = useState(null);
@@ -372,6 +372,7 @@ export default function TrainingPage({ C: theme }) {
 
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) {} }, [store]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { if (courseProp && courseProp !== courseId) { setCourseId(courseProp); setActive(null); setSelected(null); setCelebrate(false); } }, [courseProp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stepsDone = lesson.steps.filter((_, i) => checks[lesson.id + ":" + i]).length;
   const complete = stepsDone === lesson.steps.length;
@@ -423,7 +424,7 @@ export default function TrainingPage({ C: theme }) {
             {Object.values(COURSES).map(c => {
               const on = c.id === courseId, n = c.lessons.filter(l => done[l.id]).length, pos = idx[c.id] + 1;
               return (
-                <button key={c.id} onClick={() => { setCourseId(c.id); setActive(null); setSelected(null); setCelebrate(false); }}
+                <button key={c.id} onClick={() => { setCourseId(c.id); onCourse && onCourse(c.id); setActive(null); setSelected(null); setCelebrate(false); }}
                   style={{ textAlign: "left", cursor: "pointer", fontFamily: "inherit", padding: "10px 16px", minWidth: 210, borderRadius: 14, color: "#fff", border: "1px solid " + (on ? c.color : "#2b3770"), background: on ? c.color + "26" : "#0b1230aa", boxShadow: on ? "0 8px 28px " + c.color + "33" : "none" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 16, fontWeight: 800 }}>{c.short}</span><span style={{ fontSize: 11, color: c.color, fontWeight: 800 }}>Lesson {pos}/{c.lessons.length}</span></div>
                   <div style={{ fontSize: 11, color: "#9fb0e6", marginBottom: 6 }}>{c.tagline}</div>
