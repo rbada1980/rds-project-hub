@@ -17980,12 +17980,12 @@ export default function App(){
                   </a>
                   {trainOpen&&(
                     <div style={{margin:"0 0 4px 14px",paddingLeft:10,borderLeft:`2px solid ${C.sideBorder}`}}>
-                      {[["autocad","📐","AutoCAD","#f97316"],["tekla","🏗","Tekla","#22d3ee"],["precast","🧱","Precast","#a78bfa"],["bim","🏢","BIM","#f472b6"],["mep","🔧","MEP","#facc15"]].map(([ck,ci,cl,cc])=>{
+                      {[["autocad","📐","AutoCAD","#f97316","Rebar detailing"],["tekla","🏗","Tekla","#22d3ee","Steel detailing"],["precast","🧱","Precast","#a78bfa","Concrete panels and beams"],["bim","🏢","BIM","#f472b6","Building models"],["mep","🔧","MEP","#facc15","Ducts, pipes, cables"]].map(([ck,ci,cl,cc,cd])=>{
                         const on=tActive&&trainCourse===ck;
                         return(
                           <a key={ck} href={stateToUrl(k,null,null,projects,ck)} onClick={e=>{e.preventDefault();if(view!=="training"){setTrainCourse(ck);navTo("training",null);}else pickTrainCourse(ck);if(isMobile)setSO(false);}}
                             style={{...sel(on),textDecoration:"none",padding:"7px 10px",fontSize:12.5,borderLeft:on?`3px solid ${cc}`:"3px solid transparent"}}>
-                            <span style={{fontSize:14}}>{ci}</span><span style={{flex:1,color:on?cc:undefined}}>{cl}</span>
+                            <span style={{fontSize:14,width:20,textAlign:"center",flexShrink:0}}>{ci}</span><span style={{flex:1,minWidth:0,lineHeight:1.2}}><span style={{display:"block",color:on?cc:undefined,fontWeight:700}}>{cl}</span><span style={{display:"block",fontSize:10,opacity:.65,fontWeight:400,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cd}</span></span>
                           </a>
                         );
                       })}
