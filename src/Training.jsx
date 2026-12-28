@@ -104,7 +104,6 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
         num.textContent = String(i + 1); txt.textContent = p.name;
         lab.append(bg, badge, num, txt);
         lab.addEventListener("click", ev => { ev.stopPropagation(); st.current.setSelected(st.current.selected === p.id ? null : p.id); });
-        lab.addEventListener("mouseenter", () => st.current.setActive(p.id)); lab.addEventListener("mouseleave", () => st.current.setActive(null));
         g.append(leader, arrow, dot, lab); svg.appendChild(g);
         return { p, i, g, leader, arrow, dot, lab, bg, badge, lw: Math.min(230, p.name.length * 6.6 + 42) };
       });
@@ -187,17 +186,24 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             if (tmp.z > 1) { a.g.style.display = "none"; return; }
             a.vis = vis2; a.g.style.display = ""; a.cx = (tmp.x * 0.5 + 0.5) * W; a.cy = (-tmp.y * 0.5 + 0.5) * H; items.push(a);
           });
+          items.forEach(a => { // keep each label on one side (with a dead zone) so it never jumps
+            if (!a.side) a.side = a.cx < W / 2 ? "L" : "R";
+            else if (a.side === "L" && a.cx > W / 2 + 50) a.side = "R";
+            else if (a.side === "R" && a.cx < W / 2 - 50) a.side = "L";
+          });
           ["L", "R"].forEach(side => {
-            const arr = items.filter(a => (side === "L") === (a.cx < W / 2)).sort((a, b) => a.cy - b.cy); let last = 40;
-            arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; a.side = side; });
+            const arr = items.filter(a => a.side === side).sort((a, b) => a.cy - b.cy); let last = 40;
+            arr.forEach(a => { a.ly = Math.min(H - 70, Math.max(a.cy, last + 30, 56)); last = a.ly; });
           });
           items.forEach(a => {
             const p = a.p, col = ovr[p.id] || p.color, on = act === p.id || sel === p.id, fade = sel && sel !== p.id ? 0.18 : 1, sw = on ? 3 : 2;
             a.g.setAttribute("opacity", fade);
-            const lx = a.side === "L" ? S.leftPad : W - 14 - a.lw, ly = a.ly - 12, ax = a.side === "L" ? lx + a.lw : lx, ay = a.ly;
-            a.lab.setAttribute("transform", "translate(" + lx + "," + ly + ")");
+            const tx = a.side === "L" ? S.leftPad : W - 14 - a.lw;
+            if (a.lxS === undefined) { a.lxS = tx; a.lyS = a.ly; } else { a.lxS += (tx - a.lxS) * 0.25; a.lyS += (a.ly - a.lyS) * 0.25; }
+            const lx = a.lxS, ly = a.lyS - 12, ax = a.side === "L" ? lx + a.lw : lx, ay = a.lyS;
+            a.lab.setAttribute("transform", "translate(" + lx.toFixed(1) + "," + ly.toFixed(1) + ")");
             a.bg.setAttribute("stroke", col); a.badge.setAttribute("fill", col);
-            a.leader.setAttribute("d", "M" + ax + " " + ay + "L" + a.cx + " " + a.cy); a.leader.setAttribute("stroke", col); a.leader.setAttribute("stroke-width", sw - 0.4);
+            a.leader.setAttribute("d", "M" + ax.toFixed(1) + " " + ay.toFixed(1) + "L" + a.cx.toFixed(1) + " " + a.cy.toFixed(1)); a.leader.setAttribute("stroke", col); a.leader.setAttribute("stroke-width", sw - 0.4);
             const ang = Math.atan2(a.cy - ay, a.cx - ax), hx = a.cx - Math.cos(ang) * 6, hy = a.cy - Math.sin(ang) * 6, ah = 9, aw = 5;
             const bxp = hx - Math.cos(ang) * ah, byp = hy - Math.sin(ang) * ah, nx = -Math.sin(ang) * aw, ny = Math.cos(ang) * aw;
             a.arrow.setAttribute("points", hx + "," + hy + " " + (bxp + nx) + "," + (byp + ny) + " " + (bxp - nx) + "," + (byp - ny)); a.arrow.setAttribute("fill", col);
