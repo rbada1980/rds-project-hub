@@ -321,6 +321,20 @@ function Viewer3D({ sceneId, accent, title, partList, active, setActive, selecte
             <button style={vbtn} onClick={() => setSelected(null)}>✕</button>
           </div>
         )}
+        {isFull && (
+          <div style={{ pointerEvents: "auto", display: "flex", flexWrap: "wrap", gap: 5, justifyContent: "center", alignItems: "center", background: "#0b1230cc", border: "1px solid #34407f", borderRadius: 14, padding: "6px 8px", maxWidth: "min(96%, 900px)", backdropFilter: "blur(8px)" }}>
+            <span style={{ fontSize: 9.5, letterSpacing: ".1em", fontWeight: 800, color: "#8b97b8", marginRight: 2 }}>PARTS</span>
+            {partList.map((p, i) => {
+              const col = ovr[p.id] || p.color, on = selected === p.id;
+              return (
+                <button key={p.id} onMouseEnter={() => setActive(p.id)} onMouseLeave={() => setActive(null)} onClick={() => setSelected(on ? null : p.id)}
+                  style={{ padding: "3px 9px", borderRadius: 999, border: "1px solid " + (on ? col : "#34407f"), background: on ? col + "30" : "transparent", color: on ? "#fff" : "#cbd5e1", fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}>
+                  <span style={{ display: "inline-block", width: 15, height: 15, lineHeight: "15px", textAlign: "center", borderRadius: "50%", background: col, color: "#0b1020", fontSize: 9.5, fontWeight: 800, marginRight: 5 }}>{i + 1}</span>{p.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <SketchBar sk={sk} accent={accent} />
         <div style={{ display: "flex", gap: 5, flexWrap: "wrap", justifyContent: "center" }}>
           {[["Front", 0, 1.5], ["Right", Math.PI / 2, 1.5], ["Back", Math.PI, 1.5], ["Left", -Math.PI / 2, 1.5], ["Top", 0, 0.05], ["Bottom", 0, Math.PI - 0.05]].map(([n, th, ph]) => <button key={n} style={vbtn} onClick={() => view(th, ph)}>{n}</button>)}
