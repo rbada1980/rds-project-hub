@@ -8916,6 +8916,19 @@ function LopNotice({led,type,days,date}){
     {days>0&&(bad?<div style={{color:"#ef4444",fontWeight:700,marginTop:2}}>⚠ You are applying {days} day{days>1?"s":""} but only {avail} {sick?"sick":"casual"} day{avail===1?"":"s"} available. {lop} day{lop>1?"s":""} will be Loss of Pay (LOP).</div>:<div style={{color:"#16a34a",fontWeight:600,marginTop:2}}>✓ Within your balance - no LOP.</div>)}
   </div>);
 }
+// Leave rules note (shown on the Leaves & Permissions page)
+function LeaveRulesCard({led}){
+  if(!led)return null;
+  return(
+      <div style={{marginBottom:16,background:C.surface,borderRadius:8,padding:"10px 14px",fontSize:12,color:C.t2,lineHeight:1.6}}>
+        <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>📌 Leave rules</div>
+        <div>• Every year you get <b>{LV_CASUAL} Casual</b> and <b>{LV_SICK} Sick</b> leaves. The year is counted from your joining date, and unused leaves expire on your joining anniversary.</div>
+        <div>• If you apply more days than your balance, the extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</div>
+        {led.noLate?<div>• Late logins are <b>not counted</b> for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</div>:<div>• <b>4 late logins in a month = 1 day leave</b> (after 9:45 AM). It is taken from your Casual balance, and becomes LOP if no Casual is left.</div>}
+        <div>• Sundays and holidays are not counted as leave days. Permissions and OT do not use leave balance.</div>
+      </div>
+  );
+}
 // Employee dashboard card
 function LeaveBalanceCard({me}){
   const led=useMyLeaveLedger(me);
@@ -8933,13 +8946,6 @@ function LeaveBalanceCard({me}){
         {box("Sick leaves available",led.sickAvail+" / "+LV_SICK,"used "+led.sickUsed+(led.pendS?" · pending "+led.pendS:""),led.sickAvail>0?"#22c55e":"#ef4444")}
         {led.noLate?box("Total hours worked (leave year)",fmtHM(led.workMin),(()=>{const lp=led.periods[led.periods.length-1];return lp&&lp.month===localDateStr().slice(0,7)?"this month "+fmtHM(lp.work):"hours are counted instead of late logins";})(),"#f59e0b"):box("Late logins (this leave year)",led.lateCnt,led.lateDays+" day"+(led.lateDays===1?"":"s")+" deducted from casual","#f59e0b")}
         {box("Loss of Pay (LOP) days",led.lopTotal,"leave "+led.lopLeave+" · late "+led.lopLate,led.lopTotal>0?"#ef4444":C.t2)}
-      </div>
-      <div style={{marginTop:12,background:C.surface,borderRadius:8,padding:"10px 14px",fontSize:12,color:C.t2,lineHeight:1.6}}>
-        <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>📌 Leave rules</div>
-        <div>• Every year you get <b>{LV_CASUAL} Casual</b> and <b>{LV_SICK} Sick</b> leaves. The year is counted from your joining date, and unused leaves expire on your joining anniversary.</div>
-        <div>• If you apply more days than your balance, the extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</div>
-        {led.noLate?<div>• Late logins are <b>not counted</b> for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</div>:<div>• <b>4 late logins in a month = 1 day leave</b> (after 9:45 AM). It is taken from your Casual balance, and becomes LOP if no Casual is left.</div>}
-        <div>• Sundays and holidays are not counted as leave days. Permissions and OT do not use leave balance.</div>
       </div>
     </div>
   );
@@ -16128,6 +16134,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
         </div>
       </div>}
 
+      <LeaveRulesCard led={myLed}/>
       <div style={{display:'flex',gap:6,marginBottom:20,borderBottom:`1px solid ${C.border}`,paddingBottom:0}}>
         {tabs.map(([k,ic,lb])=>(
           <button key={k} onClick={()=>setTab(k)} style={{background:'none',border:'none',borderBottom:`2px solid ${tab===k?C.accent:'transparent'}`,padding:'8px 14px',cursor:'pointer',fontWeight:700,fontSize:13,color:tab===k?C.accent:C.t3,fontFamily:'inherit',transition:'all .15s'}}>{ic} {lb}</button>
