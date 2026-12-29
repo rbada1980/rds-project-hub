@@ -2364,6 +2364,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
   const overdueList=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"&&t.status!=="On Hold");
   const overdue=overdueList.length;
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
+  const onHoldCnt=myTasks.filter(t=>t.status==="On Hold").length;
   const filteredTasks=statusFilter===null?[]:statusFilter==="All"?myTasks:statusFilter==="Overdue"?overdueList:statusFilter==="Not Yet Started"?myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started"):myTasks.filter(t=>t.status===statusFilter);
   const filterLabel=statusFilter==="All"?"All My Tasks":statusFilter==="Overdue"?"⚠ Overdue Tasks":statusFilter?`${statusFilter} Tasks`:"";
   const pct=total?Math.round(done/total*100):0;
@@ -2436,6 +2437,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
         <Stat label="Completed" value={done} sub="finished" color={C.green} onClick={()=>ssf(statusFilter==="Completed"?null:"Completed")}/>
         <Stat label="In Progress" value={inprog} sub="active" color={C.blue} onClick={()=>ssf(statusFilter==="In Progress"?null:"In Progress")}/>
         <Stat label="Not Started" value={notStarted} sub="pending" color={C.t2} onClick={()=>ssf(statusFilter==="Not Yet Started"?null:"Not Yet Started")}/>
+        <Stat label="On Hold" value={onHoldCnt} sub="paused" color={C.yellow} onClick={()=>ssf(statusFilter==="On Hold"?null:"On Hold")}/>
         <Stat label="Overdue" value={overdue} sub="need attention" color={C.red} onClick={()=>ssf(statusFilter==="Overdue"?null:"Overdue")}/>
       </div>
       {/* ── Due This Week ── */}
@@ -3929,6 +3931,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
   const inprog=myTasks.filter(t=>t.status==="In Progress").length;
   const overdue=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
+  const onHoldCnt=myTasks.filter(t=>t.status==="On Hold").length;
   const pct=total?Math.round(done/total*100):0;
   const allAssignees=[...new Set(myTasks.map(t=>t.assignee).filter(Boolean))].sort();
   const hasFilter=statusFilter!=="All"||filterProject!=="All"||filterAssignee!=="All"||search;
@@ -4019,6 +4022,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
         <Stat label="Completed" value={done} sub="finished" color={C.green} onClick={()=>{ssf("Completed");sst(true);}}/>
         <Stat label="In Progress" value={inprog} sub="active" color={C.blue} onClick={()=>{ssf("In Progress");sst(true);}}/>
         <Stat label="Not Yet Started" value={notStarted} sub="pending" color={C.t2} onClick={()=>{ssf("Not Yet Started");sst(true);}}/>
+        <Stat label="On Hold" value={onHoldCnt} sub="paused" color={C.yellow} onClick={()=>{ssf("On Hold");sst(true);}}/>
         <Stat label="Overdue" value={overdue} sub="need attention" color={C.red} onClick={()=>{ssf("All");sst(true);}}/>
       </div>
       {/* Project search */}
