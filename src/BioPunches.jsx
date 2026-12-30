@@ -33,6 +33,13 @@ export function linkUsers(users, emps) {
   return map;
 }
 
+// the logged-in user may be a different object than the one in the users list (id/username/name), so compare loosely
+const sameUser = (a, b) => !!a && !!b && (String(a.id) === String(b.id) || (a.username && b.username && String(a.username).toLowerCase() === String(b.username).toLowerCase()) || nameToks(a.name).sort().join(" ") === nameToks(b.name).sort().join(" "));
+function linkWithMe(users, emps, me) {
+  const list = (users || []).some(u => sameUser(u, me)) ? users : [...(users || []), { ...me, is_active: true }];
+  return linkUsers(list, emps);
+}
+
 async function fetchAll(db, table, build) {
   const out = [];
   for (let from = 0; ; from += 1000) {
@@ -89,9 +96,9 @@ const Chip = ({ color, children }) => <span style={{ background: color + "22", c
 export function BioDashCard({ db, C, me, users, showTeam, mode }) {
   const today = istDate(), month = today.slice(0, 7);
   const { loading, daily, emps, err } = useBio(db, mode === "today" ? today : month + "-01", month + "-31");
-  const link = useMemo(() => linkUsers(users, emps), [users, emps]);
+  const link = useMemo(() => linkWithMe(users, emps, me), [users, emps, me]);
   if (loading || err || !emps.length) return null;
-  const myCode = [...link.entries()].find(([, u]) => u.id === me.id);
+  const myCode = [...link.entries()].find(([, u]) => sameUser(u, me));
   const code = myCode && myCode[0];
   const mine = code ? daily.filter(r => r.emp_code === code) : [];
   const todayRow = mine.find(r => r.punch_date === today);
@@ -133,7 +140,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
   const [raw, setRaw] = useState(null);         // {code, date, rows}
   const from = mode === "day" ? date : month + "-01", to = mode === "day" ? date : month + "-31";
   const { loading, daily, emps, err } = useBio(db, from, to);
-  const link = useMemo(() => linkUsers(users, emps), [users, emps]);
+  const link = useMemo(() => linkWithMe(users, emps, me), [users, emps, me]);
 
   async function openRaw(code, d) {
     setRaw({ code, date: d, rows: null });
@@ -149,7 +156,8 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
   if (loading) return <div style={{ textAlign: "center", padding: 40, color: C.t3 }}>Loading punches…</div>;
   if (!emps.length) return <Note C={C}>No punch data yet. The office sync job has not saved any punches. Check that <b>rds-etp-sync</b> is running on the office server.</Note>;
 
-  const visible = [...link.entries()].filter(([, u]) => u.role !== "Admin" && (seeAll || u.id === me.id)).sort((a, b) => (a[1].name || "").localeCompare(b[1].name || ""));
+  const visible = [...link.entries()].filter(([, u]) => u.role !== "Admin" && (seeAll || sameUser(u, me))).sort((a, b) => (a[1].name || "").localeCompare(b[1].name || ""));
+  if (!seeAll && !visible.length) return <Note C={C}>Your punch code is not linked yet (Hub name: {me.name}; machine users: {emps.length}). Please tell the Admin.</Note>;
   const unlinked = seeAll ? emps.filter(e => e.active !== false && !link.has(e.emp_code)) : [];
   const byCode = {}; daily.forEach(r => { (byCode[r.emp_code] = byCode[r.emp_code] || []).push(r); });
 
