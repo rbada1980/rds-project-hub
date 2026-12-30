@@ -1,6 +1,7 @@
 // Biometric punches (Easy Time Pro) - read-only views used by the Timings page, the Dashboard and the Leaves page.
 // Data tables (same on the online and the offline site): bio_daily, bio_employees, bio_punches. Times are Indian time kept as text.
 import { useState, useEffect, useMemo } from "react";
+import * as XLSX from "xlsx";
 
 // Late = first punch after start time + 15 min grace. Office 09:30 (late after 09:45). HR & Finance work 10:00 to 06:00 (late after 10:15).
 const lateLimit = u => (u && u.role === "HR & Finance" ? 615 : 585);
@@ -220,6 +221,100 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ───────────────────────── Advanced Attendance: day-wise timings, full / half day ─────────────────────────
+// Same rules as the Hub attendance: Full Day = first punch by start+15 min and last punch at/after end-15 min.
+// Half Day = at least 4 hours of regular time (after the 45 min lunch). Otherwise Partial. Office 09:30-18:30; HR & Finance 10:00-18:00.
+const sched = u => (u && u.role === "HR & Finance" ? { start: 600, end: 1080 } : { start: 570, end: 1110 });
+function dayStatus(r, u, holSet, today) {
+  const d = new Date(r.punch_date + "T12:00:00").getDay();
+  const off = d === 0 || (holSet && holSet.has(r.punch_date));
+  const li = toMin(r.first_in), lo = r.punches > 1 ? toMin(r.last_out) : null;
+  if (lo == null) return { st: r.punch_date === today ? "Working" : "No Out", reg: 0, ot: 0, gross: 0, off };
+  const gross = Math.max(0, lo - li);
+  if (off) return { st: "Off-day Work", reg: 0, ot: gross, gross, off };
+  const S = sched(u), grace = 15, lunch = 45;
+  const regSpan = Math.max(0, Math.min(lo, S.end) - Math.max(li, S.start));
+  const reg = Math.max(0, regSpan - (gross >= 300 ? lunch : 0));
+  const ot = Math.max(0, Math.min(lo, S.start) - li) + Math.max(0, lo - Math.max(li, S.end));
+  const full = li <= S.start + grace && lo >= S.end - grace;
+  return { st: full ? "Full Day" : reg >= 240 ? "Half Day" : "Partial", reg, ot, gross, off };
+}
+const stColor = st => st === "Full Day" ? "#22c55e" : st === "Half Day" ? "#eab308" : st === "Partial" ? "#f59e0b" : st === "Working" ? "#3b82f6" : st === "Off-day Work" ? "#8b5cf6" : "#ef4444";
+
+export function BioAdvancedView({ db, C, users, from, to, fEmp, holSet }) {
+  const today = istDate();
+  const { loading, daily, emps, err } = useBio(db, from, to);
+  const link = useMemo(() => linkUsers(users, emps), [users, emps]);
+  const [sub, setSub] = useState("summary");
+  const [page, setPage] = useState(0);
+  useEffect(() => { setPage(0); }, [sub, from, to, fEmp]);
+  if (err) return <div style={{ padding: 24, color: C.t2, fontSize: 13 }}>Punch data is not available yet. {/relation|bio_|does not exist|Unknown table/i.test(err) ? "The punch tables are not set up on this site." : err}</div>;
+  if (loading) return <div style={{ textAlign: "center", padding: 40, color: C.t3 }}>Loading punches…</div>;
+  if (!emps.length) return <div style={{ padding: 24, color: C.t2, fontSize: 13 }}>No punch data yet. Check that the office sync job (rds-etp-sync) is running.</div>;
+
+  const people = [...link.entries()].map(([code, u]) => ({ code, u })).filter(x => x.u.role !== "Admin" && (fEmp === "All" || x.u.name === fEmp)).sort((a, b) => (a.u.name || "").localeCompare(b.u.name || ""));
+  const byCode = {}; daily.forEach(r => { (byCode[r.emp_code] = byCode[r.emp_code] || []).push(r); });
+  const flat = [], summ = [];
+  people.forEach(({ code, u }) => {
+    const rows = (byCode[code] || []).sort((a, b) => a.punch_date.localeCompare(b.punch_date));
+    const s = { u, days: 0, full: 0, half: 0, partial: 0, noOut: 0, late: 0, off: 0, gross: 0, net: 0, ot: 0 };
+    rows.forEach(r => {
+      const x = dayStatus(r, u, holSet, today), late = isLate(u, r.first_in);
+      s.days++; s.gross += x.gross; s.net += x.reg; s.ot += x.ot; if (late && !x.off) s.late++;
+      if (x.st === "Full Day") s.full++; else if (x.st === "Half Day") s.half++; else if (x.st === "Partial") s.partial++; else if (x.st === "No Out") s.noOut++; else if (x.st === "Off-day Work") s.off++;
+      flat.push({ u, r, x, late: late && !x.off });
+    });
+    summ.push(s);
+  });
+
+  function exportXlsx() {
+    const wb = XLSX.utils.book_new();
+    const S = [["Employee", "Role", "Days punched", "Full days", "Half days", "Partial days", "No Out", "Off-day work", "Late punches", "Login hours (first to last)", "Net regular hours", "OT hours"]]
+      .concat(summ.map(s => [s.u.name, s.u.role, s.days, s.full, s.half, s.partial, s.noOut, s.off, s.late, +(s.gross / 60).toFixed(2), +(s.net / 60).toFixed(2), +(s.ot / 60).toFixed(2)]));
+    const D = [["Employee", "Role", "Date", "Day", "In", "Out", "Login hours", "Net regular hours", "OT hours", "Punches", "Status", "Late"]]
+      .concat(flat.map(f => [f.u.name, f.u.role, fmtDay(f.r.punch_date), dow(f.r.punch_date), f.r.first_in, f.r.punches > 1 ? f.r.last_out : "", +(f.x.gross / 60).toFixed(2), +(f.x.reg / 60).toFixed(2), +(f.x.ot / 60).toFixed(2), f.r.punches, f.x.st, f.late ? "Late" : ""]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(S), "Punch Summary");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(D), "Day-wise Timings");
+    XLSX.writeFile(wb, "RDS_Punch_Attendance_" + from + "_to_" + to + ".xlsx");
+  }
+
+  const TH = ({ children, c }) => <th style={{ textAlign: c ? "center" : "left", padding: "9px 12px", color: C.t3, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: ".05em", borderBottom: "1px solid " + C.border, whiteSpace: "nowrap" }}>{children}</th>;
+  const TD = ({ children, c, s }) => <td style={{ padding: "8px 12px", textAlign: c ? "center" : "left", fontSize: 13, color: C.t1, borderBottom: "1px solid " + C.border + "55", ...s }}>{children}</td>;
+  const sb = (k, l) => <button key={k} onClick={() => setSub(k)} style={{ background: sub === k ? C.accent : "transparent", border: "none", borderRadius: 7, padding: "6px 14px", color: sub === k ? "#fff" : C.t2, fontWeight: sub === k ? 700 : 500, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}>{l}</button>;
+  const PAGE = 100, pages = Math.max(1, Math.ceil(flat.length / PAGE)), pg = Math.min(page, pages - 1);
+
+  return (
+    <div style={{ padding: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+        <div style={{ display: "flex", gap: 3, background: C.surface, borderRadius: 9, padding: 3 }}>{sb("summary", "Summary")}{sb("days", "Day-wise timings")}</div>
+        <button onClick={exportXlsx} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 8, padding: "6px 12px", color: C.t1, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}>⬇ Excel (summary + day-wise)</button>
+        <span style={{ fontSize: 11.5, color: C.t3 }}>From the office machine. Full Day = in by start+15 min and out at/after end-15 min. Half Day = at least 4 h regular time after 45 min lunch. Office 9:30-6:30 (HR &amp; Finance 10:00-6:00).</span>
+      </div>
+      {sub === "summary" ? (
+        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr><TH>Employee</TH><TH c>Days</TH><TH c>Full</TH><TH c>Half</TH><TH c>Partial</TH><TH c>No Out</TH><TH c>Late</TH><TH c>Login hours</TH><TH c>Net hours</TH><TH c>OT</TH></tr></thead>
+          <tbody>{summ.map(s => <tr key={s.u.id}>
+            <TD s={{ fontWeight: 700 }}>{s.u.name}<div style={{ fontSize: 11, color: C.t3, fontWeight: 400 }}>{s.u.role}</div></TD><TD c>{s.days}</TD>
+            <TD c s={{ color: "#22c55e", fontWeight: 700 }}>{s.full}</TD><TD c s={{ color: "#eab308", fontWeight: 700 }}>{s.half}</TD><TD c s={{ color: "#f59e0b", fontWeight: 700 }}>{s.partial}</TD>
+            <TD c>{s.noOut}</TD><TD c s={{ color: s.late ? "#ef4444" : C.t2, fontWeight: 700 }}>{s.late}</TD><TD c s={{ fontWeight: 700 }}>{hm(s.gross)}</TD><TD c>{hm(s.net)}</TD><TD c>{hm(s.ot)}</TD></tr>)}</tbody></table></div>
+      ) : (<>
+        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr><TH>Employee</TH><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Login hours</TH><TH c>Net</TH><TH c>OT</TH><TH c>Punches</TH><TH c>Status</TH></tr></thead>
+          <tbody>{flat.slice(pg * PAGE, pg * PAGE + PAGE).map((f, i) => <tr key={f.r.emp_code + f.r.punch_date + i}>
+            <TD s={{ fontWeight: 700 }}>{f.u.name}</TD><TD>{fmtDay(f.r.punch_date)} <span style={{ color: C.t3 }}>{dow(f.r.punch_date)}</span></TD>
+            <TD c s={{ color: f.late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(f.r.first_in)}</TD><TD c>{f.r.punches > 1 ? t12(f.r.last_out) : "-"}</TD>
+            <TD c s={{ fontWeight: 700 }}>{f.r.punches > 1 ? hm(f.x.gross) : "-"}</TD><TD c>{f.r.punches > 1 ? hm(f.x.reg) : "-"}</TD><TD c>{f.x.ot ? hm(f.x.ot) : "-"}</TD><TD c>{f.r.punches}</TD>
+            <TD c><span style={{ color: stColor(f.x.st), fontWeight: 700, fontSize: 12 }}>{f.x.st}</span>{f.late && <span style={{ marginLeft: 6, color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Late</span>}</TD></tr>)}</tbody></table></div>
+        {flat.length === 0 && <div style={{ padding: 20, color: C.t3, textAlign: "center" }}>No punches in this period.</div>}
+        {pages > 1 && <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, fontSize: 12.5, color: C.t2 }}>
+          <button disabled={pg === 0} onClick={() => setPage(pg - 1)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 7, padding: "4px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", opacity: pg === 0 ? 0.4 : 1 }}>← Prev</button>
+          <span>Page {pg + 1} of {pages} ({flat.length} rows)</span>
+          <button disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 7, padding: "4px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", opacity: pg >= pages - 1 ? 0.4 : 1 }}>Next →</button></div>}
+      </>)}
     </div>
   );
 }

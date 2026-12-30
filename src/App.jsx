@@ -4,7 +4,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
-import { BioPunchesPage, BioDashCard } from "./BioPunches.jsx";
+import { BioPunchesPage, BioDashCard, BioAdvancedView } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -9510,10 +9510,12 @@ function AttendanceAdvanced({users}){
           {card("Comp-off",sum("compOff"),"#14b8a6","days earned")}
         </div>
         <div style={{display:"flex",gap:6,marginBottom:10}}>
-          {[["summary","Employee Summary"],["payroll","Payroll"],["daily","Daily Detail"],["leaves","Leaves & Permissions ("+approvedLR.length+")"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
+          {[["summary","Employee Summary"],["payroll","Payroll"],["daily","Daily Detail"],["bio","🖐 Biometric (day-wise)"],["leaves","Leaves & Permissions ("+approvedLR.length+")"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
         </div>
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
-          {view==="summary"?(
+          {view==="bio"?(
+            <BioAdvancedView db={supabase} C={C} users={users} from={range.from} to={range.to} fEmp={fEmp} holSet={holSet}/>
+          ):view==="summary"?(
             <table style={{width:"100%",borderCollapse:"collapse"}}>
               <thead><tr style={{background:C.surface}}>{["Employee","Present","Full","Half","Partial","Leave","Late","Working","OT approved","OT awaiting","Extra OT","Lunch/Break","Permission","Comp-off"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
