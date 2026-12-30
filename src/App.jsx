@@ -17477,6 +17477,8 @@ export default function App(){
   const isRegularUser=!isAdmin&&!isManager&&!isTeamLeader&&!isClient&&!isFinance;
   // O(1) revision lookup - rebuilt only when allRevisions changes
   const revByTaskId=useMemo(()=>{const m=new Map();allRevisions.forEach(rv=>{const k=String(rv.task_id);if(!m.has(k))m.set(k,[]);m.get(k).push(rv);});m.forEach(v=>v.sort((a,b)=>a.revision_number-b.revision_number));return m;},[allRevisions]);
+  // Same person match as the Task List: assignee, detailer, checker, or a revision detailer/checker
+  const dashUserMatch=(t,u)=>{if(t.assignee===u||t.detailer===u||t.checker===u)return true;const rv=revByTaskId.get(String(t.id));return !!rv&&rv.some(r=>r.detailer===u||r.checker===u);};
   const filtered=useMemo(()=>tasks.filter(t=>{
     if(!accessibleProjIds.has(t.project_id))return false;
     if(isRegularUser&&!userMatchesStr(me,t.assignee)&&!userMatchesStr(me,t.detailer)&&!userMatchesStr(me,t.checker))return false;
@@ -17519,7 +17521,7 @@ export default function App(){
   const hasDashFilter=dashSearch||dashUser!=="All"||dashProject!=="All"||dashClient!=="All"||dashTask!=="All"||dashStatus!=="All"||dashRevision!=="All"||(dashYear!=="All"||dashYearExplicit)||dashMonth!=="All";
   const filteredDashTasks=useMemo(()=>dashTasks.filter(t=>{
     if(dashSearch&&!t.title.toLowerCase().includes(dashSearch.toLowerCase()))return false;
-    if(dashUser!=="All"&&t.assignee!==dashUser)return false;
+    if(dashUser!=="All"&&!dashUserMatch(t,dashUser))return false;
     if(dashProject!=="All"&&t.project_id!==dashProject)return false;
     if(dashTask!=="All"&&t.id!==dashTask)return false;
     if(dashStatus!=="All"){const isNotStarted=dashStatus==="Not Yet Started"&&(t.status==="Not Yet Started"||t.status==="To Be Started");if(!isNotStarted&&t.status!==dashStatus)return false;}
@@ -17538,7 +17540,7 @@ export default function App(){
       if(dd.slice(5,7)!==dashMonth)return false;
     }
     return true;
-  }),[dashTasks,dashSearch,dashUser,dashProject,dashTask,dashStatus,dashClient,projectById,dashRevision,allRevisions,dashYear,dashYearExplicit,dashMonth,_effectiveYear]);
+  }),[dashTasks,dashSearch,dashUser,dashProject,dashTask,dashStatus,dashClient,projectById,dashRevision,allRevisions,revByTaskId,dashYear,dashYearExplicit,dashMonth,_effectiveYear]);
   // Effective status per task - uses latest revision's status if task has revisions
   const dashEffStatus=useMemo(()=>{
     const m=new Map();
@@ -18857,8 +18859,9 @@ export default function App(){
                   <option value="Has Revisions">Revision Tasks</option>
                 </select>
                 {/* 7. Year */}
-                <select value={dashYear} onChange={e=>{sdsy(e.target.value);sdyex(e.target.value==="All");}} style={{flex:1,minWidth:0,background:C.surface,border:`1px solid ${(dashYear!=="All"||dashYearExplicit)?C.accent:C.border}`,borderRadius:8,padding:isMobile?"7px 6px":"8px 10px",color:(dashYear!=="All"||dashYearExplicit)?C.accent:C.t1,fontSize:isMobile?12:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
-                  <option value="All">All Years</option>
+                <select value={dashYear==="All"&&dashYearExplicit?"__all":dashYear} onChange={e=>{const v=e.target.value;if(v==="__all"){sdsy("All");sdyex(true);}else{sdsy(v);sdyex(false);}}} style={{flex:1,minWidth:0,background:C.surface,border:`1px solid ${(dashYear!=="All"||dashYearExplicit)?C.accent:C.border}`,borderRadius:8,padding:isMobile?"7px 6px":"8px 10px",color:(dashYear!=="All"||dashYearExplicit)?C.accent:C.t1,fontSize:isMobile?12:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
+                  <option value="All">{"Default: "+_cy+" + pending"}</option>
+                  <option value="__all">All Years</option>
                   {(()=>{const yrs=[...new Set(dashTasks.map(t=>(t.due_date||t.created_at||"").slice(0,4)).filter(y=>y&&y.length===4))].sort((a,b)=>b-a);return yrs.map(y=><option key={y} value={y}>{y}</option>);})()}
                 </select>
                 {/* 8. Month */}
@@ -18897,7 +18900,7 @@ export default function App(){
             {(()=>{
               const _rp=dashProject!=="All"&&dashClient!=="All"&&!accessibleProjects.find(p=>p.id===dashProject&&(p.client||"Unassigned")===dashClient);if(_rp)sdsp("All");
               const _rt=dashTask!=="All"&&(dashProject!=="All"?!dashTasks.some(t=>t.id===dashTask&&t.project_id===dashProject):dashClient!=="All"&&(()=>{const cPIds=new Set(accessibleProjects.filter(p=>(p.client||"Unassigned")===dashClient).map(p=>p.id));return!dashTasks.some(t=>t.id===dashTask&&cPIds.has(t.project_id));})());if(_rt)sdst("All");
-              const _ru=dashUser!=="All"&&dashClient!=="All"&&(()=>{const cPIds=new Set(accessibleProjects.filter(p=>(p.client||"Unassigned")===dashClient).map(p=>p.id));return!dashTasks.some(t=>cPIds.has(t.project_id)&&t.assignee===dashUser);})();if(_ru)sdsu("All");
+              const _ru=dashUser!=="All"&&dashClient!=="All"&&(()=>{const cPIds=new Set(accessibleProjects.filter(p=>(p.client||"Unassigned")===dashClient).map(p=>p.id));return!dashTasks.some(t=>cPIds.has(t.project_id)&&dashUserMatch(t,dashUser));})();if(_ru)sdsu("All");
             })()}
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
               <h2 style={{margin:0,fontSize:16,fontWeight:700,color:C.t1}}>Projects Overview</h2>
@@ -18905,7 +18908,7 @@ export default function App(){
                 const ids=new Set(accessibleProjects.filter(p=>{
                   if(dashClient!=="All"&&(p.client||"Unassigned")!==dashClient)return false;
                   if(dashProject!=="All"&&p.id!==dashProject)return false;
-                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.assignee===dashUser))return false;
+                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&dashUserMatch(t,dashUser)))return false;
                   if(dashTask!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.id===dashTask))return false;
                   if(dashStatus!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&(dashStatus==="Not Yet Started"?(t.status==="Not Yet Started"||t.status==="To Be Started"):t.status===dashStatus)))return false;
                   return true;}).map(p=>p.id));
@@ -18925,7 +18928,7 @@ export default function App(){
               const mobList=accessibleProjects.filter(p=>{
                   if(dashClient!=="All"&&(p.client||"Unassigned")!==dashClient)return false;
                   if(dashProject!=="All"&&p.id!==dashProject)return false;
-                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.assignee===dashUser))return false;
+                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&dashUserMatch(t,dashUser)))return false;
                   if(dashTask!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.id===dashTask))return false;
                   if(dashStatus!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&(dashStatus==="Not Yet Started"?(t.status==="Not Yet Started"||t.status==="To Be Started"):t.status===dashStatus)))return false;
                   if(searchProj&&!p.name.toLowerCase().includes(searchProj.toLowerCase()))return false;
@@ -18975,7 +18978,7 @@ export default function App(){
                 const dashFilteredProjects=accessibleProjects.filter(p=>{
                   if(dashClient!=="All"&&(p.client||"Unassigned")!==dashClient)return false;
                   if(dashProject!=="All"&&p.id!==dashProject)return false;
-                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.assignee===dashUser))return false;
+                  if(dashUser!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&dashUserMatch(t,dashUser)))return false;
                   if(dashTask!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&t.id===dashTask))return false;
                   if(dashStatus!=="All"&&!dashTasks.some(t=>t.project_id===p.id&&(dashStatus==="Not Yet Started"?(t.status==="Not Yet Started"||t.status==="To Be Started"):t.status===dashStatus)))return false;
                   return true;
