@@ -72,6 +72,25 @@ function useBio(db, from, to) {
   return st;
 }
 
+// Works out In / Out for every punch of one day and the real break time (punches alternate In, Out, In, Out ...).
+// Repeat taps are ignored: taps under 60 s apart, taps within 5 min after the first punch, and within 5 min before the last punch.
+// Odd count: the last punch is only the final Out. Returns {brk (minutes), lab: [In|Out|tap per punch], back: {index: minutes away before this In}}
+function secOf(t) { return +t.slice(11, 13) * 3600 + +t.slice(14, 16) * 60 + +t.slice(17, 19); }
+function classifyDay(times) {
+  const s = times.map(secOf), lab = times.map(() => "tap"), back = {};
+  let keep = [], last = -1e9;
+  s.forEach((x, i) => { if (x - last >= 60) { keep.push(i); last = x; } });
+  if (keep.length >= 2) { const f = keep[0]; keep = [f, ...keep.slice(1).filter(i => s[i] - s[f] >= 300)]; }
+  if (keep.length >= 2) { const f = keep[0], l = keep[keep.length - 1]; keep = [f, ...keep.slice(1, -1).filter(i => s[l] - s[i] >= 300), l]; }
+  const n = keep.length;
+  if (n < 2) { if (n) lab[keep[0]] = "In"; return { brk: 0, lab, back }; }
+  const lim = n % 2 === 0 ? n - 1 : n - 2;
+  keep.forEach((idx, k) => { lab[idx] = k % 2 === 0 && k <= lim ? "In" : "Out"; });
+  let brk = 0;
+  for (let k = 1; k < lim; k += 2) { const g = s[keep[k + 1]] - s[keep[k]]; brk += g; back[keep[k + 1]] = Math.round(g / 60); }
+  return { brk: Math.round(brk / 60), lab, back };
+}
+
 // hours for one day row (a day that is still open today counts up to now)
 function dayMin(r, today) {
   if (!r) return 0;
@@ -222,9 +241,9 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
         <div onClick={() => setRaw(null)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div onClick={e => e.stopPropagation()} style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 18, width: 340, maxHeight: "80vh", overflowY: "auto" }}>
             <div style={{ fontWeight: 800, color: C.t1, marginBottom: 2 }}>{(link.get(raw.code) || {}).name || raw.code}</div>
-            <div style={{ fontSize: 12, color: C.t3, marginBottom: 10 }}>All punches on {fmtDay(raw.date)}</div>
+            <div style={{ fontSize: 12, color: C.t3, marginBottom: 10 }}>All punches on {fmtDay(raw.date)}{raw.rows && raw.rows.length > 0 ? " (break " + classifyDay(raw.rows.map(p => p.punch_time)).brk + " min)" : ""}</div>
             {raw.rows == null ? <div style={{ color: C.t3 }}>Loading…</div> : raw.rows.length === 0 ? <div style={{ color: C.t3 }}>No punches found.</div> :
-              raw.rows.map((p, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid " + C.border + "55", fontSize: 13, color: C.t1 }}><span>{t12(p.punch_time.slice(11))}</span><span style={{ color: C.t3 }}>{p.terminal || ""}</span></div>)}
+              (() => { const cl = classifyDay(raw.rows.map(p => p.punch_time)); return raw.rows.map((p, i) => { const L = cl.lab[i], col = L === "In" ? "#22c55e" : L === "Out" ? "#ef4444" : C.t3; return <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 0", borderBottom: "1px solid " + C.border + "55", fontSize: 13, color: C.t1 }}><span>{t12(p.punch_time.slice(11))}</span><span style={{ color: C.t3, fontSize: 11 }}>{cl.back[i] != null ? "break " + cl.back[i] + " min" : ""}</span><span style={{ color: col, fontWeight: 700, minWidth: 70, textAlign: "right" }}>{L === "tap" ? "repeat tap" : L}</span></div>; }); })()}
             <button onClick={() => setRaw(null)} style={{ marginTop: 12, background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "6px 14px", color: C.t2, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
           </div>
         </div>

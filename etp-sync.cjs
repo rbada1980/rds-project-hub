@@ -126,17 +126,23 @@ async function pullEmployees() {
   return n;
 }
 
-// Real break time from the punches: punches alternate In, Out, In, Out ... so the gap from each Out to the next In is a break.
-// Double taps (less than 60 seconds apart) are ignored. If the count is odd, the last punch is only the final Out.
+// Works out In / Out for every punch of one day and the real break time (punches alternate In, Out, In, Out ...).
+// Repeat taps are ignored: taps under 60 s apart, taps within 5 min after the first punch, and within 5 min before the last punch.
+// Odd count: the last punch is only the final Out. Returns {brk (minutes), lab: [In|Out|tap per punch], back: {index: minutes away before this In}}
 function secOf(t) { return +t.slice(11, 13) * 3600 + +t.slice(14, 16) * 60 + +t.slice(17, 19); }
-function calcDay(times) {
-  const p = []; let last = -1e9;
-  for (const t of times) { const x = secOf(t); if (x - last >= 60) { p.push(x); last = x; } }
-  const n = p.length; if (n < 2) return { brk: 0 };
+function classifyDay(times) {
+  const s = times.map(secOf), lab = times.map(() => "tap"), back = {};
+  let keep = [], last = -1e9;
+  s.forEach((x, i) => { if (x - last >= 60) { keep.push(i); last = x; } });
+  if (keep.length >= 2) { const f = keep[0]; keep = [f, ...keep.slice(1).filter(i => s[i] - s[f] >= 300)]; }
+  if (keep.length >= 2) { const f = keep[0], l = keep[keep.length - 1]; keep = [f, ...keep.slice(1, -1).filter(i => s[l] - s[i] >= 300), l]; }
+  const n = keep.length;
+  if (n < 2) { if (n) lab[keep[0]] = "In"; return { brk: 0, lab, back }; }
+  const lim = n % 2 === 0 ? n - 1 : n - 2;
+  keep.forEach((idx, k) => { lab[idx] = k % 2 === 0 && k <= lim ? "In" : "Out"; });
   let brk = 0;
-  const lim = n % 2 === 0 ? n - 1 : n - 2;       // even: pairs cover all punches; odd: leave the last one as the final Out
-  for (let i = 1; i < lim; i += 2) brk += p[i + 1] - p[i];
-  return { brk: Math.round(brk / 60) };
+  for (let k = 1; k < lim; k += 2) { const g = s[keep[k + 1]] - s[keep[k]]; brk += g; back[keep[k + 1]] = Math.round(g / 60); }
+  return { brk: Math.round(brk / 60), lab, back };
 }
 async function buildDaily(dates) {
   const r = await pool.query(`SELECT emp_code, punch_date, punch_time FROM bio_punches WHERE punch_date = ANY($1::text[]) ORDER BY emp_code, punch_date, punch_time`, [dates]);
@@ -145,7 +151,7 @@ async function buildDaily(dates) {
   for (const [k, t] of g) {
     const [code, date] = k.split("|"), mn = t[0], mx = t[t.length - 1], c = t.length;
     const span = c > 1 ? Math.floor((secOf(mx) - secOf(mn)) / 60) : 0;
-    const brk = c > 1 ? calcDay(t).brk : 0;
+    const brk = c > 1 ? classifyDay(t).brk : 0;
     await pool.query(`INSERT INTO bio_daily (emp_code, punch_date, first_in, last_out, punches, work_min, break_min, cloud_ok)
       VALUES ($1,$2,$3,$4,$5,$6,$7,FALSE)
       ON CONFLICT (emp_code, punch_date) DO UPDATE SET first_in=EXCLUDED.first_in, last_out=EXCLUDED.last_out, punches=EXCLUDED.punches, work_min=EXCLUDED.work_min, break_min=EXCLUDED.break_min, cloud_ok=FALSE
@@ -200,12 +206,12 @@ async function cycle() {
   busy = false;
 }
 (async () => { await setup(); await loadActive(); log("Easy Time Pro sync started");
-  if (state.brkV3 !== true) {   // one time: work out the real break for every old day too
+  if (state.brkV4 !== true) {   // one time: work out the real break for every old day too
     try {
       const dd = await pool.query(`SELECT DISTINCT punch_date FROM bio_punches`);
       const all = dd.rows.map(x => x.punch_date);
       for (let i = 0; i < all.length; i += 20) await buildDaily(all.slice(i, i + 20));
       await pool.query(`UPDATE bio_daily SET cloud_ok=FALSE`);
-      state.brkV3 = true; saveState(); log("real break time worked out for", all.length, "days");
+      state.brkV4 = true; saveState(); log("real break time worked out for", all.length, "days");
     } catch (e) { log("break backfill error:", e.message); }
   } await cycle(); setInterval(cycle, INTERVAL); })();
