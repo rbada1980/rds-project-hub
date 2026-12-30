@@ -4,6 +4,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
+import { BioPunchesPage, BioDashCard } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -12096,10 +12097,10 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]])]
+      ?[["employees","👥","Employees"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]])]
       :isManager
-        ?[["myatt","🕐","My Attendance"],["advatt","📊","Advanced Attendance"],["attreq","📝","Requests"]]
-        :[["myatt","🕐","My Attendance"],["attreq","📝","Requests"]];
+        ?[["myatt","🕐","My Attendance"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],["attreq","📝","Requests"]]
+        :[["myatt","🕐","My Attendance"],["punches","🖐","Punches"],["attreq","📝","Requests"]];
 
   const analyticsTabs=isClient
     ?[["scorecards","🏅","Scorecards"]]
@@ -12184,6 +12185,9 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
         ):tab==="attendance"?(
           <AttendancePage users={users}/>
 
+        /* ── PUNCHES (biometric) TAB ── */
+        ):tab==="punches"?(
+          <BioPunchesPage db={supabase} C={C} me={me} users={users} seeAll={isAdmin||isManager||isTeamLeader||isFinance} defaultMonth={month}/>
         /* ── MY ATTENDANCE TAB ── */
         ):tab==="myatt"?(
           <div>
@@ -16141,6 +16145,7 @@ function LeavePermissionPage({me,users,isAdmin,isManager,isTeamLeader,isFinance,
       </div>}
 
       <LeaveRulesCard led={myLed}/>
+      {!isAdmin&&<BioDashCard db={supabase} C={C} me={me} users={users} mode="month" showTeam={false}/>}
       <div style={{display:'flex',gap:6,marginBottom:20,borderBottom:`1px solid ${C.border}`,paddingBottom:0}}>
         {tabs.map(([k,ic,lb])=>(
           <button key={k} onClick={()=>setTab(k)} style={{background:'none',border:'none',borderBottom:`2px solid ${tab===k?C.accent:'transparent'}`,padding:'8px 14px',cursor:'pointer',fontWeight:700,fontSize:13,color:tab===k?C.accent:C.t3,fontFamily:'inherit',transition:'all .15s'}}>{ic} {lb}</button>
@@ -18389,6 +18394,7 @@ export default function App(){
         }{view==="backup"&&isAdmin&&<BackupCenter me={me}/>}
         {view==="dashboard"&&!isClient&&<SpecialDayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!isAdmin&&<LeaveBalanceCard me={me}/>}
+        {view==="dashboard"&&!isClient&&<BioDashCard db={supabase} C={C} me={me} users={users} showTeam={isAdmin||isManager||isTeamLeader||isFinance}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}

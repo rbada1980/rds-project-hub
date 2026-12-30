@@ -26,3 +26,7 @@ certs/
 
 # secret key for the offline sync - never commit
 sync-config.json
+
+# Easy Time Pro (biometric) credentials and sync state - never commit
+etp-config.json
+etp-sync-state.json

@@ -1310,7 +1310,7 @@ app.post("/api/rpc", async (req, res) => {
     "notifications","announcements","workflows",
     "war_room_messages","war_room_pins","war_room_reactions",
     "war_room_reads","war_room_scheduled","settings","attendance","breaks","time_logs","audit_logs","holidays",
-    "employee_of_month","task_revisions"
+    "employee_of_month","task_revisions","bio_punches","bio_employees","bio_daily"
   ]);
   if (!RPC_TABLES.has(table)) return res.json({ data: null, error: { message: "Unknown table: " + table } });
 
