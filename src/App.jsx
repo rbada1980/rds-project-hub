@@ -110,6 +110,8 @@ let PRI_CLR={High:C.red,Medium:C.yellow,Low:C.green};
 const PROJECT_COLORS=[C.teal,C.blue,C.purple,C.accent,C.green,"#ec4899","#f59e0b"];
 const DEPT_TYPE_CFG={Rebar:{color:"#f97316",icon:"🔩"},Tekla:{color:"#8b5cf6",icon:"🖥"},Precast:{color:"#14b8a6",icon:"🏗"},Cobiox:{color:"#06b6d4",icon:"🏢"},MEP:{color:"#ec4899",icon:"⚙️"},"Rebar Estimation":{color:"#e11d48",icon:"📐"}};
 const getStatusColor=s=>STATUS_CLR[s]||C.t3;
+// Whole calendar days between a timestamp and now, in Indian time (so "Today" and "Yesterday" follow the IST date, not a 24-hour window)
+const istDayDiff=ts=>{const f=x=>new Date(x).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});return Math.round((Date.parse(f(Date.now())+"T00:00:00Z")-Date.parse(f(ts)+"T00:00:00Z"))/86400000);};
 const isDone=s=>s==="Done"||s==="Completed"; // "Done" kept for legacy data
 // Task is effectively done if DB status is Done/Completed OR both detailer+checker are done (auto-computed Completed)
 const isTaskDone=t=>isDone(t.status)||(isDone(t.detailer_status)&&isDone(t.checker_status));
@@ -7476,7 +7478,7 @@ function ProjectActivityFeed({projectId,tasks,isAdmin,isManager}){
 
   function fmtTime(ts){
     const d=new Date(ts);const now=new Date();
-    const diff=Math.floor((now-d)/86400000);
+    const diff=istDayDiff(d);
     const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diff===0)return"Today, "+t;
     if(diff===1)return"Yesterday, "+t;
@@ -7488,7 +7490,7 @@ function ProjectActivityFeed({projectId,tasks,isAdmin,isManager}){
     const g={};
     for(const l of logs){
       const d=new Date(l.created_at);const now=new Date();
-      const diff=Math.floor((now-d)/86400000);
+      const diff=istDayDiff(d);
       const _s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
       const label=diff===0?"Today":diff===1?"Yesterday":_s.slice(5,7)+"/"+_s.slice(8)+"/"+_s.slice(0,4);
       if(!g[label])g[label]=[];
@@ -7786,7 +7788,7 @@ function TaskRevisions({taskId,me,taskStatus,onRevisionChange,users=[],taskTitle
   function fmtTime(ts){
     const d=new Date(ts);
     const now=new Date();
-    const diffDays=Math.floor((now-d)/86400000);
+    const diffDays=istDayDiff(d);
     const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diffDays===0)return"Today, "+t;
     if(diffDays===1)return"Yesterday, "+t;
@@ -7993,7 +7995,7 @@ function TaskHistory({taskId,me,historyKey}){
   function fmtTime(ts){
     const d=new Date(ts);
     const now=new Date();
-    const diffDays=Math.floor((now-d)/86400000);
+    const diffDays=istDayDiff(d);
     const timeStr=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});
     if(diffDays===0)return timeStr;
     if(diffDays===1)return"Yesterday "+timeStr;
@@ -8005,7 +8007,7 @@ function TaskHistory({taskId,me,historyKey}){
     for(const l of logs){
       const d=new Date(l.created_at);
       const now=new Date();
-      const diffDays=Math.floor((now-d)/86400000);
+      const diffDays=istDayDiff(d);
       const _s=d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
       const label=diffDays===0?"Today":diffDays===1?"Yesterday":_s.slice(5,7)+"/"+_s.slice(8)+"/"+_s.slice(0,4);
       if(!groups[label])groups[label]=[];
@@ -14869,7 +14871,7 @@ function RecycleBin({me,projects,showToast,onTaskRestored,onProjectRestored}){
     showToast("Permanently deleted ✓");
   }
   function daysLeft(ts){const d=new Date(ts);const exp=new Date(d.getTime()+30*24*60*60*1000);return Math.max(0,Math.ceil((exp-new Date())/86400000));}
-  function fmtTime(ts){const d=new Date(ts);const now=new Date();const diff=Math.floor((now-d)/86400000);const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});if(diff===0)return"Today, "+t;if(diff===1)return"Yesterday, "+t;return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"})+", "+t;}
+  function fmtTime(ts){const d=new Date(ts);const now=new Date();const diff=istDayDiff(d);const t=d.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true});if(diff===0)return"Today, "+t;if(diff===1)return"Yesterday, "+t;return d.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"})+", "+t;}
   const filtered=logs.filter(l=>{
     if(filter!=="all"&&l.entity_type!==filter)return false;
     if(search){const s=search.toLowerCase();return(l.entity_label||"").toLowerCase().includes(s)||(l.actor_name||"").toLowerCase().includes(s);}
