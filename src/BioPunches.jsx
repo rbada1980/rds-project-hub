@@ -11,7 +11,7 @@ const istMin = () => { const t = new Date().toLocaleTimeString("en-GB", { timeZo
 const normId = s => String(s || "").replace(/\D/g, "").replace(/^0+/, "");
 const nameToks = s => String(s || "").toLowerCase().replace(/[^a-z]/g, " ").split(/\s+/).filter(Boolean);
 const isActiveU = u => u.is_active !== false && u.is_active !== 0 && u.is_active !== "false";
-const noLateRole = u => u && (u.role === "Manager" || u.role === "Team Leader");
+const noLateRole = () => false; // Late is shown for everyone (Managers and Team Leaders too). Leave deductions still follow the Hub leave rules.
 const fmtDay = d => { const [y, m, dd] = d.split("-"); return dd + "/" + m + "/" + y; };
 const dow = d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + "T12:00:00").getDay()];
 
@@ -204,7 +204,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
         {mode === "day"
           ? <input type="date" value={date} max={today} onChange={e => e.target.value && setDate(e.target.value)} style={{ background: C.surface, border: "1px solid " + C.border, borderRadius: 8, padding: "6px 12px", color: C.t1, fontSize: 13, fontFamily: "inherit" }} />
           : <input type="month" value={month} onChange={e => { e.target.value && setMonth(e.target.value); setPick(null); }} style={{ background: C.surface, border: "1px solid " + C.border, borderRadius: 8, padding: "6px 12px", color: C.t1, fontSize: 13, fontFamily: "inherit" }} />}
-        <span style={{ fontSize: 11.5, color: C.t3 }}>In = first punch, Out = last punch. Late = first punch after 9:45 AM (not counted for Managers and Team Leaders). Click a row for details.</span>
+        <span style={{ fontSize: 11.5, color: C.t3 }}>In = first punch, Out = last punch. Late = first punch after 9:45 AM (shown for everyone). Click a row for details.</span>
       </div>
       <div style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 14 }}>{body}</div>
       {unlinked.length > 0 && <div style={{ marginTop: 12, fontSize: 12, color: C.t3 }}>Not linked to a Hub user ({unlinked.length}): {unlinked.map(e => (e.name || "?") + " (" + e.emp_code + ")").join(", ")}. Set the Hub Employee ID to the machine code to link them.</div>}
