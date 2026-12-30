@@ -17328,6 +17328,8 @@ export default function App(){
   // uses the local PostgreSQL proxy (/api/rpc) instead of calling Supabase
   // cloud directly (client browsers on the LAN have no internet access).
   async function loadAttendance(){
+    return; // manual login/break/logout removed - attendance comes from Easy Time Pro punches
+    // eslint-disable-next-line no-unreachable
     if(!me||me.role==="Client")return;
     const todayStr=localDateStr();
     try{
@@ -18172,7 +18174,7 @@ export default function App(){
             </div>
           </div>
           <div className="rds-topbar-right" style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end"}}>
-{!isClient&&!isAdmin&&<AttendanceBar attRec={attRec} attBreak={attBreak} onStartBreak={attStartBreak} onEndBreak={attEndBreak} onClockOut={attClockOut} onClockIn={attClockIn} canClockInOnline={isManager||isTeamLeader||isFinance}/>}
+{/* Manual login / break / logout removed: attendance now comes from the Easy Time Pro punches */}
             {isMobile&&<button onClick={()=>setCmdOpen(true)} title="Search" style={{background:"#ef444415",border:"1px solid #ef444440",borderRadius:8,padding:"7px 10px",color:"#ef4444",fontSize:20,cursor:"pointer",lineHeight:1,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>🔍</button>}
             <span className="rds-topbar-filters" style={{display:"contents"}}></span>
 
@@ -18481,7 +18483,7 @@ export default function App(){
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}
-        {view==="dashboard"&&!isClient&&!isAdmin&&!isManager&&!isTeamLeader&&<AttendanceStats stats={attStats} attRec={attRec} attBreak={attBreak} me={me} isAdmin={isAdmin} isManager={isManager}/>}
+        {/* AttendanceStats (manual login status) removed: the punch card on the dashboard replaces it */}
         {view==="dashboard"&&isFinance&&(
           <>
             <HolidayBanner today={today}/>
