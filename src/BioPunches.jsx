@@ -18,7 +18,7 @@ const fmtDay = d => { const [y, m, dd] = d.split("-"); return dd + "/" + m + "/"
 const dow = d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + "T12:00:00").getDay()];
 
 // Link each Easy Time Pro employee to a Hub user: Emp ID first, then name
-function linkUsers(users, emps) {
+export function linkUsers(users, emps) {
   const act = users.filter(u => u.role !== "Client" && isActiveU(u));
   const byId = new Map(), bySorted = new Map();
   act.forEach(u => { const k = normId(u.employee_id); if (k) byId.set(k, u); bySorted.set(nameToks(u.name).sort().join(" "), u); });

@@ -4,7 +4,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
-import { BioPunchesPage, BioDashCard, BioAdvancedView } from "./BioPunches.jsx";
+import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -8759,9 +8759,10 @@ function attIstMin(ts,date){ // minutes since IST midnight of `date` for timesta
   return Math.round((new Date(ts).getTime()-base)/60000);
 }
 function attShiftEndIso(date){return new Date(date+"T18:30:00+05:30").toISOString();}
-function attCalc(rec,nowMs,offDay){
+const attSchedFor=u=>(u&&u.role==="HR & Finance")?{start:600,end:1080}:null; // HR & Finance work 10:00 AM to 6:00 PM
+function attCalc(rec,nowMs,offDay,sch){
   // returns {status,workMin,regMin,otMin,breakMin,lateMin,earlyMin,open}
-  const R=ATT_RULES;
+  const R=sch?{...ATT_RULES,...sch}:ATT_RULES;
   const date=normDate(rec.date);
   if(!rec.login_at)return{status:"Absent",workMin:0,regMin:0,otMin:0,breakMin:0,lateMin:0,earlyMin:0,open:false};
   const li=attIstMin(rec.login_at,date);
@@ -8795,6 +8796,7 @@ function attCalc(rec,nowMs,offDay){
 async function attAutoCloseStale(rows){
   const today=localDateStr();
   for(const s of (rows||[])){
+    if(s._bio)continue;
     const d=normDate(s.date);
     if(s.logout_at||d>=today)continue;
     const li=attIstMin(s.login_at,d);
@@ -8852,8 +8854,49 @@ function leaveWindow(doj,ref){
 // ── Leave rules (RDS): 12 Casual + 6 Sick per leave year (counted from joining date, restarts on the anniversary, no carry-over).
 // More leave than the balance = Loss of Pay (LOP). Every 4 late logins in a month = 1 day taken from Casual (LOP when none is left).
 const LV_CASUAL=12,LV_SICK=6;
+// ── Biometric punches used as attendance (Easy Time Pro) ──────────────────────
+// People linked to a machine code get their attendance rows from the punches (first punch = login, last punch = logout).
+// People with no machine code keep using the Hub login rows.
+let _bioCache={t:0,link:null};
+async function attBioLink(){ // emp_code -> Hub user, cached for 5 minutes
+  if(_bioCache.link&&Date.now()-_bioCache.t<300000)return _bioCache.link;
+  try{
+    const [u,e]=await Promise.all([supabase.from("users").select("id,name,role,employee_id,is_active").limit(2000),supabase.from("bio_employees").select("*").limit(2000)]);
+    const link=bioLinkUsers(u.data||[],e.data||[]);
+    _bioCache={t:Date.now(),link};return link;
+  }catch(_){return new Map();}
+}
+async function attBioRows(from,to,userId){
+  const none={rows:[],ids:new Set()};
+  try{
+    const link=await attBioLink();if(!link.size)return none;
+    const ids=new Set([...link.values()].map(u=>u.id));
+    if(userId&&!ids.has(userId))return{rows:[],ids};
+    const codes=userId?[...link.entries()].filter(([,u])=>u.id===userId).map(([c])=>c):null;
+    let all=[];
+    for(let o=0;;o+=1000){
+      let q=supabase.from("bio_daily").select("*").gte("punch_date",from).lte("punch_date",to).order("punch_date").order("emp_code");
+      if(codes)q=q.in("emp_code",codes);
+      const{data,error}=await q.range(o,o+999);
+      if(error||!data||!data.length)break;
+      all=all.concat(data);if(data.length<1000)break;
+    }
+    const today=localDateStr();
+    const rows=all.filter(r=>link.has(r.emp_code)&&r.first_in).map(r=>{
+      const u=link.get(r.emp_code);
+      const li=new Date(r.punch_date+"T"+r.first_in+"+05:30").toISOString();
+      const lo=(r.punches>1&&r.punch_date<today&&r.last_out)?new Date(r.punch_date+"T"+r.last_out+"+05:30").toISOString():null; // today stays open (Working); a single punch on a past day closes at the shift end
+      return{id:"bio-"+r.emp_code+"-"+r.punch_date,user_id:u.id,user_name:u.name,date:r.punch_date,login_at:li,logout_at:lo,total_break_minutes:0,total_work_minutes:0,_bio:true};
+    });
+    return{rows,ids};
+  }catch(_){return none;}
+}
+function attMergeBio(hub,bio){return(bio&&bio.ids&&bio.ids.size)?(hub||[]).filter(r=>!bio.ids.has(r.user_id)).concat(bio.rows):(hub||[]);}
 async function attRowsRange(userId,from,to){
-  try{const{data}=await supabase.from("attendance").select("*").eq("user_id",userId).gte("date",from).lte("date",to).order("date",{ascending:true}).limit(1000);return(data||[]).map(r=>({...r,date:normDate(r.date)}));}catch(_){return[];}
+  let hub=[];
+  try{const{data}=await supabase.from("attendance").select("*").eq("user_id",userId).gte("date",from).lte("date",to).order("date",{ascending:true}).limit(1000);hub=(data||[]).map(r=>({...r,date:normDate(r.date)}));}catch(_){}
+  const bio=await attBioRows(from,to,userId);
+  return attMergeBio(hub,bio).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 }
 function leavePeriods(w,today){
   const out=[];let cur=w.from;const stop=w.to<today?w.to:today;
@@ -9151,7 +9194,7 @@ function attMonthStats(u,rows,holSet,reqs,from,to){
       if(holSet.has(ds))s.holidayCnt++;
       if(r&&r.login_at){
         // Sunday / holiday login = extra OT (no approval needed)
-        const c=attCalc({...r,date:ds},null,true);
+        const c=attCalc({...r,date:ds},null,true,attSchedFor(u));
         c.otApproved=c.otMin;
         otDone.add(ds);pendDone.add(ds);
         s.extraOT+=c.otMin;s.work+=c.otMin;
@@ -9162,7 +9205,7 @@ function attMonthStats(u,rows,holSet,reqs,from,to){
     }
     s.workingDays++;
     if(r&&r.login_at){
-      const c=attCalc({...r,date:ds});
+      const c=attCalc({...r,date:ds},undefined,undefined,attSchedFor(u));
       const ok=otMinBy[ds]!=null;
       c.otApproved=ok?otMinBy[ds]:0;
       if(c.status==="Full Day"){s.full++;s.payFrac+=1;}
@@ -9381,7 +9424,8 @@ function AttendanceAdvanced({users}){
       const{data:a}=await supabase.from("attendance").select("*").gte("date",from).lte("date",to).order("date",{ascending:true}).limit(20000);
       const list=(Array.isArray(a)?a:[]).map(r=>({...r,date:normDate(r.date)}));
       await attAutoCloseStale(list);
-      setRows(list.map(r=>(!r.logout_at&&r.date<today&&r.login_at)?{...r,logout_at:attShiftEndIso(r.date)}:r));
+      const merged=attMergeBio(list,await attBioRows(from,to));
+      setRows(merged.map(r=>(!r.logout_at&&r.date<today&&r.login_at)?{...r,logout_at:attShiftEndIso(r.date)}:r));
       try{const hl=await attHolidaysMerged(from,to);setHolObjs(hl);setHols(hl.map(x=>x.date));}catch(_){setHols([]);setHolObjs([]);}
       setReqs(await attReqList());
     }catch(e){setRows([]);}
@@ -9602,7 +9646,7 @@ function AttRequests({me,users,isAdmin,isManager,isFinance}){
     if(!quiet)setLdng(true);
     const all=await attReqList();
     setReqs(all.filter(l=>l.type==="OT"||l.type==="Correction"));
-    try{const from=localDateStr(new Date(Date.now()-45*86400000));const{data}=await supabase.from("attendance").select("*").eq("user_id",me.id).gte("date",from);setAtt((data||[]).map(r=>({...r,date:normDate(r.date)})));}catch(_){}
+    try{const from=localDateStr(new Date(Date.now()-45*86400000));const{data}=await supabase.from("attendance").select("*").eq("user_id",me.id).gte("date",from);const hubRows=(data||[]).map(r=>({...r,date:normDate(r.date)}));setAtt(attMergeBio(hubRows,await attBioRows(from,localDateStr(),me.id)));}catch(_){}
     setLdng(false);
   }
   const mine=reqs.filter(l=>l.employee_name===me.name);
@@ -12060,7 +12104,8 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
           let q=supabase.from("attendance").select("*").gte("date",localDateStr(from90)).lte("date",to).order("date",{ascending:false}).limit(5000);
           if(own)q=q.eq("user_id",me.id);
           const{data:d}=await q;
-          const all=Array.isArray(d)?normAtt(d):[];
+          let all=Array.isArray(d)?normAtt(d):[];
+          all=attMergeBio(all,await attBioRows(localDateStr(from90),to,own?me.id:null));
           setAttendanceAll(all);
           setAttendance(all.filter(r=>(r.date||"")>=from&&(r.date||"")<=to));
         }catch(e){setAttendance([]);setAttendanceAll([]);}
