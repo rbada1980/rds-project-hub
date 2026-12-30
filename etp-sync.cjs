@@ -48,6 +48,7 @@ async function setup() {
     emp_code TEXT NOT NULL, punch_date TEXT NOT NULL, first_in TEXT, last_out TEXT, punches INT DEFAULT 0, work_min INT DEFAULT 0,
     cloud_ok BOOLEAN DEFAULT FALSE, PRIMARY KEY (emp_code, punch_date))`);
   await pool.query(`CREATE INDEX IF NOT EXISTS bio_daily_date_idx ON bio_daily (punch_date)`);
+  await pool.query(`ALTER TABLE bio_daily ADD COLUMN IF NOT EXISTS break_min INT DEFAULT 0`);
 }
 
 async function http(url, opts = {}, ms = 20000) {
@@ -125,14 +126,32 @@ async function pullEmployees() {
   return n;
 }
 
+// Real break time from the punches: punches alternate In, Out, In, Out ... so the gap from each Out to the next In is a break.
+// Double taps (less than 60 seconds apart) are ignored. If the count is odd, the last punch is only the final Out.
+function secOf(t) { return +t.slice(11, 13) * 3600 + +t.slice(14, 16) * 60 + +t.slice(17, 19); }
+function calcDay(times) {
+  const p = []; let last = -1e9;
+  for (const t of times) { const x = secOf(t); if (x - last >= 60) { p.push(x); last = x; } }
+  const n = p.length; if (n < 2) return { brk: 0 };
+  let brk = 0;
+  const lim = n % 2 === 0 ? n - 1 : n - 2;       // even: pairs cover all punches; odd: leave the last one as the final Out
+  for (let i = 1; i < lim; i += 2) brk += p[i + 1] - p[i];
+  return { brk: Math.round(brk / 60) };
+}
 async function buildDaily(dates) {
-  await pool.query(`WITH d AS (
-      SELECT emp_code, punch_date, MIN(punch_time) mn, MAX(punch_time) mx, COUNT(*) c FROM bio_punches WHERE punch_date = ANY($1::text[]) GROUP BY emp_code, punch_date)
-    INSERT INTO bio_daily (emp_code, punch_date, first_in, last_out, punches, work_min, cloud_ok)
-    SELECT emp_code, punch_date, substr(mn,12,8), substr(mx,12,8), c,
-      CASE WHEN c > 1 THEN (substr(mx,12,2)::int*60+substr(mx,15,2)::int) - (substr(mn,12,2)::int*60+substr(mn,15,2)::int) ELSE 0 END, FALSE FROM d
-    ON CONFLICT (emp_code, punch_date) DO UPDATE SET first_in=EXCLUDED.first_in, last_out=EXCLUDED.last_out, punches=EXCLUDED.punches, work_min=EXCLUDED.work_min, cloud_ok=FALSE
-      WHERE bio_daily.first_in IS DISTINCT FROM EXCLUDED.first_in OR bio_daily.last_out IS DISTINCT FROM EXCLUDED.last_out OR bio_daily.punches IS DISTINCT FROM EXCLUDED.punches`, [dates]);
+  const r = await pool.query(`SELECT emp_code, punch_date, punch_time FROM bio_punches WHERE punch_date = ANY($1::text[]) ORDER BY emp_code, punch_date, punch_time`, [dates]);
+  const g = new Map();
+  for (const x of r.rows) { const k = x.emp_code + "|" + x.punch_date; if (!g.has(k)) g.set(k, []); g.get(k).push(x.punch_time); }
+  for (const [k, t] of g) {
+    const [code, date] = k.split("|"), mn = t[0], mx = t[t.length - 1], c = t.length;
+    const span = c > 1 ? Math.floor((secOf(mx) - secOf(mn)) / 60) : 0;
+    const brk = c > 1 ? calcDay(t).brk : 0;
+    await pool.query(`INSERT INTO bio_daily (emp_code, punch_date, first_in, last_out, punches, work_min, break_min, cloud_ok)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,FALSE)
+      ON CONFLICT (emp_code, punch_date) DO UPDATE SET first_in=EXCLUDED.first_in, last_out=EXCLUDED.last_out, punches=EXCLUDED.punches, work_min=EXCLUDED.work_min, break_min=EXCLUDED.break_min, cloud_ok=FALSE
+      WHERE bio_daily.first_in IS DISTINCT FROM EXCLUDED.first_in OR bio_daily.last_out IS DISTINCT FROM EXCLUDED.last_out OR bio_daily.punches IS DISTINCT FROM EXCLUDED.punches OR bio_daily.break_min IS DISTINCT FROM EXCLUDED.break_min OR bio_daily.work_min IS DISTINCT FROM EXCLUDED.work_min`,
+      [code, date, mn.slice(11, 19), mx.slice(11, 19), c, span, brk]);
+  }
 }
 async function cloud(pathAndQuery, body, prefer) {
   const r = await http(SUPA_URL + "/rest/v1/" + pathAndQuery, { method: "POST", headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY, "Content-Type": "application/json", Prefer: prefer }, body: JSON.stringify(body) }, 30000);
@@ -148,9 +167,13 @@ async function pushCloud() {
     total += r.rows.length;
   }
   for (;;) {
-    const d = await pool.query(`SELECT emp_code, punch_date, first_in, last_out, punches, work_min FROM bio_daily WHERE cloud_ok=FALSE LIMIT 500`);
+    const d = await pool.query(`SELECT emp_code, punch_date, first_in, last_out, punches, work_min, break_min FROM bio_daily WHERE cloud_ok=FALSE LIMIT 500`);
     if (!d.rows.length) break;
-    await cloud("bio_daily?on_conflict=emp_code,punch_date", d.rows, "resolution=merge-duplicates,return=minimal");
+    try { await cloud("bio_daily?on_conflict=emp_code,punch_date", d.rows, "resolution=merge-duplicates,return=minimal"); }
+    catch (e) {   // online table has no break_min column yet: send without it (run the ALTER TABLE in Supabase to get real breaks online)
+      if (!/break_min/.test(String(e.message))) throw e;
+      await cloud("bio_daily?on_conflict=emp_code,punch_date", d.rows.map(({ break_min, ...o }) => o), "resolution=merge-duplicates,return=minimal");
+    }
     await pool.query(`UPDATE bio_daily b SET cloud_ok=TRUE FROM unnest($1::text[], $2::text[]) AS t(c, d) WHERE b.emp_code=t.c AND b.punch_date=t.d`, [d.rows.map(x => x.emp_code), d.rows.map(x => x.punch_date)]);
     total += d.rows.length;
   }
@@ -176,4 +199,13 @@ async function cycle() {
   } catch (e) { log("sync error:", e.message); }
   busy = false;
 }
-(async () => { await setup(); await loadActive(); log("Easy Time Pro sync started"); await cycle(); setInterval(cycle, INTERVAL); })();
+(async () => { await setup(); await loadActive(); log("Easy Time Pro sync started");
+  if (state.brkV3 !== true) {   // one time: work out the real break for every old day too
+    try {
+      const dd = await pool.query(`SELECT DISTINCT punch_date FROM bio_punches`);
+      const all = dd.rows.map(x => x.punch_date);
+      for (let i = 0; i < all.length; i += 20) await buildDaily(all.slice(i, i + 20));
+      await pool.query(`UPDATE bio_daily SET cloud_ok=FALSE`);
+      state.brkV3 = true; saveState(); log("real break time worked out for", all.length, "days");
+    } catch (e) { log("break backfill error:", e.message); }
+  } await cycle(); setInterval(cycle, INTERVAL); })();

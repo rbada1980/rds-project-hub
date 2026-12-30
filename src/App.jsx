@@ -8778,7 +8778,7 @@ function attCalc(rec,nowMs,offDay,sch){
   const span=lo-li;
   const rec_brk=Math.max(0,rec.total_break_minutes||0);
   // lunch is mandatory: Break-button time counts as lunch; if less than 45 min recorded on a real working day, 45 is applied
-  const brk=span>=300?Math.max(rec_brk,R.lunch):Math.min(rec_brk,span);
+  const brk=rec._realBrk?Math.min(rec_brk,span):(span>=300?Math.max(rec_brk,R.lunch):Math.min(rec_brk,span));
   if(offDay){ // Sunday / holiday: every worked minute is OT (comp-off candidate)
     const ot=Math.max(0,span-Math.min(rec_brk,span));
     return{status:open&&date>=localDateStr(new Date(nowMs||Date.now()))?"Working":"Off-day Work",workMin:ot,regMin:0,otMin:ot,breakMin:Math.min(rec_brk,span),lateMin:0,earlyMin:0,open};
@@ -8889,8 +8889,9 @@ async function attBioRows(from,to,userId){
       let _span=0;
       if(r.punches>1)_span=Math.max(0,r.work_min||0);
       else if(r.punch_date===today){const _n=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour12:false});_span=Math.max(0,(+_n.slice(0,2)*60+ +_n.slice(3,5))-(+r.first_in.slice(0,2)*60+ +r.first_in.slice(3,5)));}
-      const _br=_span>=300?ATT_RULES.lunch:0,_wk=Math.max(0,_span-_br); // lunch 45 min taken off when the day is 5h or more
-      return{id:"bio-"+r.emp_code+"-"+r.punch_date,user_id:u.id,user_name:u.name,date:r.punch_date,login_at:li,logout_at:lo,total_break_minutes:_br,total_work_minutes:_wk,_bio:true};
+      const _real=r.break_min!=null; // real break worked out from the punches (out to next in); older rows without it keep the fixed 45 min lunch
+      const _br=_real?Math.min(Math.max(0,r.break_min),_span):(_span>=300?ATT_RULES.lunch:0),_wk=Math.max(0,_span-_br);
+      return{id:"bio-"+r.emp_code+"-"+r.punch_date,user_id:u.id,user_name:u.name,date:r.punch_date,login_at:li,logout_at:lo,total_break_minutes:_br,total_work_minutes:_wk,_realBrk:_real,_bio:true};
     });
     return{rows,ids};
   }catch(_){return none;}

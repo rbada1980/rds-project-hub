@@ -39,3 +39,6 @@ DROP POLICY IF EXISTS "bio_employees_read" ON bio_employees;
 CREATE POLICY "bio_punches_read"   ON bio_punches   FOR SELECT USING (true);
 CREATE POLICY "bio_employees_read" ON bio_employees FOR SELECT USING (true);
 -- Writes are done only by the office server with the service key (it bypasses RLS), so no insert policy is added.
+
+-- Real break time per day (run once in the Supabase SQL Editor)
+alter table bio_daily add column if not exists break_min int default 0;

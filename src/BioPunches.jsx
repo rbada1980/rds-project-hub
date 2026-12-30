@@ -75,7 +75,7 @@ function useBio(db, from, to) {
 // hours for one day row (a day that is still open today counts up to now)
 function dayMin(r, today) {
   if (!r) return 0;
-  if (r.punches > 1) return r.work_min || 0;
+  if (r.punches > 1) return Math.max(0, (r.work_min || 0) - (r.break_min || 0));
   if (r.punch_date === today && r.first_in) return Math.max(0, istMin() - toMin(r.first_in));
   return 0;
 }
