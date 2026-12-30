@@ -12073,6 +12073,32 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const [month,setMonth]=useState(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(0,7));
   // Pagination shared by Employees / My Attendance / Projects / Tasks lists
   const [tmPage,setTmPage]=useState(0);
+  // Holidays + my approved leaves, so My Attendance can list every day of the month (Sundays, holidays, leaves, absent)
+  const [dayInfo,setDayInfo]=useState({hols:{},leaves:[]});
+  useEffect(()=>{let ok=true;(async()=>{try{
+    const [hl,rq]=await Promise.all([attHolidaysMerged(month+"-01",month+"-31"),attReqList()]);
+    if(!ok)return;const hm={};(hl||[]).forEach(h=>{hm[normDate(h.date)]=h.name||"Holiday";});
+    setDayInfo({hols:hm,leaves:(rq||[]).filter(l=>l.employee_name===me.name&&l.type==="Leave"&&l.status==="Approved")});
+  }catch(_){}})();return()=>{ok=false;};},[month,me.name]);
+  function myFullRows(att){
+    const today=localDateStr();const mEnd=localDateStr(new Date(+month.slice(0,4),+month.slice(5,7),0));const end=mEnd>today?today:mEnd;
+    const by={};(att||[]).forEach(r=>{by[normDate(r.date)]=r;});
+    const out=[];
+    for(let t=new Date(month+"-01T12:00:00+05:30");;t=new Date(t.getTime()+86400000)){
+      const ds=localDateStr(t);if(ds>end)break;
+      const r=by[ds];if(r){out.push(r);continue;}
+      const dw=new Date(ds+"T12:00:00+05:30").getDay();
+      const lv=dayInfo.leaves.find(l=>normDate(l.start_date)<=ds&&normDate(l.end_date||l.start_date)>=ds);
+      let k,txt,col;
+      if(dayInfo.hols[ds]){k="hol";txt="Holiday - "+dayInfo.hols[ds];col="#a855f7";}
+      else if(dw===0){k="sun";txt="Sunday";col="#64748b";}
+      else if(lv){k="leave";txt=(lv.leave_type||"Leave");col="#3b82f6";}
+      else if(ds===today){k="wait";txt="Not in yet";col="#d97706";}
+      else{k="abs";txt="Absent";col="#ef4444";}
+      out.push({id:"x-"+ds,date:ds,_none:true,_txt:txt,_col:col});
+    }
+    return out;
+  }
   const TM_PAGE_SIZE=50;
   useEffect(()=>{setTmPage(0);},[tab,month,group]);
   const tmSlice=arr=>{const pages=Math.max(1,Math.ceil(arr.length/TM_PAGE_SIZE));const s=Math.min(tmPage,pages-1)*TM_PAGE_SIZE;return arr.slice(s,s+TM_PAGE_SIZE);};
@@ -12261,7 +12287,13 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                 <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
                   <thead><tr style={{background:C.surface}}><TH>Date</TH><TH>Clock In</TH><TH>Clock Out</TH><TH>Work Hours</TH><TH>Break</TH><TH>Status</TH></tr></thead>
                   <tbody>
-                    {tmSlice(attendance).map((r,i)=>{
+                    {tmSlice(myFullRows(attendance)).map((r,i)=>{
+                      if(r._none)return(
+                        <tr key={r.id} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
+                          <td style={{padding:"8px 12px",fontWeight:600,color:C.t1}}>{normDate(r.date)}</td>
+                          <td style={{padding:"8px 12px",color:C.t3}}>-</td><td style={{padding:"8px 12px",color:C.t3}}>-</td><td style={{padding:"8px 12px",color:C.t3}}>-</td><td style={{padding:"8px 12px",color:C.t3}}>-</td>
+                          <td style={{padding:"8px 12px"}}><span style={{background:r._col+"18",color:r._col,borderRadius:6,padding:"2px 8px",fontSize:11,fontWeight:600}}>{r._txt}</span></td>
+                        </tr>);
                       const sc=r.logout_at?"#059669":"#d97706";
                       return(
                         <tr key={r.id} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
@@ -12278,7 +12310,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                   </tbody>
                 </table>
               </div>
-              <Pager page={tmPage} setPage={setTmPage} total={attendance.length} size={TM_PAGE_SIZE} label="records"/>
+              <Pager page={tmPage} setPage={setTmPage} total={myFullRows(attendance).length} size={TM_PAGE_SIZE} label="days"/>
             </div>
           </div>
 
