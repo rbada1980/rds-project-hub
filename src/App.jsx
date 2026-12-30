@@ -8886,7 +8886,11 @@ async function attBioRows(from,to,userId){
       const u=link.get(r.emp_code);
       const li=new Date(r.punch_date+"T"+r.first_in+"+05:30").toISOString();
       const lo=(r.punches>1&&r.punch_date<today&&r.last_out)?new Date(r.punch_date+"T"+r.last_out+"+05:30").toISOString():null; // today stays open (Working); a single punch on a past day closes at the shift end
-      return{id:"bio-"+r.emp_code+"-"+r.punch_date,user_id:u.id,user_name:u.name,date:r.punch_date,login_at:li,logout_at:lo,total_break_minutes:0,total_work_minutes:0,_bio:true};
+      let _span=0;
+      if(r.punches>1)_span=Math.max(0,r.work_min||0);
+      else if(r.punch_date===today){const _n=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour12:false});_span=Math.max(0,(+_n.slice(0,2)*60+ +_n.slice(3,5))-(+r.first_in.slice(0,2)*60+ +r.first_in.slice(3,5)));}
+      const _br=_span>=300?ATT_RULES.lunch:0,_wk=Math.max(0,_span-_br); // lunch 45 min taken off when the day is 5h or more
+      return{id:"bio-"+r.emp_code+"-"+r.punch_date,user_id:u.id,user_name:u.name,date:r.punch_date,login_at:li,logout_at:lo,total_break_minutes:_br,total_work_minutes:_wk,_bio:true};
     });
     return{rows,ids};
   }catch(_){return none;}
