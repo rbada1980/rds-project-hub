@@ -18942,7 +18942,7 @@ export default function App(){
                   const isAct=!isCmp&&pip>0;
                   const mobProjHref=stateToUrl('list',p.id,null,projects);
                   return(
-                    <a key={p.id} href={mobProjHref} onClick={e=>{e.preventDefault();navTo('list',p.id);}}
+                    <a key={p.id} href={mobProjHref} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();ssm({title:"📁 "+p.name,tasks:pt});}}
                       style={{background:isCmp?"#052e1660":C.card,border:`1px solid ${isCmp?"#22c55e33":pov>0?C.red+"44":isAct?C.blue+"44":C.border}`,borderRadius:10,padding:"12px 14px",cursor:"pointer",borderLeft:`4px solid ${isCmp?"#22c55e88":isAct?C.blue:p.color}`,opacity:isCmp?0.72:1,textDecoration:"none",display:"block"}}>
                       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:6}}>
                         <span style={{fontSize:13,fontWeight:800,color:isCmp?"#4ade80":C.t1,flex:1,lineHeight:1.3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
@@ -19005,7 +19005,7 @@ export default function App(){
                 if(projSelected){cardStyle.background=C.accent+"18";cardStyle.border=`1px solid ${C.accent}`;cardStyle.borderTop=`3px solid ${C.accent}`;}
                 const projHref=stateToUrl('list',p.id,null,projects);
                 return(
-                  <a key={p.id} href={projHref} onClick={e=>{e.preventDefault();navTo('list',p.id);}} style={{...cardStyle,textDecoration:"none",display:"block"}}
+                  <a key={p.id} href={projHref} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();ssm({title:"📁 "+p.name,tasks:pt});}} style={{...cardStyle,textDecoration:"none",display:"block"}}
                     onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow=isActive?`0 6px 22px ${p.color}44`:"0 4px 14px #00000050";}}
                     onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow=isActive?`0 2px 12px ${p.color}25`:"";}}>
                     {/* Header */}
