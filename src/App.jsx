@@ -2349,7 +2349,7 @@ function WorkAnniversaryBanner({me,users,today}){
   );
 }
 class ErrBound extends Component{constructor(p){super(p);this.state={err:null};}static getDerivedStateFromError(e){return{err:e};}componentDidCatch(e,i){console.error("Dashboard error:",e,i);}render(){if(this.state.err)return(<div style={{padding:40,textAlign:"center",color:"#ef4444",fontFamily:"inherit"}}><div style={{fontSize:28,marginBottom:8}}>⚠️</div><div style={{fontSize:16,fontWeight:700,marginBottom:4}}>Something went wrong</div><div style={{fontSize:12,color:"#b0bfcc",marginBottom:16}}>{this.state.err.message}</div><button onClick={()=>this.setState({err:null})} style={{padding:"8px 24px",background:"#6366f1",color:"#fff",border:"none",borderRadius:8,cursor:"pointer",fontFamily:"inherit",fontWeight:700,fontSize:14}}>Retry</button></div>);return this.props.children;}}
-function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject,users}){
+function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject,users,below}){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const isMobile=useMobile();
   // `projects` prop = accessibleProjects (already filtered to only this user's projects in parent)
@@ -2399,6 +2399,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
         </div>
       </div>
       <PersonalStats me={me} tasks={tasks} projects={projects}/>
+      {below}
       {uStatModal&&(()=>{
         const completedTasks=myTasks.filter(t=>isDone(t.status));
         const ipTasks=myTasks.filter(t=>t.status==="In Progress");
@@ -18488,8 +18489,8 @@ export default function App(){
             onProjectRestored={(proj,tasks)=>{sp(ps=>[...ps,proj]);st(ts=>[...ts,...tasks]);}}/>
         }{view==="backup"&&isAdmin&&<BackupCenter me={me}/>}
         {view==="dashboard"&&!isClient&&<SpecialDayBanner today={today}/>}
-        {view==="dashboard"&&!isClient&&!isAdmin&&<LeaveBalanceCard me={me}/>}
-        {view==="dashboard"&&!isClient&&<BioDashCard db={supabase} C={C} me={me} users={users} showTeam={isAdmin||isManager||isTeamLeader||isFinance}/>}
+        {view==="dashboard"&&!isClient&&!isAdmin&&(isManager||isTeamLeader||isFinance)&&<LeaveBalanceCard me={me}/>}
+        {view==="dashboard"&&!isClient&&(isAdmin||isManager||isTeamLeader||isFinance)&&<BioDashCard db={supabase} C={C} me={me} users={users} showTeam={true}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<HolidayBanner today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<BirthdayBanner me={me} users={users} today={today}/>}
         {view==="dashboard"&&!isClient&&!(isAdmin||isManager||isTeamLeader)&&!isFinance&&<WorkAnniversaryBanner me={me} users={users} today={today}/>}
@@ -18509,6 +18510,7 @@ export default function App(){
             users={users}
             onEditTask={()=>{}}
             onViewProject={pid=>navTo('list',pid)}
+            below={<><BioDashCard db={supabase} C={C} me={me} users={users} showTeam={false}/><LeaveBalanceCard me={me}/></>}
           />
           </ErrBound>
         )}
