@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext, Fragment, Component } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
@@ -2356,6 +2357,8 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
   const [statusFilter,ssf]=useState(null);
   const [fSearch,setFS]=useState(""); const [fProject,setFP]=useState("All"); const [fAssignee,setFA]=useState("All"); const [fStatus,setFSt]=useState("All"); const [showDT,setSDT]=useState(false);
   const [uStatModal,setUSM]=useState(null);
+  const [topSlot,setTopSlot]=useState(null);
+  useEffect(()=>{setTopSlot(document.getElementById("rds-topbar-slot"));},[]);
   const matchesMe=v=>userMatchesStr(me,v);
   // My tasks = tasks in accessible projects where I'm assignee / detailer / checker
   const myTasks=tasks.filter(t=>projects.some(p=>p.id===t.project_id)&&(matchesMe(t.assignee)||matchesMe(t.detailer)||matchesMe(t.checker)));
@@ -2377,13 +2380,8 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
   return(
     <div>
       {/* Header */}
-      <div className="rds-dash-banner" style={{background:`linear-gradient(135deg,${C.card} 0%,${C.accent}11 100%)`,border:`1px solid ${C.accent}44`,borderRadius:14,padding:"20px 24px",marginBottom:22,display:"flex",alignItems:"center",gap:16,flexWrap:"wrap",borderLeft:`4px solid ${C.accent}`}}>
-        <div className="rds-dash-banner-avatar" style={{width:52,height:52,borderRadius:14,background:C.accent+"22",border:`2px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,fontWeight:800,color:C.accent}}>{(me.name||"?")[0]}</div>
-        <div style={{flex:1,minWidth:0}}>
-          <h2 style={{margin:0,fontSize:18,fontWeight:800,color:C.t1}}>My Dashboard</h2>
-          <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name||me.username} · {me.role} · {total} task{total!==1?"s":""} assigned</p>
-        </div>
-        <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap",alignItems:"center"}}>
+      {(()=>{const tiles=(
+        <div className="rds-dash-banner-stats" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",justifyContent:"flex-end"}}>
           <div style={{background:"#f97316"+"15",border:`1px solid ${"#f97316"}33`,borderRadius:10,padding:"10px 16px",minWidth:64,textAlign:"center"}}>
             <div style={{fontSize:20,fontWeight:800,color:pct>=80?C.green:pct>=50?C.blue:"#f97316"}}>{pct}%</div>
             <div style={{fontSize:10,color:C.t3,marginTop:2,fontWeight:600,textTransform:"uppercase",letterSpacing:".04em"}}>Completion</div>
@@ -2397,7 +2395,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
             </div>
           ))}
         </div>
-      </div>
+      );return topSlot&&!isMobile?createPortal(tiles,topSlot):<div style={{marginBottom:16}}>{tiles}</div>;})()}
       <PersonalStats me={me} tasks={tasks} projects={projects}/>
       {below}
       {uStatModal&&(()=>{
@@ -18187,7 +18185,7 @@ export default function App(){
             </div>
           </div>
           <div className="rds-topbar-right" style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end"}}>
-{/* Manual login / break / logout removed: attendance now comes from the Easy Time Pro punches */}
+<div id="rds-topbar-slot" style={{display:"contents"}}></div>{/* employee task numbers are shown here (see UserDashboard) */}
             {isMobile&&<button onClick={()=>setCmdOpen(true)} title="Search" style={{background:"#ef444415",border:"1px solid #ef444440",borderRadius:8,padding:"7px 10px",color:"#ef4444",fontSize:20,cursor:"pointer",lineHeight:1,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>🔍</button>}
             <span className="rds-topbar-filters" style={{display:"contents"}}></span>
 
