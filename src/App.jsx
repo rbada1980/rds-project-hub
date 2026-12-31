@@ -8978,14 +8978,29 @@ function LopNotice({led,type,days,date}){
 // Leave rules note (shown on the Leaves & Permissions page)
 function LeaveRulesCard({led}){
   if(!led)return null;
+  const rules=[
+    {ic:"📅",c:"#22c55e",t:"Yearly leaves",d:<><b>{LV_CASUAL} Casual</b> + <b>{LV_SICK} Sick</b> leaves every year. The year starts on your joining date and unused leaves expire on your joining anniversary.</>},
+    {ic:"⚠️",c:"#ef4444",t:"More than your balance",d:<>Extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</>},
+    led.noLate
+      ?{ic:"⏱",c:"#f59e0b",t:"Late logins",d:<>Not counted for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</>}
+      :{ic:"⏰",c:"#f59e0b",t:"Late logins (after 9:45 AM)",d:<><b>4 late logins in a month = 1 day LOP</b>. It is not taken from your Casual or Sick balance.</>},
+    {ic:"🗓",c:"#3b82f6",t:"Not counted as leave",d:<>Sundays and holidays are not leave days. Permissions and OT do not use your leave balance.</>},
+  ];
   return(
-      <div style={{marginBottom:16,background:C.surface,borderRadius:8,padding:"10px 14px",fontSize:12,color:C.t2,lineHeight:1.6}}>
-        <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>📌 Leave rules</div>
-        <div>• Every year you get <b>{LV_CASUAL} Casual</b> and <b>{LV_SICK} Sick</b> leaves. The year is counted from your joining date, and unused leaves expire on your joining anniversary.</div>
-        <div>• If you apply more days than your balance, the extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</div>
-        {led.noLate?<div>• Late logins are <b>not counted</b> for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</div>:<div>• <b>4 late logins in a month = 1 day Loss of Pay (LOP)</b> (after 9:45 AM). It is not taken from your Casual or Sick leave balance.</div>}
-        <div>• Sundays and holidays are not counted as leave days. Permissions and OT do not use leave balance.</div>
+    <div style={{marginBottom:16,background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:"14px 16px"}}>
+      <div style={{fontWeight:800,color:C.t1,fontSize:14,marginBottom:10}}>📌 Leave rules</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:10}}>
+        {rules.map(r=>(
+          <div key={r.t} style={{display:"flex",gap:10,alignItems:"flex-start",background:r.c+"10",border:"1px solid "+r.c+"33",borderLeft:"3px solid "+r.c,borderRadius:10,padding:"10px 12px"}}>
+            <div style={{fontSize:20,lineHeight:1.2,flexShrink:0}}>{r.ic}</div>
+            <div style={{textAlign:"left"}}>
+              <div style={{fontSize:12.5,fontWeight:700,color:r.c,marginBottom:2}}>{r.t}</div>
+              <div style={{fontSize:12,color:C.t2,lineHeight:1.5}}>{r.d}</div>
+            </div>
+          </div>
+        ))}
       </div>
+    </div>
   );
 }
 // Employee dashboard card
