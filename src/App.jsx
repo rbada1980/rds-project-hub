@@ -1719,7 +1719,7 @@ function PersonalStats({me,tasks,projects}){
   // Month prefix
   const monthStr=todayIST.slice(0,7);
   // My tasks as assignee
-  const myTasks=tasks.filter(t=>t.assignee===me.name);
+  const myTasks=tasks.filter(t=>userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)); // work done as assignee or detailer
   const doneTasks=myTasks.filter(t=>isDone(t.status));
   // Time-bucketed completions (using updated_at as proxy)
   const weekEndDate=new Date(weekStartDate);weekEndDate.setDate(weekEndDate.getDate()+6);
