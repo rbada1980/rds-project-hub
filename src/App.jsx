@@ -1738,13 +1738,13 @@ function PersonalStats({me,tasks,projects}){
   // Projects contributed to (as assignee)
   const projCount=new Set(myTasks.map(t=>t.project_id).filter(Boolean)).size;
   // Personal task streak: consecutive workdays (Mon-Fri) with ≥1 done task (using updated_at)
-  const doneDateSet=new Set(doneTasks.map(t=>(t.updated_at||"").slice(0,10)).filter(Boolean));
+  const doneDateSet=new Set(doneTasks.map(t=>(t.client_sub_date||t.updated_at||"").slice(0,10)).filter(Boolean)); // day the task was really submitted
   let streak=0;
   const sc=new Date(todayDate);
   for(let i=0;i<180;i++){
     const ds=sc.toLocaleDateString('en-CA');
     const dw=sc.getDay();
-    if(dw!==0&&dw!==6){if(doneDateSet.has(ds))streak++;else if(streak>0)break;}
+    if(dw!==0&&dw!==6){if(doneDateSet.has(ds))streak++;else if(streak>0||ds!==todayIST)break;} // today may still be empty, any earlier working day without a submission ends the streak
     sc.setDate(sc.getDate()-1);
   }
   const streakMsg=streak>=30?"🔥 Legendary!":streak>=14?"⚡ On Fire!":streak>=7?"💪 Great Streak!":streak>=3?"🌱 Building Momentum":streak>0?"🚀 Keep it going!":"Complete a task to start your streak!";
