@@ -2551,8 +2551,8 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
                 const proj=projectById.get(t.project_id);
                 const isOv=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
                 return(
-                  <div key={t.id} onClick={()=>{ssf(null);onEditTask(t);}}
-                    style={{background:C.surface,border:`1px solid ${isOv?C.red+"66":C.border}`,borderRadius:10,padding:"12px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12,transition:"background .12s"}}
+                  <div key={t.id}
+                    style={{background:C.surface,border:`1px solid ${isOv?C.red+"66":C.border}`,borderRadius:10,padding:"12px 16px",cursor:"default",display:"flex",alignItems:"center",gap:12,transition:"background .12s"}}
                     onMouseEnter={e=>e.currentTarget.style.background=C.card}
                     onMouseLeave={e=>e.currentTarget.style.background=C.surface}>
                     <div style={{width:3,height:36,borderRadius:2,background:proj?.color||C.accent,flexShrink:0}}/>
