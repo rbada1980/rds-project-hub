@@ -152,7 +152,7 @@ export function BioDashCard({ db, C, me, users, showTeam, mode }) {
 // ───────────────────────── Timings page tab ─────────────────────────
 export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
   const today = istDate();
-  const [mode, setMode] = useState("day");
+  const [mode, setMode] = useState(seeAll ? "day" : "month"); // employees see their own month straight away
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(defaultMonth || today.slice(0, 7));
   const [pick, setPick] = useState(null);       // emp_code opened in month detail
@@ -182,6 +182,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
 
   const modeBtn = (k, l) => <button key={k} onClick={() => { setMode(k); setPick(null); }} style={{ background: mode === k ? C.accent : "transparent", border: "none", borderRadius: 7, padding: "6px 16px", color: mode === k ? "#fff" : C.t2, fontWeight: mode === k ? 700 : 500, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>{l}</button>;
 
+  const pickCode = pick || (!seeAll && visible[0] ? visible[0][0] : null); // an employee has only one person to show
   let body;
   if (mode === "day") {
     const rows = visible.map(([code, u]) => ({ code, u, r: (byCode[code] || [])[0] }));
@@ -202,15 +203,15 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
           </tr>);
         })}</tbody></table></div>
     </>);
-  } else if (pick) {
-    const u = link.get(pick), rows = (byCode[pick] || []).sort((a, b) => a.punch_date.localeCompare(b.punch_date)), ms = monthStats(rows, u, today);
+  } else if (pickCode) {
+    const u = link.get(pickCode), rows = (byCode[pickCode] || []).sort((a, b) => a.punch_date.localeCompare(b.punch_date)), ms = monthStats(rows, u, today);
     body = (<>
-      <button onClick={() => setPick(null)} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "5px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", fontSize: 12, marginBottom: 10 }}>← Back to all</button>
+      {seeAll && <button onClick={() => setPick(null)} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "5px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", fontSize: 12, marginBottom: 10 }}>← Back to all</button>}
       <div style={{ fontWeight: 800, color: C.t1, marginBottom: 8 }}>{u && u.name} · {hm(ms.work)} total · {ms.days} days{" · " + ms.late + " late"}</div>
       <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead><tr><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Hours</TH><TH c>Punches</TH><TH c>Status</TH></tr></thead>
         <tbody>{rows.map(r => { const late = isLate(u, r.first_in); return (
-          <tr key={r.punch_date} onClick={() => openRaw(pick, r.punch_date)} style={{ cursor: "pointer" }}>
+          <tr key={r.punch_date} onClick={() => openRaw(pickCode, r.punch_date)} style={{ cursor: "pointer" }}>
             <TD>{fmtDay(r.punch_date)} <span style={{ color: C.t3 }}>{dow(r.punch_date)}</span></TD>
             <TD c s={{ color: late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(r.first_in)}</TD><TD c>{r.punches > 1 ? t12(r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{hm(dayMin(r, today))}</TD><TD c>{r.punches}</TD>
