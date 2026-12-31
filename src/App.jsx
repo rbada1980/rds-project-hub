@@ -2372,6 +2372,8 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
   const onHoldCnt=myTasks.filter(t=>t.status==="On Hold").length;
   const filteredTasks=statusFilter===null?[]:statusFilter==="All"?myTasks:statusFilter==="Overdue"?overdueList:statusFilter==="Not Yet Started"?myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started"):myTasks.filter(t=>t.status===statusFilter);
+  const whoLine=t=>"Assignee: "+(t.assignee||"-")+" · Detailer: "+(t.detailer||"-")+" · Checker: "+(t.checker||"-");
+  const dateLine=t=>(t.due_date?"Due "+fmtD(t.due_date):"No due date")+(t.client_sub_date?" · Submitted "+fmtD(t.client_sub_date):"");
   const filterLabel=statusFilter==="All"?"All My Tasks":statusFilter==="Overdue"?"⚠ Overdue Tasks":statusFilter?`${statusFilter} Tasks`:"";
   const pct=total?Math.round(done/total*100):0;
   // Avatar colour palette for co-users
@@ -2404,11 +2406,11 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
         const holdTasks=myTasks.filter(t=>t.status==="On Hold");
         const od=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
         const uModalData={
-          utotal:{title:"📋 All My Tasks",color:C.accent,items:myTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
-          ucompleted:{title:"✅ Completed Tasks",color:C.green,items:completedTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Done`,dot:C.green};})},
-          uinprog:{title:"🔄 In Progress Tasks",color:C.blue,items:ipTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.blue};})},
-          uonhold:{title:"⏸ On Hold Tasks",color:"#a855f7",items:holdTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · On Hold`,dot:"#a855f7"};})},
-          uoverdue:{title:"⚠ Overdue Tasks",color:C.red,items:od.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.red};})},
+          utotal:{title:"📋 All My Tasks",color:C.accent,items:myTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status} · ${dateLine(t)} · ${whoLine(t)}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
+          ucompleted:{title:"✅ Completed Tasks",color:C.green,items:completedTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Done · ${dateLine(t)} · ${whoLine(t)}`,dot:C.green};})},
+          uinprog:{title:"🔄 In Progress Tasks",color:C.blue,items:ipTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${dateLine(t)} · ${whoLine(t)}`,dot:C.blue};})},
+          uonhold:{title:"⏸ On Hold Tasks",color:"#a855f7",items:holdTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · On Hold · ${dateLine(t)} · ${whoLine(t)}`,dot:"#a855f7"};})},
+          uoverdue:{title:"⚠ Overdue Tasks",color:C.red,items:od.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${dateLine(t)} · ${whoLine(t)}`,dot:C.red};})},
         };
         const md=uModalData[uStatModal];if(!md)return null;
         return(<div onClick={()=>setUSM(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
@@ -2556,7 +2558,8 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
                     <div style={{width:3,height:36,borderRadius:2,background:proj?.color||C.accent,flexShrink:0}}/>
                     <div style={{flex:1,minWidth:0}}>
                       <p style={{margin:0,fontSize:13,fontWeight:700,color:C.t1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.title}</p>
-                      <p style={{margin:"3px 0 0",fontSize:11,color:C.t3}}>{proj?.name||"-"}{t.due_date?` · Due ${fmtD(t.due_date)}`:""}{isOv?" ⚠":""}</p>
+                      <p style={{margin:"3px 0 0",fontSize:11,color:C.t3}}>{proj?.name||"-"} · {dateLine(t)}{isOv?" ⚠":""}</p>
+                      <p style={{margin:"2px 0 0",fontSize:11,color:C.t2}}>{whoLine(t)}</p>
                     </div>
                     <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>
                       <Bdg color={getStatusColor(t.status)}>{t.status}</Bdg>
