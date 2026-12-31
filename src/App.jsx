@@ -2388,7 +2388,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
             <div style={{fontSize:20,fontWeight:800,color:pct>=80?C.green:pct>=50?C.blue:"#f97316"}}>{pct}%</div>
             <div style={{fontSize:10,color:C.t3,marginTop:2,fontWeight:600,textTransform:"uppercase",letterSpacing:".04em"}}>Completion</div>
           </div>
-          {[{l:"Total Tasks",v:total,c:C.accent,k:"utotal"},{l:"Completed",v:done,c:C.green,k:"ucompleted"},{l:"In Progress",v:inprog,c:C.blue,k:"uinprog"},{l:"Overdue",v:overdue,c:C.red,k:"uoverdue"}].map(s=>(
+          {[{l:"Total Tasks",v:total,c:C.accent,k:"utotal"},{l:"In Progress",v:inprog,c:C.blue,k:"uinprog"},{l:"On Hold",v:onHoldCnt,c:"#a855f7",k:"uonhold"},{l:"Overdue",v:overdue,c:C.red,k:"uoverdue"}].map(s=>(
             <div key={s.l} onClick={()=>setUSM(s.k)} style={{background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 16px",minWidth:64,textAlign:"center",cursor:"pointer",transition:"transform .15s,box-shadow .15s"}}
               onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.06)";e.currentTarget.style.boxShadow=`0 0 0 2px ${s.c}55`;}}
               onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="none";}}>
@@ -2403,11 +2403,13 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
       {uStatModal&&(()=>{
         const completedTasks=myTasks.filter(t=>isDone(t.status));
         const ipTasks=myTasks.filter(t=>t.status==="In Progress");
+        const holdTasks=myTasks.filter(t=>t.status==="On Hold");
         const od=myTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
         const uModalData={
           utotal:{title:"📋 All My Tasks",color:C.accent,items:myTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · ${t.status}`,dot:t.status==="In Progress"?C.blue:isDone(t.status)?C.green:C.t3};})},
           ucompleted:{title:"✅ Completed Tasks",color:C.green,items:completedTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Done`,dot:C.green};})},
           uinprog:{title:"🔄 In Progress Tasks",color:C.blue,items:ipTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.blue};})},
+          uonhold:{title:"⏸ On Hold Tasks",color:"#a855f7",items:holdTasks.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · On Hold`,dot:"#a855f7"};})},
           uoverdue:{title:"⚠ Overdue Tasks",color:C.red,items:od.map(t=>{const pj=projectById.get(t.project_id);return{label:t.title,sub:`${pj?.name||"-"} · Due: ${fmtD(t.due_date)}`,dot:C.red};})},
         };
         const md=uModalData[uStatModal];if(!md)return null;
