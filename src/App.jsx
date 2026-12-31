@@ -6485,7 +6485,7 @@ function AnalyticsCenter({projects,tasks,users,clients,today,members,allRevision
   const compProjList=projects.filter(p=>pct(p.id)>=100&&periodTasks.some(t=>t.project_id===p.id));
   const compProj=compProjList.length;
   const totalCl=clients.length;
-  const totalEmp=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").length;
+  const totalEmp=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").length;
   const openTasksList=periodTasks.filter(t=>!isDone(t.status));
   const openTasks=openTasksList.length;
   const compTasks=periodTasks.filter(t=>isDone(t.status)).length;
@@ -8936,7 +8936,7 @@ function leaveLedger(u,reqs,rows,holSet,ref){
 }
 async function leaveLedgerAll(users){
   const today=localDateStr();
-  const emps=(users||[]).filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
+  const emps=(users||[]).filter(u=>u.role&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
   const reqs=await attReqList();
   let minFrom=today;emps.forEach(u=>{const w=leaveWindow(u.date_of_joining,today);if(w.from<minFrom)minFrom=w.from;});
   let hols=new Set();try{hols=new Set((await attHolidaysMerged(minFrom,today)).map(h=>h.date));}catch(_){}
@@ -9437,7 +9437,7 @@ function AttendanceAdvanced({users}){
     }catch(e){setRows([]);}
     setLdng(false);
   }
-  const emps=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="HR & Finance");
+  const emps=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="HR & Finance");
   const holSet=new Set(hols);
   const perEmp=emps.map(u=>attMonthStats(u,rows,holSet,reqs,range.from,range.to));
   const shown=fEmp==="All"?perEmp:perEmp.filter(p=>p.u.name===fEmp);
@@ -10420,7 +10420,7 @@ function AttendancePage({users}){
     const blob=new Blob([csv],{type:"text/csv"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="attendance_report.csv";a.click();
   }
-  const nonClients=users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
+  const nonClients=users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
   return(
     <div style={{marginTop:32,marginBottom:32}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:8}}>
@@ -10701,7 +10701,7 @@ function GamificationBoard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
     setMsg("Goal set ✓");setTimeout(()=>setMsg(null),2500);
   }
 
-  const empList=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name);
+  const empList=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name);
   const todayStr=localDateStr();
   const isDoneT=t=>t.status==="Completed"||t.status==="Done";
 
@@ -10964,7 +10964,7 @@ function CapacityPlanner({timeLogs,tasks,projects,users,me,attendance,isAdmin,is
 
   const canManage=isAdmin||isManager;
   const empList=canManage
-    ?users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name).sort()
+    ?users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name).sort()
     :[me.name];
 
   // Overloaded: >45h/week (2700 min)
@@ -11368,7 +11368,7 @@ function ProjectBudget({timeLogs,projects,users,me,isAdmin,isManager,isClient,mo
   }
 
   const canEdit=isAdmin||isManager;
-  const empList=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false);
+  const empList=users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance"&&u.is_active!==false);
 
   return(
     <div>
@@ -11540,7 +11540,7 @@ function EmployeeScorecard({timeLogs,tasks,users,me,attendance,isAdmin,isManager
 
   // Build list: admin/manager see all non-admin employees; others see just themselves
   const empList=(isAdmin||isManager)
-    ?users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name).sort()
+    ?users.filter(u=>u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance"&&u.is_active!==false).map(u=>u.name).sort()
     :[me.name];
 
   const scored=empList.map(n=>({name:n,...metrics(n)})).sort((a,b)=>b.score-a.score);
@@ -12641,7 +12641,7 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
   const overdue=allInvoices.filter(i=>i.status==="overdue").length;
 
   // ── HR / Attendance stats ──
-  const employees=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
+  const employees=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false");
   const totalEmp=employees.length;
   const todayAttendance=attendance.filter(a=>a.date===today);
   const staleSessions=attendance.filter(a=>a.date<today&&!a.logout_at);
@@ -12906,7 +12906,7 @@ function HRFinanceDashboard({me,users,tasks,projects,clients}){
           </div>
           {(()=>{
             const presentIds=new Set(todayAttendance.map(a=>a.user_id));
-            const absentList=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Admin"&&u.id&&!presentIds.has(u.id));
+            const absentList=users.filter(u=>u.role&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.id&&!presentIds.has(u.id));
             return absentList.length>0?(
               <div style={{marginTop:14,paddingTop:14,borderTop:`1px solid ${C.border}`}}>
                 <div style={{fontWeight:600,fontSize:12,color:"#ef4444",marginBottom:8}}>❌ Absent ({absentList.length})</div>
@@ -18530,7 +18530,7 @@ export default function App(){
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t2}}>Welcome back, {me.name} · Full access to all projects, users, and clients</p>
                 </div>
                 <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap"}}>
-                  {[{l:"Employees",v:users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").length,c:C.accent,k:"users"},{l:"Clients",v:clients.length,c:C.teal,k:"clients"},{l:"Projects",v:accessibleProjects.length,c:C.blue,k:"projects"},{l:"Completion",v:(tasks.length?Math.round(tasks.filter(t=>t.status==="Completed"||t.status==="Done").length/tasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
+                  {[{l:"Employees",v:users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").length,c:C.accent,k:"users"},{l:"Clients",v:clients.length,c:C.teal,k:"clients"},{l:"Projects",v:accessibleProjects.length,c:C.blue,k:"projects"},{l:"Completion",v:(tasks.length?Math.round(tasks.filter(t=>t.status==="Completed"||t.status==="Done").length/tasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
                     <div key={s.l} onClick={()=>setDSM(s.k)} style={{background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 16px",textAlign:"center",minWidth:64,cursor:"pointer",transition:"transform .15s,box-shadow .15s"}}
                       onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.06)";e.currentTarget.style.boxShadow=`0 0 0 2px ${s.c}55`;}}
                       onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="none";}}>
@@ -18549,7 +18549,7 @@ export default function App(){
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Managing {accessibleProjects.length} active project{accessibleProjects.length!==1?"s":""}</p>
                 </div>
                 <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap"}}>
-                  {[{l:"Projects",v:accessibleProjects.length,c:"#f59e0b",k:"projects"},{l:"Team Size",v:users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
+                  {[{l:"Projects",v:accessibleProjects.length,c:"#f59e0b",k:"projects"},{l:"Team Size",v:users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance").length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
                     <div key={s.l} onClick={()=>setDSM(s.k)} style={{background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 16px",textAlign:"center",minWidth:64,cursor:"pointer",transition:"transform .15s,box-shadow .15s"}}
                       onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.06)";e.currentTarget.style.boxShadow=`0 0 0 2px ${s.c}55`;}}
                       onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="none;"}}>
@@ -18568,7 +18568,7 @@ export default function App(){
                   <p style={{margin:"3px 0 0",fontSize:13,color:C.t3}}>Welcome back, {me.name} · Overseeing {accessibleProjects.length} project{accessibleProjects.length!==1?"s":""}</p>
                 </div>
                 <div className="rds-dash-banner-stats" style={{display:"flex",gap:14,flexWrap:"wrap"}}>
-                  {[{l:"Projects",v:accessibleProjects.length,c:C.teal,k:"projects"},{l:"Team Size",v:users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="HR & Finance").length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
+                  {[{l:"Projects",v:accessibleProjects.length,c:C.teal,k:"projects"},{l:"Team Size",v:users.filter(u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false"&&u.role!=="Admin"&&u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="HR & Finance").length,c:C.blue,k:"team"},{l:"In Progress",v:dashTasks.filter(t=>t.status==="In Progress").length,c:C.accent,k:"inprogress"},{l:"Completion",v:(dashTasks.length?Math.round(dashTasks.filter(t=>isDone(t.status)).length/dashTasks.length*100):0)+"%",c:C.green,k:"completed"}].map(s=>(
                     <div key={s.l} onClick={()=>setDSM(s.k)} style={{background:s.c+"15",border:`1px solid ${s.c}33`,borderRadius:10,padding:"10px 16px",textAlign:"center",minWidth:64,cursor:"pointer",transition:"transform .15s,box-shadow .15s"}}
                       onMouseEnter={e=>{e.currentTarget.style.transform="scale(1.06)";e.currentTarget.style.boxShadow=`0 0 0 2px ${s.c}55`;}}
                       onMouseLeave={e=>{e.currentTarget.style.transform="scale(1)";e.currentTarget.style.boxShadow="none";}}>
@@ -18710,7 +18710,7 @@ export default function App(){
                 return true;
               }):[];
               // Unique employees & statuses across all projects for this client (normalize "To Do"→"Review")
-              const qnActiveEmpNames=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
+              const qnActiveEmpNames=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
               const qnAllEmployees=[...new Set(qnClientProjects.flatMap(p=>tasks.filter(t=>t.project_id===p.id).map(t=>t.assignee)).filter(n=>n&&qnActiveEmpNames.has(n)))].sort();
               const qnAllStatuses=[...new Set(qnClientProjects.flatMap(p=>tasks.filter(t=>t.project_id===p.id).map(t=>t.status)).filter(Boolean).map(qnNormStatus))].sort();
               const mobShowTasks=isMobile&&!!qnProject;
@@ -18943,7 +18943,7 @@ export default function App(){
                 <select value={dashUser} onChange={e=>sdsu(e.target.value)} style={{flex:1,minWidth:0,background:C.surface,border:`1px solid ${dashUser!=="All"?C.accent:C.border}`,borderRadius:8,padding:isMobile?"7px 6px":"8px 10px",color:dashUser!=="All"?C.accent:C.t1,fontSize:isMobile?12:13,outline:"none",cursor:"pointer",fontFamily:"inherit"}}>
                   <option value="All">All Employees</option>
                   {(()=>{
-                    const activeEmpNames=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
+                    const activeEmpNames=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
                     if(dashClient==="All"&&dashProject==="All")return[...activeEmpNames].sort().map(n=><option key={n} value={n}>{n}</option>);
                     const scopeTasks=dashProject!=="All"?dashTasks.filter(t=>t.project_id===dashProject):(()=>{const cPIds=new Set(accessibleProjects.filter(p=>(p.client||"Unassigned")===dashClient).map(p=>p.id));return dashTasks.filter(t=>cPIds.has(t.project_id));})();
                     return[...new Set(scopeTasks.map(t=>t.assignee).filter(n=>n&&activeEmpNames.has(n)))].sort().map(n=><option key={n} value={n}>{n}</option>);
@@ -19330,7 +19330,7 @@ export default function App(){
         {view==="projects"&&(()=>{
           // Build filter options
           const projClientList=[...new Set(accessibleProjects.map(p=>p.client||"").filter(Boolean))].sort();
-          const activeEmpSet=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
+          const activeEmpSet=new Set(users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>u.name));
           const projEmpList=[...new Set(tasks.map(t=>t.assignee).filter(n=>n&&activeEmpSet.has(n)))].sort();
           const hasFilter=projSearch||filterClient!=="All"||projFStatus!=="All"||projFEmp!=="All"||projFYear!=="All"||projFMonth!=="All";
           const clearFilters=()=>{setProjSearch("");sfc("All");setProjFStatus("All");setProjFEmp("All");setProjFYear("All");setProjFMonth("All");};
@@ -20060,7 +20060,7 @@ export default function App(){
         // Root level
         if(DSM==="users"){
           title="👥 All Employees";color=C.accent;canDrill=true;drillType="employee";
-          items=users.filter(u=>u.role!=="Client"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>{
+          items=users.filter(u=>u.role!=="Client"&&u.role!=="Out Source"&&u.role!=="Admin"&&u.role!=="HR & Finance"&&u.is_active!==false&&u.is_active!==0&&u.is_active!=="false").map(u=>{
             const ut=tasks.filter(t=>t.assignee===u.name||t.detailer===u.name||t.checker===u.name);
             return{label:u.name,sub:`${u.role} · ${ut.filter(t=>t.status==="In Progress").length} in progress · ${ut.filter(t=>isDone(t.status)).length} done`,dot:u.role==="Manager"?C.teal:u.role==="Team Leader"?C.blue:C.t3,raw:u};
           });

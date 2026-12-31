@@ -19,7 +19,7 @@ const dow = d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + 
 
 // Link each Easy Time Pro employee to a Hub user: Emp ID first, then name
 export function linkUsers(users, emps) {
-  const act = users.filter(u => u.role !== "Client" && isActiveU(u));
+  const act = users.filter(u => u.role !== "Client" && u.role !== "Out Source" && isActiveU(u)); // Out Source is a project tag, not an employee
   const byId = new Map(), bySorted = new Map();
   act.forEach(u => { const k = normId(u.employee_id); if (k) byId.set(k, u); bySorted.set(nameToks(u.name).sort().join(" "), u); });
   const map = new Map();
