@@ -9420,6 +9420,7 @@ function AttendanceAdvanced({users}){
   const [holObjs,setHolObjs]=useState([]);
   const [ldng,setLdng]=useState(true);
   const [fEmp,setFEmp]=useState("All");
+  const [pop,setPop]=useState(null); // click a tile to see who is behind the number
   const [view,setView]=useState("summary");
   useEffect(()=>{load();const id=setInterval(()=>load(true),60000);return()=>clearInterval(id);},[range.from,range.to]);
   async function load(quiet){
@@ -9514,7 +9515,7 @@ function AttendanceAdvanced({users}){
     XLSXS.utils.book_append_sheet(wb,wr,"Rules");
     XLSXS.writeFile(wb,"RDS_Attendance_"+range.from+"_to_"+range.to+".xlsx");
   }
-  const card=(label,val,color,sub)=>(<div key={label} style={{background:C.card,border:"1px solid "+C.border,borderRadius:10,padding:"12px 16px",flex:"1 1 130px",minWidth:120}}><div style={{fontSize:11,color:C.t3,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>{label}</div><div style={{fontSize:22,fontWeight:800,color}}>{val}</div>{sub&&<div style={{fontSize:11,color:C.t3,marginTop:2}}>{sub}</div>}</div>);
+  const card=(label,val,color,sub,onClick)=>(<div key={label} onClick={onClick} title={onClick?"Click to see the list":""} style={{background:C.card,border:"1px solid "+C.border,borderRadius:10,padding:"12px 16px",flex:"1 1 150px",minWidth:140,cursor:onClick?"pointer":"default"}}><div style={{fontSize:11,color:C.t3,fontWeight:600,textTransform:"uppercase",letterSpacing:".05em",marginBottom:4}}>{label}</div><div style={{fontSize:24,fontWeight:800,color}}>{val}</div>{sub&&<div style={{fontSize:11,color:C.t3,marginTop:2}}>{sub}</div>}{onClick&&<div style={{fontSize:10,color:C.accent,marginTop:3}}>Click to see list</div>}</div>);
   const alertBox=(color,title,body)=>(<div key={title} style={{background:color+"14",border:"1px solid "+color+"55",borderRadius:10,padding:"10px 14px",marginBottom:8}}><div style={{fontSize:13,fontWeight:700,color}}>{title}</div><div style={{fontSize:12,color:C.t2,marginTop:2}}>{body}</div></div>);
   const th={padding:"9px 12px",textAlign:"left",color:C.t2,fontWeight:600,borderBottom:"1px solid "+C.border,whiteSpace:"nowrap",fontSize:12};
   const td={padding:"8px 12px",color:C.t1,fontSize:13};
@@ -9537,27 +9538,35 @@ function AttendanceAdvanced({users}){
       <div style={{fontSize:12,color:C.t3,marginBottom:12}}>Office 9:30 AM–6:30 PM · Lunch 45 min · Grace 15 min · OT needs approval · 4 lates = 1 day deducted · No login = Leave · Forgotten logout closes at 6:30 PM</div>
       {ldng?<div style={{textAlign:"center",padding:40,color:C.t3}}>Loading…</div>:(<>
         {ydAbsent.length>0&&alertBox("#ef4444","⚠ Absent yesterday without approval ("+ydAbsent.length+")",ydAbsent.join(", "))}
-        {lateToday.length>0&&alertBox("#f59e0b","⏰ Late login today (after 9:45)",lateToday.join(", "))}
-        {late4.length>0&&alertBox("#f59e0b","📉 4+ late logins this month → 1 day deducted per 4",late4.join(", "))}
         {(pendOT>0||pendCorr>0)&&alertBox("#3b82f6","📝 Pending requests",pendOT+" OT approval(s) · "+pendCorr+" correction(s) - see the Requests tab")}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:14}}>
-          {card("Working now",onNow,"#3b82f6","today")}
-          {card("Logged out",loggedOutToday,"#22c55e","today")}
-          {card("Not logged in",notIn,"#f59e0b","today")}
-          {card("Full days",sum("full"),"#22c55e",range.from+" to "+range.to)}
-          {card("Half days",sum("half"),"#eab308")}
-          {card("Partial days",sum("partial"),"#f59e0b")}
-          {card("Leave days",sum("leave"),"#ef4444","no login")}
-          {card("Approved leave",sum("apprLeave"),"#3b82f6","days (paid)")}
-          {card("Late logins",sum("lateCnt"),"#f97316","-"+sum("lateDeduct")+" day(s)")}
-          {card("OT approved",fmtHM(sum("otOk")),"#8b5cf6","awaiting "+fmtHM(sum("otPending")))}
-          {card("Extra OT",fmtHM(sum("extraOT")),"#a855f7","Sunday/Holiday")}
-          {card("Holidays",holObjs.length,"#64748b","in period")}
-          {card("Working hours",fmtHM(sum("work")),"#059669")}
-          {card("Lunch/Break",fmtHM(sum("brk")),C.t2)}
-          {card("Permissions",sum("permCnt"),"#0ea5e9",fmtHM(sum("permMin")))}
-          {card("Comp-off",sum("compOff"),"#14b8a6","days earned")}
+          {(()=>{
+            const tdy=u=>todayRows.find(r=>r.user_id===u.id);
+            const inList=shown.filter(p=>tdy(p.u)),outList=shown.filter(p=>!tdy(p.u));
+            const per=(k,fmt)=>shown.filter(p=>(p[k]||0)>0).sort((x,y)=>(y[k]||0)-(x[k]||0)).map(p=>[p.u.name,fmt?fmt(p[k]):p[k]]);
+            const absentOf=p=>Math.max(0,(p.leave||0)-(p.apprLeave||0));
+            return [
+              card("Punched in today",inList.length,"#22c55e","of "+shown.length+" people",()=>setPop({title:"Punched in today ("+inList.length+")",head:["Employee","In","Out"],rows:inList.map(p=>{const r=tdy(p.u);return[p.u.name,fmtIstTime(r.login_at),r.logout_at?fmtIstTime(r.logout_at):"still in"];})})),
+              card("Not punched today",outList.length,"#f59e0b","no punch yet",()=>setPop({title:"Not punched today ("+outList.length+")",head:["Employee"],rows:outList.map(p=>[p.u.name])})),
+              card("Late today",lateToday.length,"#f97316","after 9:45",()=>setPop({title:"Late today ("+lateToday.length+")",head:["Employee (first punch)"],rows:lateToday.map(x=>[x])})),
+              card("Late this period",sum("lateCnt"),"#ef4444","late days in total",()=>setPop({title:"Late days ("+range.from+" to "+range.to+")",head:["Employee","Late days"],rows:per("lateCnt")})),
+              card("Full days",sum("full"),"#22c55e",range.from+" to "+range.to,()=>setPop({title:"Full days",head:["Employee","Days"],rows:per("full")})),
+              card("Half days",sum("half"),"#eab308","under a full day",()=>setPop({title:"Half days",head:["Employee","Days"],rows:per("half")})),
+              card("Absent days",shown.reduce((t,p)=>t+absentOf(p),0),"#ef4444","no punch, no leave",()=>setPop({title:"Absent days (no punch, no approved leave)",head:["Employee","Days"],rows:shown.filter(p=>absentOf(p)>0).sort((x,y)=>absentOf(y)-absentOf(x)).map(p=>[p.u.name,absentOf(p)])})),
+              card("Working hours",fmtHM(sum("work")),"#059669","net of breaks",()=>setPop({title:"Working hours",head:["Employee","Hours"],rows:per("work",fmtHM)}))
+            ];
+          })()}
         </div>
+        {pop&&(<div onClick={()=>setPop(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:18,width:420,maxWidth:"92vw",maxHeight:"80vh",overflowY:"auto"}}>
+            <div style={{fontWeight:800,color:C.t1,marginBottom:10,fontSize:15}}>{pop.title}</div>
+            {!pop.rows.length?<div style={{color:C.t3,fontSize:13}}>Nobody.</div>:(<table style={{width:"100%",borderCollapse:"collapse"}}>
+              <thead><tr>{pop.head.map(h=><th key={h} style={{textAlign:"left",padding:"6px 8px",color:C.t3,fontSize:11,textTransform:"uppercase",borderBottom:"1px solid "+C.border}}>{h}</th>)}</tr></thead>
+              <tbody>{pop.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} style={{padding:"6px 8px",fontSize:13,color:j===0?C.t1:C.t2,fontWeight:j===0?600:400,borderBottom:"1px solid "+C.border+"55"}}>{c}</td>)}</tr>)}</tbody>
+            </table>)}
+            <button onClick={()=>setPop(null)} style={{marginTop:12,background:"none",border:"1px solid "+C.border,borderRadius:8,padding:"6px 14px",color:C.t2,cursor:"pointer",fontFamily:"inherit"}}>Close</button>
+          </div>
+        </div>)}
         <div style={{display:"flex",gap:6,marginBottom:10}}>
           {[["summary","Employee Summary"],["payroll","Payroll"],["daily","Daily Detail"],["bio","🖐 Biometric (day-wise)"],["leaves","Leaves & Permissions ("+approvedLR.length+")"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} style={{padding:"6px 14px",borderRadius:8,border:"1px solid "+(view===k?C.accent:C.border),background:view===k?C.accent+"22":"transparent",color:view===k?C.accent:C.t2,fontWeight:600,fontSize:12,cursor:"pointer"}}>{l}</button>))}
         </div>
