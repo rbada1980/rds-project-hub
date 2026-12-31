@@ -8853,7 +8853,7 @@ function leaveWindow(doj,ref){
   return{from,to:localDateStr(e),next};
 }
 // ── Leave rules (RDS): 12 Casual + 6 Sick per leave year (counted from joining date, restarts on the anniversary, no carry-over).
-// More leave than the balance = Loss of Pay (LOP). Every 4 late logins in a month = 1 day taken from Casual (LOP when none is left).
+// More leave than the balance = Loss of Pay (LOP). Every 4 late logins in a month = 1 day Loss of Pay (never taken from the Casual / Sick balance).
 const LV_CASUAL=12,LV_SICK=6;
 // ── Biometric punches used as attendance (Easy Time Pro) ──────────────────────
 // People linked to a machine code get their attendance rows from the punches (first punch = login, last punch = logout).
@@ -8926,7 +8926,7 @@ function leaveLedger(u,reqs,rows,holSet,ref){
   events.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==="late"?1:-1));
   let cas=LV_CASUAL,sick=LV_SICK,pendC=0,pendS=0,lopLeave=0,lopLate=0,casReq=0,sickReq=0;const items=[];
   events.forEach(ev=>{
-    if(ev.k==="late"){const n=ev.p.ded;const take=Math.min(cas,n);cas-=take;lopLate+=n-take;return;}
+    if(ev.k==="late"){lopLate+=ev.p.ded;return;} // late logins never use leave balance - they count only as Loss of Pay
     const l=ev.l;const n=daysOf(l);const isSick=/sick/i.test(l.leave_type||"");
     if(l.status==="Pending"){if(isSick)pendS+=n;else pendC+=n;items.push({l,days:n,sick:isSick,lop:0,pending:true});return;}
     if(isSick){const take=Math.min(sick,n);sick-=take;const lop=n-take;lopLeave+=lop;sickReq+=n;items.push({l,days:n,sick:true,lop});}
@@ -8980,7 +8980,7 @@ function LeaveRulesCard({led}){
         <div style={{fontWeight:700,color:C.t1,marginBottom:2}}>📌 Leave rules</div>
         <div>• Every year you get <b>{LV_CASUAL} Casual</b> and <b>{LV_SICK} Sick</b> leaves. The year is counted from your joining date, and unused leaves expire on your joining anniversary.</div>
         <div>• If you apply more days than your balance, the extra days are <b>Loss of Pay (LOP)</b>. You will see a warning while applying.</div>
-        {led.noLate?<div>• Late logins are <b>not counted</b> for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</div>:<div>• <b>4 late logins in a month = 1 day leave</b> (after 9:45 AM). It is taken from your Casual balance, and becomes LOP if no Casual is left.</div>}
+        {led.noLate?<div>• Late logins are <b>not counted</b> for Managers and Team Leaders. Your <b>total working hours</b> are counted instead.</div>:<div>• <b>4 late logins in a month = 1 day Loss of Pay (LOP)</b> (after 9:45 AM). It is not taken from your Casual or Sick leave balance.</div>}
         <div>• Sundays and holidays are not counted as leave days. Permissions and OT do not use leave balance.</div>
       </div>
   );
@@ -9000,7 +9000,7 @@ function LeaveBalanceCard({me}){
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
         {box("Casual leaves available",led.casualAvail+" / "+LV_CASUAL,"used "+led.casualUsed+(led.pendC?" · pending "+led.pendC:""),led.casualAvail>0?"#22c55e":"#ef4444")}
         {box("Sick leaves available",led.sickAvail+" / "+LV_SICK,"used "+led.sickUsed+(led.pendS?" · pending "+led.pendS:""),led.sickAvail>0?"#22c55e":"#ef4444")}
-        {led.noLate?box("Total hours worked (leave year)",fmtHM(led.workMin),(()=>{const lp=led.periods[led.periods.length-1];return lp&&lp.month===localDateStr().slice(0,7)?"this month "+fmtHM(lp.work):"hours are counted instead of late logins";})(),"#f59e0b"):box("Late logins (this leave year)",led.lateCnt,led.lateDays+" day"+(led.lateDays===1?"":"s")+" deducted from casual","#f59e0b")}
+        {led.noLate?box("Total hours worked (leave year)",fmtHM(led.workMin),(()=>{const lp=led.periods[led.periods.length-1];return lp&&lp.month===localDateStr().slice(0,7)?"this month "+fmtHM(lp.work):"hours are counted instead of late logins";})(),"#f59e0b"):box("Late logins (this leave year)",led.lateCnt,led.lateDays+" day"+(led.lateDays===1?"":"s")+" LOP (not from casual)","#f59e0b")}
         {box("Loss of Pay (LOP) days",led.lopTotal,"leave "+led.lopLeave+" · late "+led.lopLate,led.lopTotal>0?"#ef4444":C.t2)}
       </div>
     </div>
@@ -9032,9 +9032,9 @@ async function exportLeaveBalanceXlsx(users){
   // ── Sheet 3: Late Logins
   const late=[];ledgers.forEach(L=>{if(!L.noLate)L.periods.forEach(p=>late.push({L,p}));});
   const hrsRows=[];ledgers.forEach(L=>{if(L.noLate)L.periods.forEach(p=>hrsRows.push({L,p}));});
-  const lRows=[[T("Late Logins by month (login after 9:45 AM)",sTitle)],[T("Every 4 late logins in a period = 1 day (Days Deducted = INT(Late Logins / 4)). The day is taken from Casual leave.",sSub)],[],["Employee","Period Start","Period End","Late Logins","Days Deducted","Note"].map(h=>T(h,sHead))];
+  const lRows=[[T("Late Logins by month (login after 9:45 AM)",sTitle)],[T("Every 4 late logins in a period = 1 day (Days Deducted = INT(Late Logins / 4)). The day is Loss of Pay (LOP), not taken from Casual leave.",sSub)],[],["Employee","Period Start","Period End","Late Logins","Days Deducted","Note"].map(h=>T(h,sHead))];
   late.forEach(({L,p},i)=>{const r=5+i;const ded=Math.floor(p.late/4);
-    lRows.push([T(L.u.name),D(p.start),D(p.end),N(p.late),N(ded,"INT(D"+r+"/4)"),T(ded>0?ded+" day deducted from Casual":"")]);});
+    lRows.push([T(L.u.name),D(p.start),D(p.end),N(p.late),N(ded,"INT(D"+r+"/4)"),T(ded>0?ded+" day LOP":"")]);});
   // ── Sheet 1: Balance Summary (all formulas)
   const sHeadRow=["Emp ID","Employee","Role","Date of Joining","Leave Year Start","Leave Year End","Casual Entitled","Sick Entitled","Casual Days Applied (Approved)","Sick Days Applied (Approved)","Late Logins (year)","Late Days Deducted","Casual Used (incl. late)","Casual Available","Sick Used","Sick Available","LOP - Casual/Late","LOP - Sick","TOTAL LOP Days","Pending Days (not counted)","Total Hours Worked (Manager / Team Leader)"];
   const sRows=[[T("RDS Leave Balance Report",sTitle)],[T("Generated "+today+" · 12 Casual + 6 Sick per leave year from the joining date · All numbers are live formulas - they recalculate if you edit the Leave Details or Late Logins sheets",sSub)],[],sHeadRow.map(h=>T(h,sHead))];
@@ -9071,7 +9071,7 @@ async function exportLeaveBalanceXlsx(users){
     ["6. Casual Used (col M) = MIN(Casual Entitled, Casual Applied + Late Days). Casual Available (col N) = MAX(0, Entitled - Applied - Late Days)."],
     ["7. LOP - Casual/Late (col Q) = MAX(0, Casual Applied + Late Days - Casual Entitled). LOP - Sick (col R) = MAX(0, Sick Applied - Sick Entitled)."],
     ["8. TOTAL LOP Days (col S) = Q + R. These days are Loss of Pay."],
-    ["9. Late rule (employees only): login after 9:45 AM is late. Every 4 late logins in a month = 1 day leave (taken from Casual, becomes LOP if Casual is finished)."],
+    ["9. Late rule (employees only): login after 9:45 AM is late. Every 4 late logins in a month = 1 day Loss of Pay (LOP); it is not taken from the leave balance."],
     ["10. Managers and Team Leaders: late logins are not counted. Their Total Hours Worked (column U, Work Hours sheet) is shown instead."]].map(r=>r.map((v,i)=>T(v,i===0&&r[0].startsWith("RDS")?sTitle:{font:{sz:11},alignment:{wrapText:true,vertical:"top"}})));
   const mk=(rows,widths,merge,hdrRow)=>{const ws=XLSXS.utils.aoa_to_sheet(rows);ws["!cols"]=widths.map(w=>({wch:w}));if(merge)ws["!merges"]=merge;ws["!rows"]=[{hpt:28}];return ws;};
   const wb=XLSXS.utils.book_new();
@@ -9772,7 +9772,7 @@ function MyMonthCard({me,month,rows}){
         {items.map(([l,v,c])=>(<div key={l} style={{flex:"1 1 110px",minWidth:100,background:C.surface,borderRadius:8,padding:"8px 12px"}}><div style={{fontSize:11,color:C.t3}}>{l}</div><div style={{fontSize:18,fontWeight:800,color:c}}>{v}</div></div>))}
       </div>
       <div style={{fontSize:12,color:s.lateCnt>=3?"#ef4444":C.t3,marginTop:10}}>
-        💡 Hint: log in by 9:45 AM. Every 4 late logins in a month = 1 day deducted ({s.lateCnt} so far{s.lateDeduct?", "+s.lateDeduct+" day deducted":""}). Doing OT? Send an OT request with a reason in the Requests tab - OT counts only after approval. A missed logout is closed at 6:30 PM.
+        💡 Hint: log in by 9:45 AM. Every 4 late logins in a month = 1 day deducted ({s.lateCnt} so far{s.lateDeduct?", "+s.lateDeduct+" day LOP":""}). Doing OT? Send an OT request with a reason in the Requests tab - OT counts only after approval. A missed logout is closed at 6:30 PM.
       </div>
     </div>
   );
