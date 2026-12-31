@@ -8400,6 +8400,8 @@ function CommandPalette({projects,tasks,users,clients,onNav,onClose,starredTasks
   const [sel,setSel]=useState(0);
   const inputRef=useRef();
   useEffect(()=>{setTimeout(()=>inputRef.current?.focus(),30);},[]);
+  const [fc,setFc]=useState({}); // number of files per task (for the 📎 results)
+  useEffect(()=>{let ok=true;(async()=>{try{const{data}=await supabase.from("task_files").select("task_id").limit(10000);const m={};(data||[]).forEach(f=>{m[f.task_id]=(m[f.task_id]||0)+1;});if(ok)setFc(m);}catch(_){}})();return()=>{ok=false;};},[]);
   const qL=q.trim().toLowerCase();
   const results=[];
 
