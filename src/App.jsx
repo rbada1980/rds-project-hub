@@ -3171,188 +3171,130 @@ function exportExcel(projects,tasks,label="Report"){
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const today=localDateStr();
   const safe=label.replace(/[/\\:*?"<>|]/g," ").trim();
+  const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   const pct=(d,t)=>t?Math.round((d/t)*100)+"%":"0%";
+  const nm=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
+  const f2=n=>(Math.round(n*100)/100).toFixed(2);
+  const sumOf=(arr,f)=>arr.reduce((s,t)=>s+f(t),0);
+  const EW=t=>nm(t.est_weight),DW=t=>nm(t.det_weight),HR=t=>nm(t.hours);
+  const isOvd=t=>!!(t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold");
 
-  // ── stats ──────────────────────────────────────────────────────────────────
+  // ── stats ──
   const total=tasks.length;
   const done=tasks.filter(t=>isDone(t.status)).length;
   const inprog=tasks.filter(t=>t.status==="In Progress").length;
   const review=tasks.filter(t=>t.status==="Review").length;
-  const notStart=tasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
-  const cancl=tasks.filter(t=>t.status==="job canceled").length;
-  const overdue=tasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
+  const hold=tasks.filter(t=>t.status==="On Hold").length;
+  const notStartL=tasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started");
+  const canclL=tasks.filter(t=>t.status==="job canceled");
+  const overdueL=tasks.filter(isOvd);
+  const totEW=sumOf(tasks,EW),totDW=sumOf(tasks,DW),totHR=sumOf(tasks,HR);
 
-  // ── build styled HTML workbook ─────────────────────────────────────────────
   const css=`
-    body{font-family:Arial,sans-serif;font-size:10pt;}
-    .title{background:#F97316;color:#fff;font-size:16pt;font-weight:bold;padding:10px 14px;}
-    .sub{background:#1E2433;color:#94A3B8;font-size:9pt;padding:4px 14px;}
-    .sec{background:#0F1117;color:#14B8A6;font-size:11pt;font-weight:bold;padding:6px 14px;}
-    th{background:#1E2433;color:#fff;font-weight:bold;padding:6px 10px;border:1px solid #334155;text-align:center;font-size:9pt;}
-    td{padding:5px 10px;border:1px solid #E2E8F0;font-size:9pt;vertical-align:middle;}
-    .done{background:#DCFCE7;color:#166534;}
-    .prog{background:#DBEAFE;color:#1E40AF;}
-    .rev{background:#EDE9FE;color:#6D28D9;}
-    .ovd{background:#FEE2E2;color:#991B1B;}
-    .cnx{background:#F3F4F6;color:#6B7280;}
-    .def{background:#F8FAFC;color:#111827;}
-    .row1{background:#F1F5F9;} .row2{background:#FFFFFF;}
-    .grp{background:#1E3A5F;color:#fff;font-weight:bold;padding:5px 10px;}
-    .grp-or{background:#7C2D12;color:#FED7AA;font-weight:bold;padding:5px 10px;}
-    .grp-tl{background:#134E4A;color:#CCFBF1;font-weight:bold;padding:5px 10px;}
-    .kpi-total{background:#FFEDD5;color:#C2410C;font-weight:bold;font-size:20pt;text-align:center;}
-    .kpi-done{background:#DCFCE7;color:#166534;font-weight:bold;font-size:20pt;text-align:center;}
-    .kpi-prog{background:#DBEAFE;color:#1D4ED8;font-weight:bold;font-size:20pt;text-align:center;}
-    .kpi-ovd{background:#FEE2E2;color:#991B1B;font-weight:bold;font-size:20pt;text-align:center;}
-    .kpi-pct{background:#F0FDF4;color:#15803D;font-weight:bold;font-size:20pt;text-align:center;}
+    body{font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#0F172A;}
+    table{border-collapse:collapse;width:100%;margin-bottom:22px;}
+    .title{background:#0B1F3A;color:#fff;font-size:18pt;font-weight:bold;padding:12px 14px;border-bottom:4px solid #F97316;}
+    .sub{background:#E2E8F0;color:#334155;font-size:9.5pt;padding:6px 14px;}
+    .sec{background:#1E3A5F;color:#fff;font-size:11.5pt;font-weight:bold;padding:7px 14px;}
+    th{background:#0B1F3A;color:#fff;font-weight:bold;padding:7px 10px;border:1px solid #1E3A5F;text-align:center;font-size:9.5pt;}
+    td{padding:5px 10px;border:1px solid #CBD5E1;font-size:9.5pt;vertical-align:middle;}
+    .kl{background:#F1F5F9;color:#475569;font-size:9pt;font-weight:bold;text-align:center;padding:6px;}
+    .kv{background:#FFFFFF;color:#0B1F3A;font-size:18pt;font-weight:bold;text-align:center;padding:10px;}
+    .kv-g{color:#15803D;} .kv-b{color:#1D4ED8;} .kv-r{color:#B91C1C;} .kv-o{color:#C2410C;}
+    .done{background:#DCFCE7;color:#166534;} .prog{background:#DBEAFE;color:#1E40AF;} .rev{background:#EDE9FE;color:#6D28D9;}
+    .ovd{background:#FEE2E2;color:#991B1B;} .cnx{background:#F3F4F6;color:#6B7280;} .def{background:#FFFFFF;color:#111827;} .hold{background:#FEF3C7;color:#92400E;}
+    .row1{background:#F8FAFC;} .row2{background:#FFFFFF;}
     .bold{font-weight:bold;} .center{text-align:center;}
-    table{border-collapse:collapse;width:100%;margin-bottom:24px;}
+    .num{text-align:right;mso-number-format:"0\\.00";}
+    .tot{background:#FFEDD5;color:#7C2D12;font-weight:bold;border-top:2px solid #F97316;}
   `;
-
   function statusClass(status,due){
     if(isDone(status))return"done";
-    if(due&&due<today&&!isDone(status))return"ovd";
+    if(due&&due<today)return status==="On Hold"?"hold":"ovd";
     if(status==="In Progress")return"prog";
     if(status==="Review")return"rev";
+    if(status==="On Hold")return"hold";
     if(status==="job canceled")return"cnx";
     return"def";
   }
-
-  // ── Sheet: Summary ─────────────────────────────────────────────────────────
-  const byA={};
-  tasks.forEach(t=>{const a=t.assignee||"Unassigned";if(!byA[a])byA[a]={t:0,d:0};byA[a].t++;if(isDone(t.status))byA[a].d++;});
-  const byC={};
-  tasks.forEach(t=>{const p=projects.find(x=>x.id===t.project_id);const c=p?.client||"Unassigned";if(!byC[c])byC[c]={t:0,d:0};byC[c].t++;if(isDone(t.status))byC[c].d++;});
+  const totalCells=(arr,lead)=>`<td class="tot center" colspan="${lead}">TOTAL (${arr.length} tasks)</td><td class="tot num">${f2(sumOf(arr,EW))}</td><td class="tot num">${f2(sumOf(arr,DW))}</td><td class="tot num">${f2(sumOf(arr,HR))}</td>`;
 
   let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>${css}</style></head><body>`;
 
-  // Title + KPIs
+  // ── Summary ──
   html+=`<table>
-    <tr><td colspan="5" class="title">RDS Project Hub &mdash; ${safe}</td></tr>
-    <tr><td colspan="5" class="sub">Generated: ${today} &nbsp;|&nbsp; ${total} tasks &nbsp;|&nbsp; ${projects.length} projects &nbsp;|&nbsp; ${pct(done,total)} complete</td></tr>
-    <tr><td colspan="5" style="padding:6px;"></td></tr>
-    <tr><th>Total Tasks</th><th>Completed</th><th>In Progress</th><th>Overdue</th><th>Completion</th></tr>
-    <tr>
-      <td class="kpi-total">${total}</td>
-      <td class="kpi-done">${done}</td>
-      <td class="kpi-prog">${inprog}</td>
-      <td class="kpi-ovd">${overdue}</td>
-      <td class="kpi-pct">${pct(done,total)}</td>
-    </tr>
-    <tr><td colspan="5" style="padding:6px;"></td></tr>
-    <tr><td colspan="5" class="sec">Status Breakdown</td></tr>
-    <tr><th>Status</th><th>Count</th><th>% of Total</th><td></td><td></td></tr>
-    <tr><td class="done bold">Completed</td><td class="done center">${done}</td><td class="done center">${pct(done,total)}</td><td></td><td></td></tr>
-    <tr><td class="prog bold">In Progress</td><td class="prog center">${inprog}</td><td class="prog center">${pct(inprog,total)}</td><td></td><td></td></tr>
-    <tr><td class="rev bold">Review</td><td class="rev center">${review}</td><td class="rev center">${pct(review,total)}</td><td></td><td></td></tr>
-    <tr><td class="def bold">Not Started</td><td class="def center">${notStart}</td><td class="def center">${pct(notStart,total)}</td><td></td><td></td></tr>
-    <tr><td class="cnx bold">Canceled</td><td class="cnx center">${cancl}</td><td class="cnx center">${pct(cancl,total)}</td><td></td><td></td></tr>
-    <tr><td class="ovd bold">Overdue</td><td class="ovd center">${overdue}</td><td class="ovd center">${pct(overdue,total)}</td><td></td><td></td></tr>
-    <tr><td colspan="5" style="padding:6px;"></td></tr>
-    <tr><td colspan="5" class="sec">By Assignee</td></tr>
-    <tr><th>Assignee</th><th>Total</th><th>Done</th><th>Completion %</th><td></td></tr>
-    ${Object.entries(byA).sort((a,b)=>b[1].t-a[1].t).map(([n,v],i)=>`<tr class="${i%2===0?"row1":"row2"}"><td class="bold">${n}</td><td class="center">${v.t}</td><td class="center done">${v.d}</td><td class="center">${pct(v.d,v.t)}</td><td></td></tr>`).join("")}
-    <tr><td colspan="5" style="padding:6px;"></td></tr>
-    <tr><td colspan="5" class="sec">By Client</td></tr>
-    <tr><th>Client</th><th>Total</th><th>Done</th><th>Completion %</th><td></td></tr>
-    ${Object.entries(byC).sort((a,b)=>b[1].t-a[1].t).map(([n,v],i)=>`<tr class="${i%2===0?"row1":"row2"}"><td class="bold">${n}</td><td class="center">${v.t}</td><td class="center done">${v.d}</td><td class="center">${pct(v.d,v.t)}</td><td></td></tr>`).join("")}
+    <tr><td colspan="8" class="title">RDS Project Hub - ${esc(safe)}</td></tr>
+    <tr><td colspan="8" class="sub">Report date: ${fmtD(today)} &nbsp;|&nbsp; ${total} tasks &nbsp;|&nbsp; ${projects.length} projects &nbsp;|&nbsp; ${pct(done,total)} complete &nbsp;|&nbsp; Tons = estimation and detailed weight, Hours = detailed hours</td></tr>
+    <tr><td colspan="8" style="padding:4px;border:none;"></td></tr>
+    <tr><td class="kl">TOTAL TASKS</td><td class="kl">COMPLETED</td><td class="kl">IN PROGRESS</td><td class="kl">OVERDUE</td><td class="kl">COMPLETION</td><td class="kl">EST. TONS</td><td class="kl">DETAILED TONS</td><td class="kl">DETAILED HOURS</td></tr>
+    <tr><td class="kv">${total}</td><td class="kv kv-g">${done}</td><td class="kv kv-b">${inprog}</td><td class="kv kv-r">${overdueL.length}</td><td class="kv kv-g">${pct(done,total)}</td><td class="kv kv-o">${f2(totEW)}</td><td class="kv kv-o">${f2(totDW)}</td><td class="kv kv-o">${f2(totHR)}</td></tr>
   </table>`;
 
-  // ── Sheet: All Tasks ───────────────────────────────────────────────────────
+  const stRows=[
+    ["Completed","done",tasks.filter(t=>isDone(t.status))],
+    ["In Progress","prog",tasks.filter(t=>t.status==="In Progress")],
+    ["Review","rev",tasks.filter(t=>t.status==="Review")],
+    ["On Hold","hold",tasks.filter(t=>t.status==="On Hold")],
+    ["Not Yet Started","def",notStartL],
+    ["Canceled","cnx",canclL],
+  ];
   html+=`<table>
-    <tr><td colspan="10" class="title">All Tasks &mdash; ${safe}</td></tr>
-    <tr><th>#</th><th>Project</th><th>Client</th><th>Task Title</th><th>Assignee</th><th>Status</th><th>Priority</th><th>Start Date</th><th>Due Date</th><th>Overdue?</th></tr>
-    ${tasks.map((t,i)=>{
-      const proj=projectById.get(t.project_id);
-      const sc=statusClass(t.status,t.due_date);
-      const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
+    <tr><td colspan="6" class="sec">Status Summary</td></tr>
+    <tr><th>Status</th><th>Tasks</th><th>% of Total</th><th>Est. Tons</th><th>Detailed Tons</th><th>Detailed Hours</th></tr>
+    ${stRows.map(([n,c,a])=>`<tr><td class="${c} bold">${n}</td><td class="${c} center">${a.length}</td><td class="${c} center">${pct(a.length,total)}</td><td class="${c} num">${f2(sumOf(a,EW))}</td><td class="${c} num">${f2(sumOf(a,DW))}</td><td class="${c} num">${f2(sumOf(a,HR))}</td></tr>`).join("")}
+    <tr><td class="ovd bold">Overdue (also counted above)</td><td class="ovd center">${overdueL.length}</td><td class="ovd center">${pct(overdueL.length,total)}</td><td class="ovd num">${f2(sumOf(overdueL,EW))}</td><td class="ovd num">${f2(sumOf(overdueL,DW))}</td><td class="ovd num">${f2(sumOf(overdueL,HR))}</td></tr>
+    <tr><td class="tot">TOTAL</td><td class="tot center">${total}</td><td class="tot center">100%</td><td class="tot num">${f2(totEW)}</td><td class="tot num">${f2(totDW)}</td><td class="tot num">${f2(totHR)}</td></tr>
+  </table>`;
+
+  // ── Projects summary ──
+  const projRows=projects.map(p=>({p,pt:tasks.filter(t=>t.project_id===p.id)})).filter(x=>x.pt.length).sort((a,b)=>(a.p.client||"").localeCompare(b.p.client||"")||(a.p.name||"").localeCompare(b.p.name||""));
+  html+=`<table>
+    <tr><td colspan="10" class="sec">Project Summary</td></tr>
+    <tr><th>Project</th><th>Client</th><th>Tasks</th><th>Done</th><th>In Progress</th><th>Overdue</th><th>Completion</th><th>Est. Tons</th><th>Detailed Tons</th><th>Detailed Hours</th></tr>
+    ${projRows.map(({p,pt},i)=>{const pd=pt.filter(t=>isDone(t.status)).length,cp=Math.round(pd/pt.length*100),ov=pt.filter(isOvd).length;
+      return`<tr class="${i%2===0?"row1":"row2"}"><td class="bold">${esc(p.name)}</td><td>${esc(p.client)}</td><td class="center bold">${pt.length}</td><td class="done center bold">${pd}</td><td class="prog center">${pt.filter(t=>t.status==="In Progress").length}</td><td class="${ov?"ovd":"def"} center">${ov||""}</td><td class="${cp===100?"done":cp>=50?"def":"ovd"} center bold">${cp}%</td><td class="num">${f2(sumOf(pt,EW))}</td><td class="num">${f2(sumOf(pt,DW))}</td><td class="num">${f2(sumOf(pt,HR))}</td></tr>`;}).join("")}
+    <tr><td class="tot" colspan="2">TOTAL</td><td class="tot center">${total}</td><td class="tot center">${done}</td><td class="tot center">${inprog}</td><td class="tot center">${overdueL.length}</td><td class="tot center">${pct(done,total)}</td><td class="tot num">${f2(totEW)}</td><td class="tot num">${f2(totDW)}</td><td class="tot num">${f2(totHR)}</td></tr>
+  </table>`;
+
+  // ── Team summary ──
+  const byA={};
+  tasks.forEach(t=>{const a=t.assignee||"Unassigned";(byA[a]=byA[a]||[]).push(t);});
+  html+=`<table>
+    <tr><td colspan="7" class="sec">Team Summary (by Assignee)</td></tr>
+    <tr><th>Assignee</th><th>Tasks</th><th>Done</th><th>Completion</th><th>Est. Tons</th><th>Detailed Tons</th><th>Detailed Hours</th></tr>
+    ${Object.entries(byA).sort((a,b)=>b[1].length-a[1].length).map(([n,a],i)=>{const d=a.filter(t=>isDone(t.status)).length;return`<tr class="${i%2===0?"row1":"row2"}"><td class="bold">${esc(n)}</td><td class="center">${a.length}</td><td class="done center">${d}</td><td class="center">${pct(d,a.length)}</td><td class="num">${f2(sumOf(a,EW))}</td><td class="num">${f2(sumOf(a,DW))}</td><td class="num">${f2(sumOf(a,HR))}</td></tr>`;}).join("")}
+  </table>`;
+
+  // ── One merged task list (client, project, assignee, detailer, checker, tons, hours) ──
+  const clientOf=t=>(projectById.get(t.project_id)||{}).client||"Unassigned";
+  const projOf=t=>(projectById.get(t.project_id)||{}).name||"";
+  const list=[...tasks].sort((a,b)=>clientOf(a).localeCompare(clientOf(b))||projOf(a).localeCompare(projOf(b))||(a.assignee||"").localeCompare(b.assignee||"")||String(a.due_date||"9999").localeCompare(String(b.due_date||"9999")));
+  html+=`<table>
+    <tr><td colspan="16" class="sec">All Tasks (sorted by Client, Project, Assignee)</td></tr>
+    <tr><th>#</th><th>Client</th><th>Project</th><th>Task</th><th>Assignee</th><th>Detailer</th><th>Checker</th><th>Status</th><th>Priority</th><th>Est. Tons</th><th>Detailed Tons</th><th>Detailed Hours</th><th>Start</th><th>Due</th><th>Submitted</th><th>Overdue?</th></tr>
+    ${list.map((t,i)=>{
+      const sc=statusClass(t.status,t.due_date),ov=isOvd(t);
+      const d=x=>x?fmtD(x):"";
       return`<tr>
         <td class="${sc} center">${i+1}</td>
-        <td class="${sc}">${proj?.name||""}</td>
-        <td class="${sc}">${proj?.client||""}</td>
-        <td class="${sc} bold">${(t.title||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td>
-        <td class="${sc}">${t.assignee||"Unassigned"}</td>
-        <td class="${sc} bold center">${t.status||""}</td>
-        <td class="${sc} center">${t.priority||""}</td>
-        <td class="${sc} center">${t.start_date||""}</td>
-        <td class="${sc} center">${fmtD(t.due_date)}</td>
-        <td class="${ovd?"ovd bold center":sc+' center'}">${ovd?"OVERDUE":""}</td>
-      </tr>`;
-    }).join("")}
-  </table>`;
-
-  // ── Sheet: By Project ──────────────────────────────────────────────────────
-  html+=`<table>
-    <tr><td colspan="7" class="title">By Project &mdash; ${safe}</td></tr>
-    <tr><th>Project</th><th>Client</th><th>Total</th><th>Done</th><th>In Progress</th><th>Overdue</th><th>Completion</th></tr>
-    ${projects.map((p,i)=>{
-      const pt=tasks.filter(t=>t.project_id===p.id);
-      if(!pt.length)return"";
-      const pd=pt.filter(t=>isDone(t.status)).length;
-      const pip=pt.filter(t=>t.status==="In Progress").length;
-      const povd=pt.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold").length;
-      const cp=pt.length?Math.round((pd/pt.length)*100):0;
-      return`<tr class="${i%2===0?"row1":"row2"}">
-        <td class="bold">${(p.name||"").replace(/&/g,"&amp;")}</td>
-        <td>${p.client||""}</td>
-        <td class="center bold">${pt.length}</td>
-        <td class="done center bold">${pd}</td>
-        <td class="prog center">${pip}</td>
-        <td class="${povd>0?"ovd":"def"} center">${povd||""}</td>
-        <td class="${cp===100?"done":cp>=50?"def":"ovd"} center bold">${cp}%</td>
-      </tr>`;
-    }).join("")}
-  </table>`;
-
-  // ── Sheet: By Assignee ─────────────────────────────────────────────────────
-  html+=`<table>
-    <tr><td colspan="7" class="title">By Assignee &mdash; ${safe}</td></tr>`;
-  [...new Set(tasks.map(t=>t.assignee||"Unassigned"))].sort().forEach(name=>{
-    const ut=tasks.filter(t=>(t.assignee||"Unassigned")===name);
-    html+=`<tr><td colspan="7" class="grp">${name} &mdash; ${ut.length} tasks</td></tr>`;
-    html+=`<tr><th>#</th><th>Project</th><th>Task</th><th>Status</th><th>Priority</th><th>Due Date</th><th>Overdue?</th></tr>`;
-    ut.forEach((t,i)=>{
-      const proj=projectById.get(t.project_id);
-      const sc=statusClass(t.status,t.due_date);
-      const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
-      html+=`<tr class="${i%2===0?"row1":"row2"}">
-        <td class="center">${i+1}</td>
-        <td>${proj?.name||""}</td>
-        <td class="bold">${(t.title||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td>
-        <td class="${sc} bold center">${t.status||""}</td>
-        <td class="center">${t.priority||""}</td>
-        <td class="center">${fmtD(t.due_date)}</td>
-        <td class="${ovd?"ovd bold center":"center"}">${ovd?"OVERDUE":""}</td>
-      </tr>`;
-    });
-  });
-  html+=`</table>`;
-
-  // ── Sheet: By Client ───────────────────────────────────────────────────────
-  html+=`<table>
-    <tr><td colspan="7" class="title">By Client &mdash; ${safe}</td></tr>`;
-  [...new Set(projects.map(p=>p.client||"Unassigned"))].sort().forEach(cl=>{
-    const cp=projects.filter(p=>(p.client||"Unassigned")===cl);
-    const ct=tasks.filter(t=>cp.some(p=>p.id===t.project_id));
-    html+=`<tr><td colspan="7" class="grp-tl">${cl} &mdash; ${cp.length} projects &mdash; ${ct.length} tasks</td></tr>`;
-    html+=`<tr><th>Project</th><th>Task</th><th>Assignee</th><th>Status</th><th>Priority</th><th>Due Date</th><th>Overdue?</th></tr>`;
-    cp.forEach(p=>{
-      tasks.filter(t=>t.project_id===p.id).forEach((t,i)=>{
-        const sc=statusClass(t.status,t.due_date);
-        const ovd=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
-        html+=`<tr class="${i%2===0?"row1":"row2"}">
-          <td>${(p.name||"").replace(/&/g,"&amp;")}</td>
-          <td class="bold">${(t.title||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}</td>
-          <td>${t.assignee||""}</td>
-          <td class="${sc} bold center">${t.status||""}</td>
-          <td class="center">${t.priority||""}</td>
-          <td class="center">${fmtD(t.due_date)}</td>
-          <td class="${ovd?"ovd bold center":"center"}">${ovd?"OVERDUE":""}</td>
-        </tr>`;
-      });
-    });
-  });
-  html+=`</table></body></html>`;
+        <td class="${sc}">${esc(clientOf(t))}</td>
+        <td class="${sc}">${esc(projOf(t))}</td>
+        <td class="${sc} bold">${esc(t.title)}</td>
+        <td class="${sc}">${esc(t.assignee||"Unassigned")}</td>
+        <td class="${sc}">${esc(t.detailer)}</td>
+        <td class="${sc}">${esc(t.checker)}</td>
+        <td class="${sc} bold center">${esc(t.status)}</td>
+        <td class="${sc} center">${esc(t.priority)}</td>
+        <td class="${sc} num">${EW(t)?f2(EW(t)):""}</td>
+        <td class="${sc} num">${DW(t)?f2(DW(t)):""}</td>
+        <td class="${sc} num">${HR(t)?f2(HR(t)):""}</td>
+        <td class="${sc} center">${d(t.start_date)}</td>
+        <td class="${sc} center">${d(t.due_date)}</td>
+        <td class="${sc} center">${d(t.client_sub_date)}</td>
+        <td class="${ov?"ovd bold center":sc+" center"}">${ov?"OVERDUE":""}</td>
+      </tr>`;}).join("")}
+    <tr>${totalCells(list,9)}<td class="tot" colspan="4"></td></tr>
+  </table></body></html>`;
 
   const blob=new Blob([html],{type:"application/vnd.ms-excel;charset=utf-8"});
   const url=URL.createObjectURL(blob);
@@ -4772,6 +4714,8 @@ ${overdueList.map((t,i)=>{const pj=projectById.get(t.project_id);const days=Math
 // SUBMISSION LIST EXCEL EXPORT
 // ─────────────────────────────────────────────────────────────────────────────
 function exportSubmissionList(projects,tasks,today){
+  const _n=v=>{const x=parseFloat(v);return isNaN(x)?0:x;},_f2=n=>(Math.round(n*100)/100).toFixed(2);
+  const _tot=l=>`<tr><td colspan="8" style="background:#ffedd5;color:#7c2d12;font-weight:bold;text-align:center;">TOTAL (${l.length} tasks)</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.est_weight),0))}</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.det_weight),0))}</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.hours),0))}</td><td colspan="2" style="background:#ffedd5;"></td></tr>`;
   const projectById=new Map(projects.map(p=>[p.id,p]));
   const ws=new Date(today+"T00:00:00");const _dw=ws.getDay();ws.setDate(ws.getDate()-(_dw===0?5:_dw===1?6:_dw-2));
   const we=new Date(ws);we.setDate(we.getDate()+6);
@@ -4783,18 +4727,19 @@ function exportSubmissionList(projects,tasks,today){
   const weekTasks=tasks.filter(t=>inRange(t,wsStr,weStr)&&!inRange(t,today,today));
   const safe=`Submission List - ${today}`;
   let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>td,th{border:1px solid #ccc;padding:6px 10px;font-size:12px;font-family:Arial,sans-serif;white-space:nowrap;text-align:center;}.hdr{background:#1e2433;color:#f1f5f9;font-weight:bold;text-align:center;}.sec{background:#1d4ed8;color:#fff;font-weight:bold;font-size:13px;}.client{background:#f97316;color:#fff;font-weight:bold;}.done{background:#d1fae5;color:#065f46;}.inprog{background:#dbeafe;color:#1e40af;}.notstarted{background:#f3f4f6;color:#374151;}.overdue{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head><body>`;
-  html+=`<table><tr><td colspan="10" class="hdr" style="font-size:16px;">RDS TechServ - Submission List (${today})</td></tr><tr><td colspan="10"></td></tr>`;
+  html+=`<table><tr><td colspan="13" class="hdr" style="font-size:16px;">RDS TechServ - Submission List (${today})</td></tr><tr><td colspan="13"></td></tr>`;
   const writeSection=(label,list)=>{
-    html+=`<tr><td colspan="10" class="sec">📅 ${label} - ${list.length} submission(s)</td></tr>`;
-    if(!list.length){html+=`<tr><td colspan="10" style="text-align:center;color:#666;font-style:italic;">No submissions</td></tr><tr><td colspan="10"></td></tr>`;return;}
-    html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
+    html+=`<tr><td colspan="13" class="sec">📅 ${label} - ${list.length} submission(s)</td></tr>`;
+    if(!list.length){html+=`<tr><td colspan="13" style="text-align:center;color:#666;font-style:italic;">No submissions</td></tr><tr><td colspan="13"></td></tr>`;return;}
+    html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Est. Tons</th><th class="hdr">Detailed Tons</th><th class="hdr">Detailed Hours</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
     list.forEach((t,i)=>{
       const proj=projectById.get(t.project_id);
       const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       const cls=ov?"overdue":isDone(t.status)?"done":t.status==="In Progress"?"inprog":"notstarted";
-      html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
+      html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="text-align:right;">${_f2(_n(t.est_weight))}</td><td style="text-align:right;">${_f2(_n(t.det_weight))}</td><td style="text-align:right;">${_f2(_n(t.hours))}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
     });
-    html+=`<tr><td colspan="10"></td></tr>`;
+    html+=_tot(list);
+    html+=`<tr><td colspan="13"></td></tr>`;
   };
   writeSection(`Today's Submissions - ${today}`,todayTasks);
   writeSection(`This Week (${wsStr} → ${weStr})`,weekTasks);
@@ -4809,6 +4754,8 @@ function exportSubmissionList(projects,tasks,today){
 }
 
 function exportSubmissionListByPeriod(projects,tasks,period,today){
+  const _n=v=>{const x=parseFloat(v);return isNaN(x)?0:x;},_f2=n=>(Math.round(n*100)/100).toFixed(2);
+  const _tot=l=>`<tr><td colspan="8" style="background:#ffedd5;color:#7c2d12;font-weight:bold;text-align:center;">TOTAL (${l.length} tasks)</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.est_weight),0))}</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.det_weight),0))}</td><td style="background:#ffedd5;font-weight:bold;text-align:right;">${_f2(l.reduce((s,t)=>s+_n(t.hours),0))}</td><td colspan="2" style="background:#ffedd5;"></td></tr>`;
   const addDays=(d,n)=>{const r=new Date(d);r.setDate(r.getDate()+n);return r.toISOString().slice(0,10);};
   const tuesdayOf=d=>{const r=new Date(d);const dow=r.getDay();r.setDate(r.getDate()-(dow===0?5:dow===1?6:dow-2));return r.toISOString().slice(0,10);};
   const yesterday=addDays(today,-1);
@@ -4838,18 +4785,19 @@ function exportSubmissionListByPeriod(projects,tasks,period,today){
     return true;
   }).sort((a,b)=>(a.client_sub_date||a.due_date||"zzz").localeCompare(b.client_sub_date||b.due_date||"zzz"));
   let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>td,th{border:1px solid #ccc;padding:6px 10px;font-size:12px;font-family:Arial,sans-serif;white-space:nowrap;text-align:center;}.hdr{background:#1e2433;color:#f1f5f9;font-weight:bold;text-align:center;}.sec{background:#1d4ed8;color:#fff;font-weight:bold;font-size:13px;}.done{background:#d1fae5;color:#065f46;}.inprog{background:#dbeafe;color:#1e40af;}.notstarted{background:#f3f4f6;color:#374151;}.overdue{background:#fee2e2;color:#991b1b;font-weight:bold;}</style></head><body>`;
-  html+=`<table><tr><td colspan="10" class="hdr" style="font-size:16px;">RDS TechServ - ${cfg.icon} ${cfg.label}</td></tr>`;
-  html+=`<tr><td colspan="10" class="sec">${filtered.length} submission(s)</td></tr>`;
+  html+=`<table><tr><td colspan="13" class="hdr" style="font-size:16px;">RDS TechServ - ${cfg.icon} ${cfg.label}</td></tr>`;
+  html+=`<tr><td colspan="13" class="sec">${filtered.length} submission(s)</td></tr>`;
   if(!filtered.length){
-    html+=`<tr><td colspan="10" style="text-align:center;color:#666;font-style:italic;">No submissions for this period</td></tr>`;
+    html+=`<tr><td colspan="13" style="text-align:center;color:#666;font-style:italic;">No submissions for this period</td></tr>`;
   }else{
-    html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
+    html+=`<tr><th class="hdr">#</th><th class="hdr">Task</th><th class="hdr">Project</th><th class="hdr">Client</th><th class="hdr">Status</th><th class="hdr">Assignee</th><th class="hdr">Detailer</th><th class="hdr">Checker</th><th class="hdr">Est. Tons</th><th class="hdr">Detailed Tons</th><th class="hdr">Detailed Hours</th><th class="hdr">Client Sub Date</th><th class="hdr">Due Date</th></tr>`;
     filtered.forEach((t,i)=>{
       const proj=projectById.get(t.project_id);
       const ov=t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold";
       const cls=ov?"overdue":isDone(t.status)?"done":t.status==="In Progress"?"inprog":"notstarted";
-      html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
+      html+=`<tr><td>${i+1}</td><td style="text-align:left;font-weight:600;">${t.title}</td><td>${proj?.name||"-"}</td><td style="color:#0891b2;font-weight:700;">${proj?.client||"-"}</td><td class="${cls}">${t.status}${ov?" ⚠":""}</td><td>${t.assignee||"-"}</td><td>${t.detailer||"-"}</td><td>${t.checker||"-"}</td><td style="text-align:right;">${_f2(_n(t.est_weight))}</td><td style="text-align:right;">${_f2(_n(t.det_weight))}</td><td style="text-align:right;">${_f2(_n(t.hours))}</td><td style="color:#16a34a;font-weight:700;">${fmtD(t.client_sub_date)}</td><td class="${ov?"overdue":""}">${fmtD(t.due_date)}</td></tr>`;
     });
+    html+=_tot(filtered);
   }
   html+=`</table></body></html>`;
   const blob=new Blob([html],{type:"application/vnd.ms-excel;charset=utf-8"});
