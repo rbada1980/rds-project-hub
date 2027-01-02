@@ -5,7 +5,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
-import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers } from "./BioPunches.jsx";
+import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers, setBioEditApi as bioSetEditApi } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -8823,7 +8823,7 @@ async function attBioLink(){ // emp_code -> Hub user, cached for 5 minutes
     _bioCache={t:Date.now(),link};return link;
   }catch(_){return new Map();}
 }
-async function attBioRows(from,to,userId){
+async function attBioRowsCore(from,to,userId){
   const none={rows:[],ids:new Set()};
   try{
     const link=await attBioLink();if(!link.size)return none;
@@ -8853,7 +8853,47 @@ async function attBioRows(from,to,userId){
     return{rows,ids};
   }catch(_){return none;}
 }
-function attMergeBio(hub,bio){return(bio&&bio.ids&&bio.ids.size)?(hub||[]).filter(r=>!bio.ids.has(r.user_id)).concat(bio.rows):(hub||[]);}
+// ── Manual attendance edits by Manager / HR & Finance / Admin (stored per month in settings: att_edits_YYYY-MM) ──
+const _attEditCache={};
+async function attEditsMonth(ym,fresh){
+  const c=_attEditCache[ym];if(!fresh&&c&&Date.now()-c.at<20000)return c.obj;
+  let obj={};try{const v=await attSetGet("att_edits_"+ym);if(v){const o=JSON.parse(v);if(o&&typeof o==="object")obj=o;}}catch(_){}
+  _attEditCache[ym]={at:Date.now(),obj};return obj;
+}
+async function attEditsLoad(from,to,userId){
+  const out=[];const months=[];
+  for(let y=+from.slice(0,4),m=+from.slice(5,7);;){const ym=y+"-"+String(m).padStart(2,"0");if(ym>to.slice(0,7))break;months.push(ym);m++;if(m>12){m=1;y++;}}
+  for(const ym of months){const o=await attEditsMonth(ym);Object.values(o).forEach(e=>{if(e&&e.date>=from&&e.date<=to&&(!userId||e.user_id===userId))out.push(e);});}
+  return out;
+}
+async function attEditSave(edit,remove){ // edit {user_id,name,code,date,in,out,brk,absent,note,by}
+  const ym=edit.date.slice(0,7);const o={...(await attEditsMonth(ym,true))};const k=edit.user_id+"|"+edit.date;
+  if(remove)delete o[k];else o[k]={...edit,at:new Date().toISOString()};
+  await attSetSave("att_edits_"+ym,JSON.stringify(o));_attEditCache[ym]={at:Date.now(),obj:o};
+}
+function attEditRow(e){
+  const li=new Date(e.date+"T"+e.in+":00+05:30").toISOString();
+  const lo=e.out?new Date(e.date+"T"+e.out+":00+05:30").toISOString():null;
+  const tm=h=>+h.slice(0,2)*60+ +h.slice(3,5);
+  let span=0;if(e.out)span=Math.max(0,tm(e.out)-tm(e.in));
+  else if(e.date===localDateStr()){const n=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour12:false});span=Math.max(0,tm(n.slice(0,5))-tm(e.in));}
+  const br=Math.min(Math.max(0,+e.brk||0),span);
+  return{id:"edit-"+e.user_id+"-"+e.date,user_id:e.user_id,user_name:e.name,date:e.date,login_at:li,logout_at:lo,total_break_minutes:br,total_work_minutes:Math.max(0,span-br),_realBrk:true,_bio:true,_edited:true,edit_note:e.note||"",edit_by:e.by||""};
+}
+async function attBioRows(from,to,userId){
+  const base=await attBioRowsCore(from,to,userId);
+  let edits=[];try{edits=await attEditsLoad(from,to,userId);}catch(_){}
+  return{...base,edits};
+}
+function attMergeBio(hub,bio){
+  let out=(bio&&bio.ids&&bio.ids.size)?(hub||[]).filter(r=>!bio.ids.has(r.user_id)).concat(bio.rows):(hub||[]);
+  if(bio&&bio.edits&&bio.edits.length){
+    const keys=new Set(bio.edits.map(e=>e.user_id+"|"+e.date));
+    out=out.filter(r=>!keys.has(r.user_id+"|"+normDate(r.date))).concat(bio.edits.filter(e=>!e.absent).map(attEditRow));
+  }
+  return out;
+}
+bioSetEditApi({load:attEditsLoad,save:attEditSave});
 async function attRowsRange(userId,from,to){
   let hub=[];
   try{const{data}=await supabase.from("attendance").select("*").eq("user_id",userId).gte("date",from).lte("date",to).order("date",{ascending:true}).limit(1000);hub=(data||[]).map(r=>({...r,date:normDate(r.date)}));}catch(_){}
@@ -12246,7 +12286,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── PUNCHES (biometric) TAB ── */
         ):tab==="punches"?(
-          <BioPunchesPage db={supabase} C={C} me={me} users={users} seeAll={isAdmin||isManager||isTeamLeader||isFinance} defaultMonth={month}/>
+          <BioPunchesPage db={supabase} C={C} me={me} users={users} seeAll={isAdmin||isManager||isTeamLeader||isFinance} canEditAtt={isAdmin||isManager||isFinance} defaultMonth={month}/>
         /* ── MY ATTENDANCE TAB ── */
         ):tab==="myatt"?(
           <div>

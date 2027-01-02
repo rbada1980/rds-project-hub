@@ -40,6 +40,21 @@ function linkWithMe(users, emps, me) {
   return linkUsers(list, emps);
 }
 
+// Manager / HR & Finance / Admin can correct a day; the corrections are stored by the app (see attEditSave in App.jsx)
+let EDIT_API = null;
+export const setBioEditApi = a => { EDIT_API = a; };
+const tmin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+function overlayEdits(daily, edits) {
+  if (!edits || !edits.length) return daily;
+  const ek = new Set(edits.map(e => e.code + "|" + e.date));
+  const out = daily.filter(r => !ek.has(r.emp_code + "|" + r.punch_date));
+  edits.filter(e => !e.absent && e.code && e.in).forEach(e => {
+    const span = e.out ? Math.max(0, tmin(e.out) - tmin(e.in)) : 0;
+    out.push({ emp_code: e.code, punch_date: e.date, first_in: e.in + ":00", last_out: (e.out || e.in) + ":00", punches: e.out ? 2 : 1, work_min: span, break_min: Math.min(+e.brk || 0, span), _edited: true, _note: e.note || "", _by: e.by || "" });
+  });
+  return out.sort((a, b) => a.punch_date.localeCompare(b.punch_date) || a.emp_code.localeCompare(b.emp_code));
+}
+
 async function fetchAll(db, table, build) {
   const out = [];
   for (let from = 0; ; from += 1000) {
@@ -52,7 +67,7 @@ async function fetchAll(db, table, build) {
   return out;
 }
 
-function useBio(db, from, to) {
+function useBio(db, from, to, ver) {
   const [st, setSt] = useState({ loading: true, daily: [], emps: [], err: "" });
   const [tick, setTick] = useState(0);
   useEffect(() => { const id = setInterval(() => setTick(t => t + 1), 120000); return () => clearInterval(id); }, []);
@@ -64,11 +79,12 @@ function useBio(db, from, to) {
           fetchAll(db, "bio_daily", q => q.gte("punch_date", from).lte("punch_date", to).order("punch_date").order("emp_code")),
           fetchAll(db, "bio_employees", q => q.order("emp_code")),
         ]);
-        if (ok) setSt({ loading: false, daily, emps, err: "" });
+        let edits = []; try { if (EDIT_API) edits = await EDIT_API.load(from, to); } catch (_) {}
+        if (ok) setSt({ loading: false, daily: overlayEdits(daily, edits), emps, err: "", edits });
       } catch (e) { if (ok) setSt({ loading: false, daily: [], emps: [], err: String(e.message || e) }); }
     })();
     return () => { ok = false; };
-  }, [db, from, to, tick]);
+  }, [db, from, to, tick, ver]);
   return st;
 }
 
@@ -150,7 +166,7 @@ export function BioDashCard({ db, C, me, users, showTeam, mode }) {
 }
 
 // ───────────────────────── Timings page tab ─────────────────────────
-export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
+export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMonth }) {
   const today = istDate();
   const [mode, setMode] = useState(seeAll ? "day" : "month"); // employees see their own month straight away
   const [date, setDate] = useState(today);
@@ -158,7 +174,9 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
   const [pick, setPick] = useState(null);       // emp_code opened in month detail
   const [raw, setRaw] = useState(null);         // {code, date, rows}
   const from = mode === "day" ? date : month + "-01", to = mode === "day" ? date : month + "-31";
-  const { loading, daily, emps, err } = useBio(db, from, to);
+  const [ver, setVer] = useState(0);
+  const [edit, setEdit] = useState(null);       // {code, u, date, row}
+  const { loading, daily, emps, err, edits } = useBio(db, from, to, ver);
   const link = useMemo(() => linkWithMe(users, emps, me), [users, emps, me]);
 
   async function openRaw(code, d) {
@@ -190,7 +208,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
     body = (<>
       <div style={{ fontSize: 12, color: C.t3, marginBottom: 8 }}>{present} of {rows.length} punched on {fmtDay(date)} ({dow(date)})</div>
       <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead><tr><TH>Employee</TH><TH>Role</TH><TH c>In</TH><TH c>Out</TH><TH c>Hours</TH><TH c>Punches</TH><TH c>Status</TH></tr></thead>
+        <thead><tr><TH>Employee</TH><TH>Role</TH><TH c>In</TH><TH c>Out</TH><TH c>Hours</TH><TH c>Punches</TH><TH c>Status</TH>{canEditAtt && <TH c>Edit</TH>}</tr></thead>
         <tbody>{rows.map(({ code, u, r }) => {
           const late = r && isLate(u, r.first_in);
           return (<tr key={code} onClick={() => r && openRaw(code, date)} style={{ cursor: r ? "pointer" : "default" }}>
@@ -199,7 +217,8 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
             <TD c>{r && r.punches > 1 ? t12(r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{r ? hm(dayMin(r, today)) : "-"}</TD>
             <TD c>{r ? r.punches : "-"}</TD>
-            <TD c>{!r ? <Chip color={C.t3}>No punch</Chip> : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
+            <TD c>{r && r._edited ? <Chip color="#8b5cf6">Edited</Chip> : !r ? ((edits || []).some(e => e.code === code && e.date === date && e.absent) ? <Chip color="#8b5cf6">Absent (edited)</Chip> : <Chip color={C.t3}>No punch</Chip>) : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
+            {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code, u, date, row: r })} /></TD>}
           </tr>);
         })}</tbody></table></div>
     </>);
@@ -207,15 +226,17 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
     const u = link.get(pickCode), rows = (byCode[pickCode] || []).sort((a, b) => a.punch_date.localeCompare(b.punch_date)), ms = monthStats(rows, u, today);
     body = (<>
       {seeAll && <button onClick={() => setPick(null)} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "5px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", fontSize: 12, marginBottom: 10 }}>← Back to all</button>}
+      {canEditAtt && <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}><span style={{ fontSize: 12, color: C.t3 }}>Fix a day that is not listed (missed punches, machine problem):</span><input type="date" id="bio-extra-day" max={today} defaultValue={month + "-01"} style={{ background: C.surface, border: "1px solid " + C.border, borderRadius: 8, padding: "5px 8px", color: C.t1, fontSize: 12, colorScheme: "dark" }} /><button onClick={() => { const d = document.getElementById("bio-extra-day").value; if (d) setEdit({ code: pickCode, u, date: d, row: rows.find(x => x.punch_date === d) || null }); }} style={{ background: C.accent, border: "none", borderRadius: 8, padding: "6px 12px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>✏️ Edit this day</button></div>}
       <div style={{ fontWeight: 800, color: C.t1, marginBottom: 8 }}>{u && u.name} · {hm(ms.work)} total · {ms.days} days{" · " + ms.late + " late"}</div>
       <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead><tr><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Hours</TH><TH c>Punches</TH><TH c>Status</TH></tr></thead>
+        <thead><tr><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Hours</TH><TH c>Punches</TH><TH c>Status</TH>{canEditAtt && <TH c>Edit</TH>}</tr></thead>
         <tbody>{rows.map(r => { const late = isLate(u, r.first_in); return (
           <tr key={r.punch_date} onClick={() => openRaw(pickCode, r.punch_date)} style={{ cursor: "pointer" }}>
             <TD>{fmtDay(r.punch_date)} <span style={{ color: C.t3 }}>{dow(r.punch_date)}</span></TD>
             <TD c s={{ color: late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(r.first_in)}</TD><TD c>{r.punches > 1 ? t12(r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{hm(dayMin(r, today))}</TD><TD c>{r.punches}</TD>
-            <TD c>{late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && r.punch_date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD></tr>); })}</tbody></table></div>
+            <TD c>{r._edited ? <Chip color="#8b5cf6">Edited</Chip> : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && r.punch_date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
+            {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code: pickCode, u, date: r.punch_date, row: r })} /></TD>}</tr>); })}</tbody></table></div>
     </>);
   } else {
     body = (<div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -238,6 +259,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
       </div>
       <div style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 14 }}>{body}</div>
       {unlinked.length > 0 && <div style={{ marginTop: 12, fontSize: 12, color: C.t3 }}>Not linked to a Hub user ({unlinked.length}): {unlinked.map(e => (e.name || "?") + " (" + e.emp_code + ")").join(", ")}. Set the Hub Employee ID to the machine code to link them.</div>}
+      {edit && <DayEditModal C={C} me={me} edit={edit} edits={edits || []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setVer(v => v + 1); }} />}
       {raw && (
         <div onClick={() => setRaw(null)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div onClick={e => e.stopPropagation()} style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 18, width: 340, maxHeight: "80vh", overflowY: "auto" }}>
@@ -249,6 +271,57 @@ export function BioPunchesPage({ db, C, me, users, seeAll, defaultMonth }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const EditBtn = ({ onClick }) => <button onClick={e => { e.stopPropagation(); onClick(); }} title="Edit this day" style={{ background: "none", border: "1px solid #64748b88", borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontSize: 12, color: "#94a3b8" }}>✏️</button>;
+
+// Manager / HR & Finance / Admin: correct one day of one employee
+function DayEditModal({ C, me, edit, edits, onClose, onSaved }) {
+  const { code, u, date, row } = edit;
+  const ex = edits.find(e => e.code === code && e.date === date) || null;
+  const cut = t => (t ? String(t).slice(0, 5) : "");
+  const [tin, setIn] = useState(ex && !ex.absent ? ex.in : cut(row && row.first_in));
+  const [tout, setOut] = useState(ex && !ex.absent ? (ex.out || "") : (row && row.punches > 1 ? cut(row.last_out) : ""));
+  const [brk, setBrk] = useState(String(ex && !ex.absent ? ex.brk || 0 : row && row.break_min != null ? row.break_min : 0));
+  const [note, setNote] = useState(ex ? ex.note || "" : "");
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
+  const inp = { background: C.surface, border: "1px solid " + C.border, borderRadius: 8, padding: "7px 10px", color: C.t1, fontSize: 13, outline: "none", colorScheme: "dark", fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
+  const lab = { fontSize: 11, color: C.t3, fontWeight: 600, textTransform: "uppercase", marginBottom: 3 };
+  async function go(kind) {
+    setMsg("");
+    const base = { user_id: u.id, name: u.name, code, date, by: me.name || me.username || "", note: note.trim() };
+    if (kind === "remove") { setBusy(true); try { await EDIT_API.save(base, true); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
+    if (kind === "absent") { if (!note.trim()) { setMsg("Please write a reason."); return; } setBusy(true); try { await EDIT_API.save({ ...base, absent: true, in: "", out: "", brk: 0 }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
+    if (!tin) { setMsg("In time is required."); return; }
+    if (tout && tmin(tout) <= tmin(tin)) { setMsg("Out time must be after In time."); return; }
+    if (!note.trim()) { setMsg("Please write a reason."); return; }
+    setBusy(true);
+    try { await EDIT_API.save({ ...base, absent: false, in: tin, out: tout, brk: Math.max(0, parseInt(brk, 10) || 0) }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); }
+    setBusy(false);
+  }
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 9100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 18, width: 360, maxWidth: "94vw" }}>
+        <div style={{ fontWeight: 800, color: C.t1, fontSize: 15 }}>✏️ Edit attendance</div>
+        <div style={{ fontSize: 12.5, color: C.t2, margin: "2px 0 12px" }}>{u.name} · {fmtDay(date)} ({dow(date)}){ex ? " · already edited by " + (ex.by || "?") : ""}</div>
+        {row && !ex && <div style={{ fontSize: 11.5, color: C.t3, marginBottom: 10 }}>Machine data: In {t12(row.first_in)}{row.punches > 1 ? ", Out " + t12(row.last_out) : ", no Out"}, {row.punches} punch(es)</div>}
+        <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
+          <div style={{ flex: 1 }}><div style={lab}>In time</div><input type="time" value={tin} onChange={e => setIn(e.target.value)} style={inp} /></div>
+          <div style={{ flex: 1 }}><div style={lab}>Out time</div><input type="time" value={tout} onChange={e => setOut(e.target.value)} style={inp} /></div>
+          <div style={{ width: 80 }}><div style={lab}>Break min</div><input type="number" min="0" value={brk} onChange={e => setBrk(e.target.value)} style={inp} /></div>
+        </div>
+        <div style={lab}>Reason (required)</div>
+        <input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. forgot to punch, machine not working" style={{ ...inp, marginBottom: 10 }} />
+        {msg && <div style={{ color: "#ef4444", fontSize: 12, marginBottom: 8 }}>{msg}</div>}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button disabled={busy} onClick={() => go("save")} style={{ background: C.accent, border: "none", borderRadius: 8, padding: "8px 16px", color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Save</button>
+          <button disabled={busy} onClick={() => go("absent")} style={{ background: "none", border: "1px solid #ef444488", borderRadius: 8, padding: "8px 12px", color: "#ef4444", cursor: "pointer", fontFamily: "inherit" }}>Mark absent</button>
+          {ex && <button disabled={busy} onClick={() => go("remove")} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "8px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit" }}>Back to machine data</button>}
+          <button onClick={onClose} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "8px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
+        </div>
+      </div>
     </div>
   );
 }
