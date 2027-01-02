@@ -5,7 +5,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
-import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers, setBioEditApi as bioSetEditApi } from "./BioPunches.jsx";
+import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers, setBioEditApi as bioSetEditApi, DayEditModal as BioDayEditModal } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -9411,7 +9411,9 @@ function ClientInfoPage({tasks,projects,clients,today,onOpenProject}){
   );
 }
 
-function AttendanceAdvanced({users}){
+function AttendanceAdvanced({users,me,canEditAtt}){
+  const [editDay,setEditDay]=useState(null); // {u,date,rec}
+  const [editVer,setEditVer]=useState(0);
   const today=localDateStr();
   const [preset,setPreset]=useState("this");
   const [cFrom,setCFrom]=useState(today.slice(0,8)+"01");
@@ -9434,7 +9436,7 @@ function AttendanceAdvanced({users}){
   const [fEmp,setFEmp]=useState("All");
   const [pop,setPop]=useState(null); // click a tile to see who is behind the number
   const [view,setView]=useState("summary");
-  useEffect(()=>{load();const id=setInterval(()=>load(true),60000);return()=>clearInterval(id);},[range.from,range.to]);
+  useEffect(()=>{load();const id=setInterval(()=>load(true),60000);return()=>clearInterval(id);},[range.from,range.to,editVer]);
   async function load(quiet){
     if(!quiet)setLdng(true);
     try{
@@ -9569,6 +9571,7 @@ function AttendanceAdvanced({users}){
             ];
           })()}
         </div>
+        {editDay&&<BioDayEditModal C={C} me={me} u={editDay.u} code={editDay.code} date={editDay.date} row={editDay.row} onClose={()=>setEditDay(null)} onSaved={()=>{setEditDay(null);setEditVer(v=>v+1);}}/>}
         {pop&&(<div onClick={()=>setPop(null)} style={{position:"fixed",inset:0,background:"#0008",zIndex:9000,display:"flex",alignItems:"center",justifyContent:"center"}}>
           <div onClick={e=>e.stopPropagation()} style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,padding:18,width:420,maxWidth:"92vw",maxHeight:"80vh",overflowY:"auto"}}>
             <div style={{fontWeight:800,color:C.t1,marginBottom:10,fontSize:15}}>{pop.title}</div>
@@ -9584,7 +9587,7 @@ function AttendanceAdvanced({users}){
         </div>
         <div style={{background:C.card,border:"1px solid "+C.border,borderRadius:12,overflow:"auto"}}>
           {view==="bio"?(
-            <BioAdvancedView db={supabase} C={C} users={users} from={range.from} to={range.to} fEmp={fEmp} holSet={holSet}/>
+            <BioAdvancedView db={supabase} C={C} users={users} from={range.from} to={range.to} fEmp={fEmp} holSet={holSet} me={me} canEditAtt={canEditAtt}/>
           ):view==="summary"?(
             <table style={{width:"100%",borderCollapse:"collapse"}}>
               <thead><tr style={{background:C.surface}}>{["Employee","Present","Full","Half","Partial","Leave","Late","Working","OT approved","OT awaiting","Extra OT","Lunch/Break","Permission","Comp-off"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
@@ -9630,7 +9633,7 @@ function AttendanceAdvanced({users}){
             </table>
           ):(
             <table style={{width:"100%",borderCollapse:"collapse"}}>
-              <thead><tr style={{background:C.surface}}>{["Date","Employee","Status","Login","Logout","Working","OT","OT status","Permission","Lunch/Break"].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
+              <thead><tr style={{background:C.surface}}>{["Date","Employee","Status","Login","Logout","Working","OT","OT status","Permission","Lunch/Break",...(canEditAtt?["Edit"]:[])].map(h=><th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {shown.flatMap(p=>p.days.map(d=>({p,d}))).sort((a,b)=>b.d.date.localeCompare(a.d.date)||a.p.u.name.localeCompare(b.p.u.name)).map(({p,d})=>(<tr key={p.u.id+d.date} style={{borderBottom:"1px solid "+C.border+"55"}}>
                   <td style={{...td,fontWeight:600}}>{d.date}</td><td style={td}>{p.u.name}</td>
@@ -9639,7 +9642,8 @@ function AttendanceAdvanced({users}){
                   <td style={{...td,color:"#059669",fontWeight:700}}>{d.c.workMin?fmtHM(d.c.workMin):"-"}</td><td style={{...td,color:"#8b5cf6"}}>{d.c.otMin?fmtHM(d.c.otMin):"-"}</td>
                   <td style={{...td,fontSize:12,color:d.otStatus==="Approved"?"#22c55e":d.otStatus==="Awaiting approval"?"#3b82f6":C.t3}}>{d.otStatus}</td>
                   <td style={{...td,color:"#0ea5e9"}}>{d.permMin?fmtHM(d.permMin):"-"}</td>
-                  <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}</td>
+                  <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}{d.rec&&d.rec._edited&&<span style={{marginLeft:6,fontSize:10,fontWeight:700,color:"#8b5cf6"}}>Edited</span>}</td>
+                  {canEditAtt&&<td style={td}><button onClick={async()=>{let code=null;try{const lk=await attBioLink();const ent=[...lk.entries()].find(([,x])=>x.id===p.u.id);code=ent?ent[0]:null;}catch(_){}const hm=t=>t?new Date(t).toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour12:false}):null;setEditDay({u:p.u,code,date:d.date,row:d.rec&&d.rec.login_at?{first_in:hm(d.rec.login_at),last_out:d.rec.logout_at?hm(d.rec.logout_at):hm(d.rec.login_at),punches:d.rec.logout_at?2:1,break_min:d.rec.total_break_minutes||0}:null});}} title="Edit this day" style={{background:"none",border:"1px solid #64748b88",borderRadius:6,padding:"2px 8px",cursor:"pointer",fontSize:12,color:"#94a3b8"}}>✏️</button></td>}
                 </tr>))}
               </tbody>
             </table>
@@ -12095,6 +12099,8 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const [month,setMonth]=useState(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(0,7));
   // Pagination shared by Employees / My Attendance / Projects / Tasks lists
   const [tmPage,setTmPage]=useState(0);
+  const canEditAtt=isManager||isFinance; // Manager and HR & Finance can edit attendance; Admin is view only
+  const [punchUser,setPunchUser]=useState(null);
   // Holidays + my approved leaves, so My Attendance can list every day of the month (Sundays, holidays, leaves, absent)
   const [dayInfo,setDayInfo]=useState({hols:{},leaves:[]});
   useEffect(()=>{let ok=true;(async()=>{try{
@@ -12261,7 +12267,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
                 <thead><tr style={{background:C.surface}}><TH>Employee</TH><TH>Days Present</TH><TH>Total Work Hours</TH><TH>Total Break</TH><TH>Avg Hours/Day</TH></tr></thead>
                 <tbody>
                   {tmSlice(Object.entries(byEmp).sort((a,b)=>b[1].workMin-a[1].workMin)).map(([name,d],i)=>(
-                    <tr key={name} style={{background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
+                    <tr key={name} onClick={canEditAtt?()=>{const uu=users.find(x=>x.name===name);if(uu){setPunchUser(uu.id);setTab("punches");}}:undefined} title={canEditAtt?"Click to see and edit this person day by day":""} style={{cursor:canEditAtt?"pointer":"default",background:i%2===0?"transparent":C.surface+"44",borderBottom:`1px solid ${C.border}22`}}>
                       <td style={{padding:"9px 12px"}}><div style={{display:"flex",alignItems:"center",gap:9}}><span style={{width:30,height:30,borderRadius:"50%",background:C.accent+"22",border:`1px solid ${C.accent}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:800,color:C.accent,flexShrink:0}}>{(name[0]||"?").toUpperCase()}</span><span style={{fontWeight:600,color:C.t1}}>{name}</span></div></td>
                       <td style={{padding:"9px 12px"}}><span style={{fontWeight:600,color:C.blue}}>{d.days} days</span></td>
                       <td style={{padding:"9px 12px"}}><span style={{fontWeight:700,color:"#059669",background:"#05966918",borderRadius:6,padding:"3px 10px"}}>{fmtDur(d.workMin)}</span></td>
@@ -12278,7 +12284,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── ATTENDANCE TAB (admin/manager full report) ── */
         ):tab==="advatt"?(
-          (isAdmin||isFinance||isManager)?<AttendanceAdvanced users={users}/>:null
+          (isAdmin||isFinance||isManager)?<AttendanceAdvanced users={users} me={me} canEditAtt={canEditAtt}/>:null
         ):tab==="attreq"?(
           <AttRequests me={me} users={users} isAdmin={isAdmin} isManager={isManager} isFinance={isFinance}/>
         ):tab==="attendance"?(
@@ -12286,7 +12292,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
 
         /* ── PUNCHES (biometric) TAB ── */
         ):tab==="punches"?(
-          <BioPunchesPage db={supabase} C={C} me={me} users={users} seeAll={isAdmin||isManager||isTeamLeader||isFinance} canEditAtt={isAdmin||isManager||isFinance} defaultMonth={month}/>
+          <BioPunchesPage db={supabase} C={C} me={me} users={users} seeAll={isAdmin||isManager||isTeamLeader||isFinance} canEditAtt={canEditAtt} focusUserId={punchUser} defaultMonth={month}/>
         /* ── MY ATTENDANCE TAB ── */
         ):tab==="myatt"?(
           <div>

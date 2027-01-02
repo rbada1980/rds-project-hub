@@ -166,7 +166,7 @@ export function BioDashCard({ db, C, me, users, showTeam, mode }) {
 }
 
 // ───────────────────────── Timings page tab ─────────────────────────
-export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMonth }) {
+export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMonth, focusUserId }) {
   const today = istDate();
   const [mode, setMode] = useState(seeAll ? "day" : "month"); // employees see their own month straight away
   const [date, setDate] = useState(today);
@@ -178,6 +178,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
   const [edit, setEdit] = useState(null);       // {code, u, date, row}
   const { loading, daily, emps, err, edits } = useBio(db, from, to, ver);
   const link = useMemo(() => linkWithMe(users, emps, me), [users, emps, me]);
+  useEffect(() => { if (!focusUserId) return; const e = [...link.entries()].find(([, u]) => u.id === focusUserId); if (e) { setMode("month"); setPick(e[0]); } }, [focusUserId, link]);
 
   async function openRaw(code, d) {
     setRaw({ code, date: d, rows: null });
@@ -259,7 +260,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
       </div>
       <div style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 14 }}>{body}</div>
       {unlinked.length > 0 && <div style={{ marginTop: 12, fontSize: 12, color: C.t3 }}>Not linked to a Hub user ({unlinked.length}): {unlinked.map(e => (e.name || "?") + " (" + e.emp_code + ")").join(", ")}. Set the Hub Employee ID to the machine code to link them.</div>}
-      {edit && <DayEditModal C={C} me={me} edit={edit} edits={edits || []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setVer(v => v + 1); }} />}
+      {edit && <DayEditModal C={C} me={me} u={edit.u} code={edit.code} date={edit.date} row={edit.row} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setVer(v => v + 1); }} />}
       {raw && (
         <div onClick={() => setRaw(null)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div onClick={e => e.stopPropagation()} style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 18, width: 340, maxHeight: "80vh", overflowY: "auto" }}>
@@ -278,9 +279,15 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
 const EditBtn = ({ onClick }) => <button onClick={e => { e.stopPropagation(); onClick(); }} title="Edit this day" style={{ background: "none", border: "1px solid #64748b88", borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontSize: 12, color: "#94a3b8" }}>✏️</button>;
 
 // Manager / HR & Finance / Admin: correct one day of one employee
-function DayEditModal({ C, me, edit, edits, onClose, onSaved }) {
-  const { code, u, date, row } = edit;
-  const ex = edits.find(e => e.code === code && e.date === date) || null;
+export function DayEditModal({ C, me, u, code, date, row, onClose, onSaved }) {
+  const [ex, setEx] = useState(undefined);   // undefined = loading, null = not edited yet
+  useEffect(() => { let ok = true; (async () => { try { const l = EDIT_API ? await EDIT_API.load(date, date, u.id) : []; if (ok) setEx(l.find(e => e.user_id === u.id && e.date === date) || null); } catch (_) { if (ok) setEx(null); } })(); return () => { ok = false; }; }, [u.id, date]);
+  const shell = inner => <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 9100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><div onClick={e => e.stopPropagation()} style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 18, width: 360, maxWidth: "94vw" }}>{inner}</div></div>;
+  if (me && u.id === me.id) return shell(<><div style={{ fontWeight: 800, color: C.t1, fontSize: 15, marginBottom: 8 }}>✏️ Edit attendance</div><div style={{ fontSize: 13, color: C.t2, marginBottom: 12 }}>You cannot change your own attendance. Ask another Manager or HR.</div><button onClick={onClose} style={{ background: "none", border: "1px solid " + C.border, borderRadius: 8, padding: "8px 14px", color: C.t2, cursor: "pointer", fontFamily: "inherit" }}>Close</button></>);
+  if (ex === undefined) return shell(<div style={{ color: C.t3, padding: 20, textAlign: "center" }}>Loading…</div>);
+  return <DayEditForm C={C} me={me} u={u} code={code} date={date} row={row} ex={ex} onClose={onClose} onSaved={onSaved} />;
+}
+function DayEditForm({ C, me, u, code, date, row, ex, onClose, onSaved }) {
   const cut = t => (t ? String(t).slice(0, 5) : "");
   const [tin, setIn] = useState(ex && !ex.absent ? ex.in : cut(row && row.first_in));
   const [tout, setOut] = useState(ex && !ex.absent ? (ex.out || "") : (row && row.punches > 1 ? cut(row.last_out) : ""));
@@ -346,9 +353,11 @@ function dayStatus(r, u, holSet, today) {
 }
 const stColor = st => st === "Full Day" ? "#22c55e" : st === "Half Day" ? "#eab308" : st === "Partial" ? "#f59e0b" : st === "Working" ? "#3b82f6" : st === "Off-day Work" ? "#8b5cf6" : "#ef4444";
 
-export function BioAdvancedView({ db, C, users, from, to, fEmp, holSet }) {
+export function BioAdvancedView({ db, C, users, from, to, fEmp, holSet, me, canEditAtt }) {
   const today = istDate();
-  const { loading, daily, emps, err } = useBio(db, from, to);
+  const [ver, setVer] = useState(0);
+  const [edit, setEdit] = useState(null);
+  const { loading, daily, emps, err } = useBio(db, from, to, ver);
   const link = useMemo(() => linkUsers(users, emps), [users, emps]);
   const [sub, setSub] = useState("summary");
   const [page, setPage] = useState(0);
@@ -404,13 +413,15 @@ export function BioAdvancedView({ db, C, users, from, to, fEmp, holSet }) {
             <TD c>{s.noOut}</TD><TD c s={{ color: s.late ? "#ef4444" : C.t2, fontWeight: 700 }}>{s.late}</TD><TD c s={{ fontWeight: 700 }}>{hm(s.gross)}</TD><TD c>{hm(s.net)}</TD><TD c>{hm(s.ot)}</TD></tr>)}</tbody></table></div>
       ) : (<>
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><TH>Employee</TH><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Login hours</TH><TH c>Net</TH><TH c>OT</TH><TH c>Punches</TH><TH c>Status</TH></tr></thead>
+          <thead><tr><TH>Employee</TH><TH>Date</TH><TH c>In</TH><TH c>Out</TH><TH c>Login hours</TH><TH c>Net</TH><TH c>OT</TH><TH c>Punches</TH><TH c>Status</TH>{canEditAtt && <TH c>Edit</TH>}</tr></thead>
           <tbody>{flat.slice(pg * PAGE, pg * PAGE + PAGE).map((f, i) => <tr key={f.r.emp_code + f.r.punch_date + i}>
             <TD s={{ fontWeight: 700 }}>{f.u.name}</TD><TD>{fmtDay(f.r.punch_date)} <span style={{ color: C.t3 }}>{dow(f.r.punch_date)}</span></TD>
             <TD c s={{ color: f.late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(f.r.first_in)}</TD><TD c>{f.r.punches > 1 ? t12(f.r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{f.r.punches > 1 ? hm(f.x.gross) : "-"}</TD><TD c>{f.r.punches > 1 ? hm(f.x.reg) : "-"}</TD><TD c>{f.x.ot ? hm(f.x.ot) : "-"}</TD><TD c>{f.r.punches}</TD>
-            <TD c><span style={{ color: stColor(f.x.st), fontWeight: 700, fontSize: 12 }}>{f.x.st}</span>{f.late && <span style={{ marginLeft: 6, color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Late</span>}</TD></tr>)}</tbody></table></div>
+            <TD c><span style={{ color: stColor(f.x.st), fontWeight: 700, fontSize: 12 }}>{f.x.st}</span>{f.late && <span style={{ marginLeft: 6, color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Late</span>}{f.r._edited && <span style={{ marginLeft: 6, color: "#8b5cf6", fontSize: 11, fontWeight: 700 }}>Edited</span>}</TD>
+            {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code: f.r.emp_code, u: f.u, date: f.r.punch_date, row: f.r })} /></TD>}</tr>)}</tbody></table></div>
         {flat.length === 0 && <div style={{ padding: 20, color: C.t3, textAlign: "center" }}>No punches in this period.</div>}
+        {edit && <DayEditModal C={C} me={me} u={edit.u} code={edit.code} date={edit.date} row={edit.row} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setVer(v => v + 1); }} />}
         {pages > 1 && <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, fontSize: 12.5, color: C.t2 }}>
           <button disabled={pg === 0} onClick={() => setPage(pg - 1)} style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 7, padding: "4px 12px", color: C.t2, cursor: "pointer", fontFamily: "inherit", opacity: pg === 0 ? 0.4 : 1 }}>← Prev</button>
           <span>Page {pg + 1} of {pages} ({flat.length} rows)</span>
