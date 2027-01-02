@@ -17684,6 +17684,7 @@ export default function App(){
   async function saveTask(f){
     // ── Clients are read-only ──
     if(isClient){showToast("Clients cannot modify tasks",false);return;}
+    if(isAdmin&&!editTask){showToast("Admin does not add tasks",false);return;}
     // ── Authorization: regular users can only update status/notes on their own tasks ──
     if(isRegularUser){
       if(!editTask){showToast("Not authorized to create tasks",false);return;}
@@ -17815,7 +17816,7 @@ export default function App(){
     if(taskToDelete)await checkAndCompleteProject(taskToDelete.project_id,afterDelete);
   }
   function duplicateTask(task){
-    if(!canEdit)return;
+    if(!canEdit||isAdmin)return; // Admin does not add tasks
     // Open New Task form pre-filled with all original data (no id = new task)
     // User reviews/edits then clicks Save Task to actually save
     const pre={
@@ -17872,7 +17873,7 @@ export default function App(){
   }
   async function dropTask(tid,ns){const task=tasks.find(t=>t.id===tid);if(!task||task.status===ns)return;if(isClient){showToast("Not authorized",false);return;}if(isRegularUser&&!userMatchesStr(me,task.assignee)&&!userMatchesStr(me,task.detailer)&&!userMatchesStr(me,task.checker)){showToast("Not authorized",false);return;}// ── STRICT RULE: Completed tasks cannot be moved to any other status ──
   if(isDone(task.status)&&!isDone(ns)){showToast("⛔ Completed tasks cannot be moved back to "+ns,false);return;}const prevStatus=task.status;const dtUpdated=tasks.map(t=>t.id===tid?{...t,status:ns}:t);st(prev=>prev.map(t=>t.id===tid?{...t,status:ns}:t));{const{error:_mvErr}=await supabase.from("tasks").update({status:ns,updated_at:new Date().toISOString()}).eq("id",tid);if(_mvErr){st(prev=>prev.map(t=>t.id===tid?{...t,status:prevStatus}:t));showToast("Move failed: "+_mvErr.message,false);return;}}pushUndo("Status: "+task.title,{...task,status:prevStatus},{...task,status:ns});const proj=projectById.get(task.project_id);const assigneeUser=users.find(u=>u.username===task.assignee||u.name===task.assignee);await checkAndCompleteProject(task.project_id,dtUpdated);}
-  async function saveProject(f){if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
+  async function saveProject(f){if(isAdmin){showToast("Admin does not add projects",false);return;}if(!f.deadline){showToast("Project Deadline is required.",false);return;}if(!(f.location||"").trim()){showToast("Project Location is required.",false);return;}ssv(true);try{const {data}=await supabase.from("projects").insert({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).select().single();if(data){sp(ps=>[...ps,data]);await logAudit(me,"project",data?.id,data?.name,data?.id,"create",null,data);}spm(false);showToast("Project created ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function updateProject(f){ssv(true);try{const {data,error:projErr}=await supabase.from("projects").update({name:f.name,client:f.client,color:f.color,deadline:f.deadline||null,description:f.description,assigned_users:f.assigned_users||[],dept_type:f.dept_type||[],location:f.location||null}).eq("id",editProject.id).select().single();if(projErr){showToast("Update failed: "+projErr.message,false);ssv(false);return;}if(data){sp(ps=>ps.map(p=>p.id===editProject.id?data:p));await logAudit(me,"project",editProject.id,data.name,editProject.id,"update",editProject,data);}sep(null);showToast("Project updated ✓");}catch(e){showToast("Error: "+e.message,false);}ssv(false);}
   async function checkAndCompleteProject(projectId,currentTasks){
     if(!projectId||!canEdit)return;
@@ -18415,8 +18416,8 @@ export default function App(){
             </div>}
             {canEdit&&activePid&&<button onClick={()=>sep(accessibleProjects.find(p=>p.id===activePid)||null)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.t2,borderColor:C.t2}}>✏️ Edit Project</button>}
             {canEdit&&activePid&&<button onClick={()=>deleteProject(activePid)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.red,borderColor:C.red}}>🗑 Delete Project</button>}
-            {canEdit&&<button onClick={()=>spm(true)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.green,borderColor:C.green}}>＋ New Project</button>}
-            {canEdit&&<button className="rds-new-task-btn" onClick={()=>{set(null);stm(true);}} style={SBtn}>+ New Task</button>}
+            {canEdit&&!isAdmin&&<button onClick={()=>spm(true)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.green,borderColor:C.green}}>＋ New Project</button>}
+            {canEdit&&!isAdmin&&<button className="rds-new-task-btn" onClick={()=>{set(null);stm(true);}} style={SBtn}>+ New Task</button>}
           </div>
         </div>
         <Breadcrumb
@@ -19273,7 +19274,7 @@ export default function App(){
                 onEdit={t=>{set(t);stm(true);}}
                 onDelete={canEdit?delTask:()=>{}}
                 onDrop={dropTask}
-                onDuplicate={canEdit?duplicateTask:null}
+                onDuplicate={canEdit&&!isAdmin?duplicateTask:null}
                 canEditFn={t=>canEdit||(userMatchesStr(me,t.assignee)||userMatchesStr(me,t.detailer)||userMatchesStr(me,t.checker))}
                 canMove={false}
                 canDelete={canEdit}
@@ -19371,7 +19372,7 @@ export default function App(){
                   <span style={{background:C.accent+"22",color:C.accent,border:`1px solid ${C.accent}44`,borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:700}}>{filteredProjs.length} / {accessibleProjects.length}</span>
                 </div>
                 <div style={{flex:1,display:"flex",justifyContent:"center"}}>{TotChips(_tw,_th,filterClient!=="All"?filterClient+":":"All filtered projects:")}</div>
-                {canEdit&&<button onClick={()=>spm(true)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.green,borderColor:C.green}}>＋ New Project</button>}
+                {canEdit&&!isAdmin&&<button onClick={()=>spm(true)} style={{...GBtn,padding:"9px 14px",fontSize:13,color:C.green,borderColor:C.green}}>＋ New Project</button>}
               </div>
               {/* Advanced Filter Bar */}
               <div style={{background:C.card,border:`1px solid ${hasFilter?C.accent:C.border}`,borderRadius:12,padding:"12px 16px",marginBottom:20}}>
@@ -19644,7 +19645,7 @@ export default function App(){
                   const latestRev=taskRevs.length?taskRevs[taskRevs.length-1]:null;
                   const revInfo=latestRev?{label:"Rev "+taskRevs.length,status:latestRev.status}:null;
                   const colCount=(canEdit?2:0)+(isClient?10:12);
-                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
+                  const rows=[<TRow key={t.id} task={t} project={projectById.get(t.project_id)} onEdit={()=>{set(t);stm(true);stnl(ordered);}} onDelete={canEdit?delTask:()=>{}} onDuplicate={canEdit&&!isAdmin?duplicateTask:null} onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,activePid):null} onMoveUp={canEdit&&idx>0?()=>handleTaskDrop(t.id,ordered[idx-1].id,ordered,activePid):null} onMoveDown={canEdit&&idx<ordered.length-1?()=>handleTaskDrop(t.id,ordered[idx+1].id,ordered,activePid):null} readonly={!canEdit} canDelete={canEdit} selected={selTasks.has(t.id)} onSelect={canEdit?toggleTask:null} onReview={isClient?()=>setCRT(t):null} hideClient={isClient} isStarred={starredTasks.has(t.id)} onStar={toggleStar} revInfo={revInfo}/>];
                   taskRevs.forEach(rv=>{const rClr=getStatusColor(rv.status);const proj=projectById.get(t.project_id);rows.push(<tr key={"rev-"+rv.id} style={{background:rClr+"06",borderLeft:`3px solid ${rClr}`,borderBottom:"1px solid rgba(255,255,255,0.03)"}}>{canEdit&&<td style={{padding:"0 10px",width:30}}/>}{canEdit&&<td style={{padding:"0 4px",width:44}}/>}<td style={{padding:"7px 14px 7px 28px"}}><div style={{display:"flex",alignItems:"center",gap:7,overflow:"hidden"}}><span style={{flexShrink:0,fontSize:10,fontWeight:700,background:rClr,color:"#fff",borderRadius:20,padding:"2px 9px",letterSpacing:"0.02em",whiteSpace:"nowrap"}}>↳ Rev {rv.revision_number}</span><span style={{fontSize:12,color:"#94a3b8",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:1,maxWidth:220}} title={t.title}>{t.title}</span>{rv.notes&&<span style={{fontSize:11,color:"#64748b",fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flexShrink:2}} title={rv.notes}>· {rv.notes}</span>}</div></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.name||"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{proj?.client||"-"}</td>}<td style={{padding:"7px 14px",textAlign:"center"}}><span style={{fontSize:11,fontWeight:600,color:rClr,background:rClr+"1a",padding:"3px 11px",borderRadius:20,whiteSpace:"nowrap",border:`1px solid ${rClr}30`}}>{rv.status}</span></td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{t.assignee||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#64748b"}}>{[t.detailer,t.checker].filter(Boolean).join(" / ")||"-"}</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td><td style={{padding:"7px 14px",textAlign:"center",fontSize:12,fontWeight:500,color:"#cbd5e1"}}>{rv.client_sub_date?<span><span style={{fontSize:10,color:"#64748b",fontWeight:600}}>sub </span>{fmtD(rv.client_sub_date)}</span>:"-"}</td>{!isClient&&<td style={{padding:"7px 14px",textAlign:"center",fontSize:12,color:"#475569"}}>-</td>}{isClient?<td/>:<td style={{padding:"7px 14px",textAlign:"center"}}>{canEdit&&<button onClick={e=>{e.stopPropagation();set(t);stm(true);stnl(ordered);}} style={{background:"transparent",border:"1px solid rgba(148,163,184,0.3)",borderRadius:6,cursor:"pointer",padding:"3px 10px",fontSize:11,color:"#94a3b8",display:"inline-flex",alignItems:"center",gap:4,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="#94a3b8";e.currentTarget.style.color="#e2e8f0";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="rgba(148,163,184,0.3)";e.currentTarget.style.color="#94a3b8";}}>✏ Edit</button>}</td>}</tr>);});
                   return rows;
                 });
@@ -19950,7 +19951,7 @@ export default function App(){
                       return <TRow key={t.id} task={t} project={projectById.get(t.project_id)}
                         onEdit={()=>{set(t);stm(true);stnl(ordered);}}
                         onDelete={canEdit?delTask:()=>{}}
-                        onDuplicate={canEdit?duplicateTask:null}
+                        onDuplicate={canEdit&&!isAdmin?duplicateTask:null}
                         onDragTask={canEdit?(draggedId,overId)=>handleTaskDrop(draggedId,overId,ordered,pp.id):null}
                         onMoveUp={canEdit&&i>0?()=>handleTaskDrop(t.id,ordered[i-1].id,ordered,pp.id):null}
                         onMoveDown={canEdit&&i<ordered.length-1?()=>handleTaskDrop(t.id,ordered[i+1].id,ordered,pp.id):null}
