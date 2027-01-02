@@ -128,6 +128,9 @@ const getDueBadge=(due_date,today,status,t)=>{
   if(diff<=3) return{text:`${diff} days left`,color:"#eab308",bg:"#eab30818",border:"#eab30844"};
   return null;
 };
+// names of inactive employees: hidden from every people list, filter and export list
+let INACTIVE_NAMES=new Set();
+const isInactiveName=n=>!!n&&INACTIVE_NAMES.has(String(n).trim().toLowerCase());
 const fmtD=v=>{if(!v)return"-";const s=String(v).slice(0,10);if(s.length<10)return s;return s.slice(5,7)+"/"+s.slice(8)+"/"+s.slice(0,4);};
 // Global MM/DD/YYYY formatter for any date string or Date object
 // IST-safe: plain YYYY-MM-DD strings sliced directly; timestamps/Date objects converted via IST locale
@@ -2484,7 +2487,7 @@ function UserDashboard({me,tasks,projects,clients,today,onEditTask,onViewProject
       <MyDayView me={me} tasks={tasks} projects={projects} today={today} isAdmin={false} isManager={false} isTeamLeader={false} onEditTask={onEditTask} compact/>
       {/* Filter bar */}
       {(()=>{
-        const allA=[...new Set(myTasks.map(t=>t.assignee).filter(Boolean))].sort();
+        const allA=[...new Set(myTasks.map(t=>t.assignee).filter(n=>n&&!isInactiveName(n)))].sort();
         const hasF=fSearch||fProject!=="All"||fAssignee!=="All"||fStatus!=="All";
         const ft=myTasks.filter(t=>{
           const pj=projectById.get(t.project_id);
@@ -2691,7 +2694,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
   const shown=statusF==="All"?baseTasks:statusF==="Overdue"?baseTasks.filter(t=>t.due_date&&t.due_date<today&&!isTaskDone(t)&&t.status!=="On Hold"):baseTasks.filter(t=>t.status===statusF);
 
   // Unique assignees in my scope (for team overview)
-  const teamMembers=[...new Set(allTasks.map(t=>t.assignee).filter(Boolean))].sort();
+  const teamMembers=[...new Set(allTasks.map(t=>t.assignee).filter(n=>n&&!isInactiveName(n)))].sort();
 
   const totalAll=allTasks.length;
   const doneAll=allTasks.filter(t=>isDone(t.status)).length;
@@ -2909,7 +2912,7 @@ function TeamLeaderDashboard({me,tasks,projects,today,onEditTask,onDeleteTask,on
 
       {/* Filter bar */}
       {(()=>{
-        const allA=[...new Set(allTasks.map(t=>t.assignee).filter(Boolean))].sort();
+        const allA=[...new Set(allTasks.map(t=>t.assignee).filter(n=>n&&!isInactiveName(n)))].sort();
         const hasF=fSearch||fProject!=="All"||fAssignee!=="All"||fStatus!=="All";
         const ft=allTasks.filter(t=>{
           const pj=projectById.get(t.project_id);
@@ -3882,7 +3885,7 @@ function ClientDashboard({me,tasks,projects,today,onViewProject,onUpdateTask}){
   const notStarted=myTasks.filter(t=>t.status==="Not Yet Started"||t.status==="To Be Started").length;
   const onHoldCnt=myTasks.filter(t=>t.status==="On Hold").length;
   const pct=total?Math.round(done/total*100):0;
-  const allAssignees=[...new Set(myTasks.map(t=>t.assignee).filter(Boolean))].sort();
+  const allAssignees=[...new Set(myTasks.map(t=>t.assignee).filter(n=>n&&!isInactiveName(n)))].sort();
   const hasFilter=statusFilter!=="All"||filterProject!=="All"||filterAssignee!=="All"||search;
   const filtered=myTasks.filter(t=>{
     const pj=projectById.get(t.project_id);
@@ -4307,7 +4310,7 @@ function StatTaskModal({title,tasks,projects,today,onEdit,onClose,canEdit=true,a
   const [fStatus,sfs]=useState("All");
   const allProjects=[...new Map(tasks.map(t=>{const p=projects.find(px=>px.id===t.project_id);return[t.project_id,p];}).filter(([,p])=>p)).values()];
   const allClients=[...new Set(tasks.map(t=>{const p=projects.find(px=>px.id===t.project_id);return p?.client||"Unassigned";}))].sort();
-  const allAssignees=[...new Set([...tasks.map(t=>t.assignee).filter(Boolean),...allRevisions.map(rv=>rv.detailer).filter(Boolean),...allRevisions.map(rv=>rv.checker).filter(Boolean)])].sort();
+  const allAssignees=[...new Set([...tasks.map(t=>t.assignee).filter(Boolean),...allRevisions.map(rv=>rv.detailer).filter(Boolean),...allRevisions.map(rv=>rv.checker).filter(Boolean)].filter(n=>!isInactiveName(n)))].sort();
   const hasFilter=q||fProj!=="All"||fClient!=="All"||fAssignee!=="All"||fStatus!=="All";
   const shown=tasks.filter(t=>{
     if(q&&!t.title.toLowerCase().includes(q.toLowerCase())&&!(projectById.get(t.project_id)?.name||"").toLowerCase().includes(q.toLowerCase())&&!(t.assignee||"").toLowerCase().includes(q.toLowerCase()))return false;
@@ -4603,7 +4606,7 @@ function exportAnalyticsReport(projects,tasks,users,clients,today){
   const inProg=tasks.filter(t=>t.status==="In Progress").length;
   const compRate=tasks.length?Math.round(compTasks/tasks.length*100):0;
   const statusBD=ALL_STATUSES.map(s=>({label:s,count:tasks.filter(t=>t.status===s).length})).filter(d=>d.count>0).sort((a,b)=>b.count-a.count);
-  const members=[...new Set(tasks.flatMap(t=>[t.assignee,t.detailer,t.checker]).filter(Boolean))].sort();
+  const members=[...new Set(tasks.flatMap(t=>[t.assignee,t.detailer,t.checker]).filter(n=>n&&!isInactiveName(n)))].sort();
   const teamPerf=members.map(name=>{
     const mt=tasks.filter(t=>t.assignee===name||t.detailer===name||t.checker===name);
     const done=mt.filter(t=>isDone(t.status)).length;
@@ -16510,6 +16513,7 @@ export default function App(){
   },[]);
   const [me,sm] = useState(()=>{try{const s=localStorage.getItem("rds_user");return s?JSON.parse(s):null;}catch{return null;}});
   const [users,su]          = useState([]);
+  useMemo(()=>{const act=u=>u.is_active!==false&&u.is_active!==0&&u.is_active!=="false";const lc=x=>String(x||"").trim().toLowerCase();INACTIVE_NAMES=new Set(users.filter(u=>!act(u)&&!users.some(o=>o.id!==u.id&&act(o)&&lc(o.name)===lc(u.name))).map(u=>lc(u.name)));},[users]);
   const [projects,sp]       = useState([]);
   const [tasks,st]          = useState([]);
   const [allRevisions,setAllRevisions] = useState([]);
@@ -18173,7 +18177,7 @@ export default function App(){
                 const allUserNames=[...new Set(
                   tasks.flatMap(t=>[t.assignee,t.detailer,t.checker]).filter(Boolean)
                   .flatMap(n=>n.split(/[&\/,]+/).map(p=>canonicalName(p)).filter(Boolean))
-                )].filter(n=>n&&!UNKNOWN_NAMES.some(u=>n.toLowerCase()===u||n.toLowerCase().includes(u))).sort();
+                )].filter(n=>n&&!isInactiveName(n)&&!UNKNOWN_NAMES.some(u=>n.toLowerCase()===u||n.toLowerCase().includes(u))).sort();
                 const allClientNames=[...new Set(accessibleProjects.map(p=>p.client||"Unassigned"))].sort();
                 const SHdr=({id,icon,label})=>(
                   <button onClick={()=>setExportSec(exportSec===id?null:id)}
@@ -19283,7 +19287,7 @@ export default function App(){
         {view=="clientprojects"&&(()=>{
           const cpProjects=accessibleProjects.filter(p=>(p.client||"Unassigned")===activeClient);
           const cpTasks=tasks.filter(t=>cpProjects.some(p=>p.id===t.project_id));
-          const cpAssignees=[...new Set(cpTasks.map(t=>t.assignee).filter(Boolean))].sort();
+          const cpAssignees=[...new Set(cpTasks.map(t=>t.assignee).filter(n=>n&&!isInactiveName(n)))].sort();
           return(
             <div>
               <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
