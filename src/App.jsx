@@ -9642,7 +9642,7 @@ function AttendanceAdvanced({users,me,canEditAtt}){
                   <td style={{...td,color:"#059669",fontWeight:700}}>{d.c.workMin?fmtHM(d.c.workMin):"-"}</td><td style={{...td,color:"#8b5cf6"}}>{d.c.otMin?fmtHM(d.c.otMin):"-"}</td>
                   <td style={{...td,fontSize:12,color:d.otStatus==="Approved"?"#22c55e":d.otStatus==="Awaiting approval"?"#3b82f6":C.t3}}>{d.otStatus}</td>
                   <td style={{...td,color:"#0ea5e9"}}>{d.permMin?fmtHM(d.permMin):"-"}</td>
-                  <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}{d.rec&&d.rec._edited&&<span style={{marginLeft:6,fontSize:10,fontWeight:700,color:"#8b5cf6"}}>Edited</span>}</td>
+                  <td style={td}>{d.c.breakMin?d.c.breakMin+"m":"-"}</td>
                   {canEditAtt&&<td style={td}><button onClick={async()=>{let code=null;try{const lk=await attBioLink();const ent=[...lk.entries()].find(([,x])=>x.id===p.u.id);code=ent?ent[0]:null;}catch(_){}const hm=t=>t?new Date(t).toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour12:false}):null;setEditDay({u:p.u,code,date:d.date,row:d.rec&&d.rec.login_at?{first_in:hm(d.rec.login_at),last_out:d.rec.logout_at?hm(d.rec.logout_at):hm(d.rec.login_at),punches:d.rec.logout_at?2:1,break_min:d.rec.total_break_minutes||0}:null});}} title="Edit this day" style={{background:"none",border:"1px solid #64748b88",borderRadius:6,padding:"2px 8px",cursor:"pointer",fontSize:12,color:"#94a3b8"}}>✏️</button></td>}
                 </tr>))}
               </tbody>

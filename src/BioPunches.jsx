@@ -218,7 +218,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
             <TD c>{r && r.punches > 1 ? t12(r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{r ? hm(dayMin(r, today)) : "-"}</TD>
             <TD c>{r ? r.punches : "-"}</TD>
-            <TD c>{r && r._edited ? <Chip color="#8b5cf6">Edited</Chip> : !r ? ((edits || []).some(e => e.code === code && e.date === date && e.absent) ? <Chip color="#8b5cf6">Absent (edited)</Chip> : <Chip color={C.t3}>No punch</Chip>) : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
+            <TD c>{!r ? ((edits || []).some(e => e.code === code && e.date === date && e.absent) ? <Chip color="#ef4444">Absent</Chip> : <Chip color={C.t3}>No punch</Chip>) : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
             {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code, u, date, row: r })} /></TD>}
           </tr>);
         })}</tbody></table></div>
@@ -236,7 +236,7 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
             <TD>{fmtDay(r.punch_date)} <span style={{ color: C.t3 }}>{dow(r.punch_date)}</span></TD>
             <TD c s={{ color: late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(r.first_in)}</TD><TD c>{r.punches > 1 ? t12(r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{hm(dayMin(r, today))}</TD><TD c>{r.punches}</TD>
-            <TD c>{r._edited ? <Chip color="#8b5cf6">Edited</Chip> : late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && r.punch_date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
+            <TD c>{late ? <Chip color="#ef4444">Late</Chip> : r.punches <= 1 && r.punch_date !== today ? <Chip color="#f59e0b">No Out</Chip> : <Chip color="#22c55e">OK</Chip>}</TD>
             {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code: pickCode, u, date: r.punch_date, row: r })} /></TD>}</tr>); })}</tbody></table></div>
     </>);
   } else {
@@ -418,7 +418,7 @@ export function BioAdvancedView({ db, C, users, from, to, fEmp, holSet, me, canE
             <TD s={{ fontWeight: 700 }}>{f.u.name}</TD><TD>{fmtDay(f.r.punch_date)} <span style={{ color: C.t3 }}>{dow(f.r.punch_date)}</span></TD>
             <TD c s={{ color: f.late ? "#ef4444" : "#22c55e", fontWeight: 700 }}>{t12(f.r.first_in)}</TD><TD c>{f.r.punches > 1 ? t12(f.r.last_out) : "-"}</TD>
             <TD c s={{ fontWeight: 700 }}>{f.r.punches > 1 ? hm(f.x.gross) : "-"}</TD><TD c>{f.r.punches > 1 ? hm(f.x.reg) : "-"}</TD><TD c>{f.x.ot ? hm(f.x.ot) : "-"}</TD><TD c>{f.r.punches}</TD>
-            <TD c><span style={{ color: stColor(f.x.st), fontWeight: 700, fontSize: 12 }}>{f.x.st}</span>{f.late && <span style={{ marginLeft: 6, color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Late</span>}{f.r._edited && <span style={{ marginLeft: 6, color: "#8b5cf6", fontSize: 11, fontWeight: 700 }}>Edited</span>}</TD>
+            <TD c><span style={{ color: stColor(f.x.st), fontWeight: 700, fontSize: 12 }}>{f.x.st}</span>{f.late && <span style={{ marginLeft: 6, color: "#ef4444", fontSize: 11, fontWeight: 700 }}>Late</span>}</TD>
             {canEditAtt && <TD c><EditBtn onClick={() => setEdit({ code: f.r.emp_code, u: f.u, date: f.r.punch_date, row: f.r })} /></TD>}</tr>)}</tbody></table></div>
         {flat.length === 0 && <div style={{ padding: 20, color: C.t3, textAlign: "center" }}>No punches in this period.</div>}
         {edit && <DayEditModal C={C} me={me} u={edit.u} code={edit.code} date={edit.date} row={edit.row} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setVer(v => v + 1); }} />}
