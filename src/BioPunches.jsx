@@ -276,6 +276,42 @@ export function BioPunchesPage({ db, C, me, users, seeAll, canEditAtt, defaultMo
   );
 }
 
+// Who changed which attendance, when and why (Admin, Manager and HR & Finance can read it)
+export function AttEditLogView({ C }) {
+  const [month, setMonth] = useState(istDate().slice(0, 7));
+  const [rows, setRows] = useState(null);
+  useEffect(() => { let ok = true; setRows(null); (async () => { try { const l = EDIT_API && EDIT_API.log ? await EDIT_API.log(month) : []; if (ok) setRows([...l].sort((a, b) => String(b.at).localeCompare(String(a.at)))); } catch (_) { if (ok) setRows([]); } })(); return () => { ok = false; }; }, [month]);
+  const when = at => { try { return new Date(at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }); } catch (_) { return at || ""; } };
+  const tmr = v => !v ? "-" : v.absent ? "Absent" : (v.in ? t12(v.in + ":00") : "-") + " to " + (v.out ? t12(v.out + ":00") : "no Out") + ", break " + (v.brk || 0) + " min";
+  const oldTxt = l => !l.prev ? "No machine data" : tmr(l.prev) + (l.prev.edited ? " (earlier edit)" : " (machine)");
+  const newTxt = l => l.action === "reset" ? "Back to machine data" : l.action === "absent" ? "Marked absent" : tmr({ in: l.in, out: l.out, brk: l.brk });
+  function exportX() {
+    const D = [["When (IST)", "Edited by", "Employee", "Day", "Before", "After", "Reason"], ...(rows || []).map(l => [when(l.at), l.by, l.name, fmtDay(l.date), oldTxt(l), newTxt(l), l.note || ""])];
+    const ws = XLSX.utils.aoa_to_sheet(D); ws["!cols"] = [{ wch: 22 }, { wch: 16 }, { wch: 18 }, { wch: 12 }, { wch: 38 }, { wch: 38 }, { wch: 40 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Attendance edits"); XLSX.writeFile(wb, "Attendance_Edit_Log_" + month + ".xlsx");
+  }
+  const TH = ({ children }) => <th style={{ textAlign: "left", padding: "8px 12px", color: C.t3, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: ".05em", borderBottom: "1px solid " + C.border, whiteSpace: "nowrap" }}>{children}</th>;
+  const TD = ({ children, s: st }) => <td style={{ padding: "8px 12px", fontSize: 12.5, color: C.t1, borderBottom: "1px solid " + C.border + "55", verticalAlign: "top", ...st }}>{children}</td>;
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+        <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} style={{ background: C.surface, border: "1px solid " + C.border, borderRadius: 8, padding: "6px 10px", color: C.t1, fontSize: 13, colorScheme: "dark" }} />
+        <span style={{ fontSize: 12, color: C.t3 }}>Every change made to an employee's attendance: who changed it, when, what it was before and after, and the reason.</span>
+        <button onClick={exportX} disabled={!rows || !rows.length} style={{ marginLeft: "auto", background: "transparent", border: "1px solid " + C.border, borderRadius: 8, padding: "6px 12px", color: C.t1, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, opacity: rows && rows.length ? 1 : 0.4 }}>⬇ Excel</button>
+      </div>
+      <div style={{ background: C.card, border: "1px solid " + C.border, borderRadius: 12, padding: 14, overflowX: "auto" }}>
+        {rows == null ? <div style={{ textAlign: "center", padding: 30, color: C.t3 }}>Loading…</div> : !rows.length ? <div style={{ textAlign: "center", padding: 30, color: C.t3 }}>No attendance edits in this month.</div> : (
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr><TH>When</TH><TH>Edited by</TH><TH>Employee</TH><TH>Day</TH><TH>Before</TH><TH>After</TH><TH>Reason</TH></tr></thead>
+            <tbody>{rows.map((l, i) => <tr key={i}>
+              <TD s={{ whiteSpace: "nowrap" }}>{when(l.at)}</TD><TD s={{ fontWeight: 700 }}>{l.by}</TD><TD s={{ fontWeight: 700 }}>{l.name}</TD><TD s={{ whiteSpace: "nowrap" }}>{fmtDay(l.date)} {dow(l.date)}</TD>
+              <TD s={{ color: C.t2 }}>{oldTxt(l)}</TD><TD s={{ color: l.action === "absent" ? "#ef4444" : "#22c55e", fontWeight: 600 }}>{newTxt(l)}</TD><TD s={{ color: C.t2 }}>{l.note}</TD></tr>)}</tbody>
+          </table>)}
+      </div>
+    </div>
+  );
+}
+
 const EditBtn = ({ onClick }) => <button onClick={e => { e.stopPropagation(); onClick(); }} title="Edit this day" style={{ background: "none", border: "1px solid #64748b88", borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontSize: 12, color: "#94a3b8" }}>✏️</button>;
 
 // Manager / HR & Finance / Admin: correct one day of one employee
@@ -299,13 +335,14 @@ function DayEditForm({ C, me, u, code, date, row, ex, onClose, onSaved }) {
   async function go(kind) {
     setMsg("");
     const base = { user_id: u.id, name: u.name, code, date, by: me.name || me.username || "", note: note.trim() };
-    if (kind === "remove") { setBusy(true); try { await EDIT_API.save(base, true); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
-    if (kind === "absent") { if (!note.trim()) { setMsg("Please write a reason."); return; } setBusy(true); try { await EDIT_API.save({ ...base, absent: true, in: "", out: "", brk: 0 }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
+    const prev = ex ? (ex.absent ? { absent: true } : { in: ex.in, out: ex.out || "", brk: ex.brk || 0, edited: true }) : row ? { in: cut(row.first_in), out: row.punches > 1 ? cut(row.last_out) : "", brk: row.break_min || 0 } : null;
+    if (kind === "remove") { setBusy(true); try { await EDIT_API.save({ ...base, note: note.trim() || "Back to machine data" }, true, { prev, action: "reset" }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
+    if (kind === "absent") { if (!note.trim()) { setMsg("Please write a reason."); return; } setBusy(true); try { await EDIT_API.save({ ...base, absent: true, in: "", out: "", brk: 0 }, false, { prev, action: "absent" }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); } setBusy(false); return; }
     if (!tin) { setMsg("In time is required."); return; }
     if (tout && tmin(tout) <= tmin(tin)) { setMsg("Out time must be after In time."); return; }
     if (!note.trim()) { setMsg("Please write a reason."); return; }
     setBusy(true);
-    try { await EDIT_API.save({ ...base, absent: false, in: tin, out: tout, brk: Math.max(0, parseInt(brk, 10) || 0) }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); }
+    try { await EDIT_API.save({ ...base, absent: false, in: tin, out: tout, brk: Math.max(0, parseInt(brk, 10) || 0) }, false, { prev, action: "edit" }); onSaved(); } catch (e) { setMsg("Could not save: " + e.message); }
     setBusy(false);
   }
   return (

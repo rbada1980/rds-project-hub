@@ -5,7 +5,7 @@ import { createLocalClient } from "./localApi.js";
 import * as XLSX from "xlsx";
 import * as XLSXS from "xlsx-js-style";
 import TrainingPage from "./Training.jsx";
-import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers, setBioEditApi as bioSetEditApi, DayEditModal as BioDayEditModal } from "./BioPunches.jsx";
+import { BioPunchesPage, BioDashCard, BioAdvancedView, linkUsers as bioLinkUsers, setBioEditApi as bioSetEditApi, DayEditModal as BioDayEditModal, AttEditLogView as BioEditLogView } from "./BioPunches.jsx";
 const MobileCtx=createContext(false);
 const useMobile=()=>useContext(MobileCtx);
 // email notifications removed - daily scheduled digest replaces per-update emails
@@ -8866,10 +8866,13 @@ async function attEditsLoad(from,to,userId){
   for(const ym of months){const o=await attEditsMonth(ym);Object.values(o).forEach(e=>{if(e&&e.date>=from&&e.date<=to&&(!userId||e.user_id===userId))out.push(e);});}
   return out;
 }
-async function attEditSave(edit,remove){ // edit {user_id,name,code,date,in,out,brk,absent,note,by}
+async function attEditLog(ym,fresh){let a=[];try{const v=await attSetGet("att_edit_log_"+ym);if(v){const o=JSON.parse(v);if(Array.isArray(o))a=o;}}catch(_){}return a;}
+async function attEditSave(edit,remove,meta){ // edit {user_id,name,code,date,in,out,brk,absent,note,by}; meta {prev,action} goes to the edit log
   const ym=edit.date.slice(0,7);const o={...(await attEditsMonth(ym,true))};const k=edit.user_id+"|"+edit.date;
   if(remove)delete o[k];else o[k]={...edit,at:new Date().toISOString()};
   await attSetSave("att_edits_"+ym,JSON.stringify(o));_attEditCache[ym]={at:Date.now(),obj:o};
+  // permanent history: every change is appended, nothing is overwritten
+  try{const lg=await attEditLog(ym,true);lg.push({at:new Date().toISOString(),by:edit.by,user_id:edit.user_id,name:edit.name,date:edit.date,action:(meta&&meta.action)||(remove?"reset":"edit"),in:edit.in||"",out:edit.out||"",brk:edit.brk||0,note:edit.note||"",prev:(meta&&meta.prev)||null});await attSetSave("att_edit_log_"+ym,JSON.stringify(lg));}catch(_){}
 }
 function attEditRow(e){
   const li=new Date(e.date+"T"+e.in+":00+05:30").toISOString();
@@ -8893,7 +8896,7 @@ function attMergeBio(hub,bio){
   }
   return out;
 }
-bioSetEditApi({load:attEditsLoad,save:attEditSave});
+bioSetEditApi({load:attEditsLoad,save:attEditSave,log:attEditLog});
 async function attRowsRange(userId,from,to){
   let hub=[];
   try{const{data}=await supabase.from("attendance").select("*").eq("user_id",userId).gte("date",from).lte("date",to).order("date",{ascending:true}).limit(1000);hub=(data||[]).map(r=>({...r,date:normDate(r.date)}));}catch(_){}
@@ -12202,9 +12205,9 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const timingsTabs=isClient
     ?[["projects","📁","Projects"],["tasks","📋","Tasks"]]
     :(isAdmin||isFinance)
-      ?[["employees","👥","Employees"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],...(isAdmin?[]:[["attreq","📝","Requests"]])]
+      ?[["employees","👥","Employees"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],["editlog","🧾","Edit Log"],...(isAdmin?[]:[["attreq","📝","Requests"]])]
       :isManager
-        ?[["myatt","🕐","My Attendance"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],["attreq","📝","Requests"]]
+        ?[["myatt","🕐","My Attendance"],["punches","🖐","Punches"],["advatt","📊","Advanced Attendance"],["editlog","🧾","Edit Log"],["attreq","📝","Requests"]]
         :[["myatt","🕐","My Attendance"],["punches","🖐","Punches"],["attreq","📝","Requests"]];
 
   const analyticsTabs=isClient
@@ -12285,6 +12288,8 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
         /* ── ATTENDANCE TAB (admin/manager full report) ── */
         ):tab==="advatt"?(
           (isAdmin||isFinance||isManager)?<AttendanceAdvanced users={users} me={me} canEditAtt={canEditAtt}/>:null
+        ):tab==="editlog"?(
+          (isAdmin||isFinance||isManager)?<BioEditLogView C={C}/>:null
         ):tab==="attreq"?(
           <AttRequests me={me} users={users} isAdmin={isAdmin} isManager={isManager} isFinance={isFinance}/>
         ):tab==="attendance"?(
