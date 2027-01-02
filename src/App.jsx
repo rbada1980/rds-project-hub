@@ -12099,7 +12099,7 @@ function TimingsPage({me,tasks,projects,users,isAdmin,isManager,isTeamLeader,isC
   const [month,setMonth]=useState(new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}).slice(0,7));
   // Pagination shared by Employees / My Attendance / Projects / Tasks lists
   const [tmPage,setTmPage]=useState(0);
-  const canEditAtt=isManager||isFinance; // Manager and HR & Finance can edit attendance; Admin is view only
+  const canEditAtt=isManager&&!isFinance; // only the Manager can edit attendance; Admin and HR & Finance are view only
   const [punchUser,setPunchUser]=useState(null);
   // Holidays + my approved leaves, so My Attendance can list every day of the month (Sundays, holidays, leaves, absent)
   const [dayInfo,setDayInfo]=useState({hols:{},leaves:[]});
